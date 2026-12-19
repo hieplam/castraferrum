@@ -970,6 +970,17 @@ export const en = {
   'goalLoop.editor.tokenBudgetError': 'Enter a whole number of 1 or more, or leave the field empty',
   'goalLoop.editor.laneEnv': 'Lane environment',
   'goalLoop.editor.laneEnvHint': 'KEY=value per line. {slot} and {port} are filled in for each run.',
+  // A command loop (UC-43): the executor kind `command`.
+  'form.executor.command': 'Command',
+  'editor.command': 'Command',
+  'editor.commandHint': 'One argument per line. The command runs in the repo with no shell, and it starts no agent session.',
+  'editor.commandTimeout': 'Command limit',
+  'editor.commandTimeoutHint': 'Seconds, from 1 to 86,400. Empty means only the time limit of the loop holds.',
+  'editor.commandNote': 'A command loop has no prompt. Exit code 0 is a succeeded run, and any other exit code is a failed run.',
+  'val.commandRequired': 'Enter the command, one argument per line',
+  'val.commandTimeoutRange': 'Must be a whole number from 1 to 86,400',
+  'loop.meta.command': 'Command {c}',
+  'run.exitCode': 'Exit code',
 };
 
 export type MessageKey = keyof typeof en;

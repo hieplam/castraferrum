@@ -5,9 +5,10 @@
 // field errors or a version conflict. The regions are the whole page (plus the navigation bar on the phone), and the repo
 // picker of `form-repo-pick` (the menu on the desktop, the sheet on the phone). No mask.
 //
-// The real console offers one executor (Claude); a test-mode server also offers Mock, and the editor shows the executor choice
-// only when there is more than one. The preview draws the real console in every state but `form-exec-mock` (test mode), so the
-// other states answer `GET /api/executors` with the Claude executor only, as the real console does.
+// The approved preview draws the console with one executor (Claude) in every state but `form-exec-mock` (test mode: Claude and
+// Mock), and the editor shows the executor choice only when there is more than one. So the other states answer
+// `GET /api/executors` with the Claude executor only. The Command executor (UC-43) is in the answer of the real console too, but
+// the preview has no drawn state for it yet (design-system issue [#537](https://github.com/hieplam/castraferrum/issues/537)): tests/e2e/command-loop.spec.ts covers it.
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { en } from '../../../shared/i18n/en';
@@ -67,12 +68,20 @@ function useServer() {
   return ctx;
 }
 
-/** The real console's executors: `GET /api/executors` answers with Claude only (see the head of this file). */
+/** The console as the approved preview draws it: `GET /api/executors` answers with Claude only (see the head of this file). */
 const claudeOnly = (page: Page) =>
   page.route('**/api/executors', async (route) => {
     const res = await route.fetch();
     const json = (await res.json()) as { items: { kind: string }[] };
     await route.fulfill({ response: res, json: { ...json, items: json.items.filter((e) => e.kind === 'claude') } });
+  });
+
+/** Test mode as the approved preview draws it: Claude and Mock, with no Command executor. */
+const withoutCommand = (page: Page) =>
+  page.route('**/api/executors', async (route) => {
+    const res = await route.fetch();
+    const json = (await res.json()) as { items: { kind: string }[] };
+    await route.fulfill({ response: res, json: { ...json, items: json.items.filter((e) => e.kind !== 'command') } });
   });
 
 /** Every font face the page uses is loaded (a face is fetched the first time text needs it). */
@@ -283,7 +292,10 @@ test.describe('desktop editor against the preview', () => {
     await expect(page.locator('.combo .menu')).toHaveCount(0);
 
     // Test mode: the server offers Mock too, so the editor shows the executor choice.
+    // The approved preview draws this choice with Claude and Mock. The Command executor (UC-43) has no drawn state yet
+    // (design-system issue [#537](https://github.com/hieplam/castraferrum/issues/537)), so it is left out of the answer here.
     await page.unroute('**/api/executors');
+    await withoutCommand(page);
     await openNew(page, ctx.sp.baseUrl);
     await sample(page);
     await daily(page, '02:30');
@@ -293,6 +305,7 @@ test.describe('desktop editor against the preview', () => {
     await still(page);
     await snap(page, 'form-exec-mock', 'Test mode: the Mock executor', page1());
 
+    await page.unroute('**/api/executors');
     await claudeOnly(page);
     await ctx.world(page, { empty: true });
     await openNew(page, ctx.sp.baseUrl);

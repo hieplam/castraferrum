@@ -16,19 +16,19 @@ prefix of the first path.
 |---|---|---|---|
 | GET | `/loops?status=&q=&archived=` | list with current-execution figures, running run and next run | - |
 | GET | `/stats?tz=` | overview bar (UC-03): running loops, running runs, runs today (from midnight in time zone `tz`), errors in 24 hours, plus the loop count of each list tab | `VALIDATION_FAILED` |
-| POST | `/loops` | create (UC-01) | `VALIDATION_FAILED`, `LOOP_NAME_TAKEN` |
+| POST | `/loops` | create (UC-01). `executor` is `{ kind, config }`: `claude` `{ model, effort }`, or `command` `{ argv, timeoutSec? }` (UC-43: `argv` is an array of 1 to 64 strings and never a shell string; `timeoutSec` is 1 to 86400). A `command` loop takes an empty `prompt`; every other kind needs one | `VALIDATION_FAILED`, `LOOP_NAME_TAKEN` |
 | GET | `/loops/:id` | detail with figures (plus `longestExecution`, `runCount`) | `LOOP_NOT_FOUND` |
 | PUT | `/loops/:id` | edit, carrying `version` (UC-09) | `VERSION_CONFLICT`, `VALIDATION_FAILED` |
 | POST | `/loops/:id/start`, `/stop`, `/duplicate`, `/archive`, `/restore` | UC-04, 05, 10, 11, 11. Start of a loop with a probe gives no run and `nextRunAt: null`: the probe decides | `LOOP_ALREADY_ACTIVE`, `LOOP_NOT_ACTIVE`, `LOOP_ARCHIVED`, `LOOP_IS_ACTIVE` |
 | GET | `/loops/:id/executions?cursor=` | execution history, cursor paged | - |
 | GET | `/executions/:id` | execution detail with its runs and `sessionIds` (UC-08) | `EXECUTION_NOT_FOUND` |
 | GET | `/loops/:id/runs?cursor=` | run history, cursor paged | - |
-| GET | `/runs/:id` | run detail | `RUN_NOT_FOUND` |
+| GET | `/runs/:id` | run detail. `exitCode` is the exit code of the command of a `command` run that ended by itself, and `null` for every other run (also a `command` run that was cancelled, timed out or could not start); `summary` of a `command` run is the last output line that is not empty; `sessionId` of a `command` run is always `null` | `RUN_NOT_FOUND` |
 | GET | `/runs/:id/logs?after=` | stored log lines from sequence number `after` | - |
 | GET | `/events?loopId=` | SSE: `loop.*`, `execution.started/ended`, `run.started/finished/skipped` (no log lines) | - |
 | GET | `/runs/:id/logs/stream` | SSE: replay the stored log, then follow live | - |
 | GET | `/schedule/preview?cron=&tz=&lang=` | schedule sentence plus the next five runs (the UI computes the same with the shared domain function) | `INVALID_CRON` |
-| GET | `/executors` | executor list with configuration schemas | - |
+| GET | `/executors` | executor list with configuration schemas: `claude`, then `command` (the real console has these two); test mode adds `mock` between them | - |
 | GET | `/health` | `{ ok, db, tunnel }`; `tunnel` is `off` (no `--cloudflare`), `connecting`, `connected` or `down`, and does not change `ok`; public | - |
 | GET | `/auth/session` | sign-in state `{ required, signedIn, username? }` (`username` only while signed in); public | - |
 | POST | `/auth/login` | sign in `{ username, password }`, answers 204 and sets the session cookie; public. After 5 failed attempts of one client within 15 minutes it answers 429 with `Retry-After` and `details.retryAfterSec` | `VALIDATION_FAILED`, `INVALID_CREDENTIALS`, `TOO_MANY_ATTEMPTS`, `AUTH_NOT_CONFIGURED` |

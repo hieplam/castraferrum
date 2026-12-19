@@ -990,6 +990,16 @@ export const vi: Record<MessageKey, string> = {
   'goalLoop.editor.tokenBudgetError': 'Nhập một số nguyên từ 1 trở lên, hoặc để trống',
   'goalLoop.editor.laneEnv': 'Biến môi trường của làn',
   'goalLoop.editor.laneEnvHint': 'Mỗi dòng một KEY=value. {slot} và {port} được điền cho từng lần chạy.',
+  'form.executor.command': 'Lệnh',
+  'editor.command': 'Lệnh',
+  'editor.commandHint': 'Mỗi dòng một đối số. Lệnh chạy trong repo, không qua shell và không mở phiên agent nào.',
+  'editor.commandTimeout': 'Giới hạn của lệnh',
+  'editor.commandTimeoutHint': 'Số giây, từ 1 đến 86.400. Để trống thì chỉ giới hạn thời gian của vòng lặp có hiệu lực.',
+  'editor.commandNote': 'Vòng lặp chạy lệnh không có prompt. Mã thoát 0 là lượt chạy thành công, mã thoát khác là lượt chạy lỗi.',
+  'val.commandRequired': 'Nhập lệnh, mỗi dòng một đối số',
+  'val.commandTimeoutRange': 'Phải là số nguyên từ 1 đến 86.400',
+  'loop.meta.command': 'Lệnh {c}',
+  'run.exitCode': 'Mã thoát',
 };
 
 // ── Schedule sentences (Vietnamese) ──────────────────────────────────────────────────────────────

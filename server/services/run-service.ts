@@ -256,10 +256,11 @@ export class DefaultRunService implements RunService {
         } else {
           const costUsd = ev.costUsd ?? run.costUsd; // a cost replaces the stored one, and a resumed run with no cost keeps it (decision 28)
           const tokens = ev.tokens ?? run.tokens;
+          const exitCode = ev.exitCode ?? null;
           outcome =
             ev.outcome === 'succeeded'
-              ? { status: 'succeeded', summary: ev.summary ?? null, costUsd, tokens, endResult: ev.end?.result ?? null, endPr: ev.end?.pr ?? null }
-              : { status: 'failed', summary: ev.summary ?? null, error: ev.error ?? 'Unknown error', costUsd, tokens };
+              ? { status: 'succeeded', summary: ev.summary ?? null, costUsd, tokens, endResult: ev.end?.result ?? null, endPr: ev.end?.pr ?? null, exitCode }
+              : { status: ev.outcome, summary: ev.summary ?? null, error: ev.error ?? 'Unknown error', costUsd, tokens, exitCode };
           if (ev.end?.result === 'RESOURCE_DOWN') resourceDown = ev.end.resource;
           break; // `result` is the last event
         }

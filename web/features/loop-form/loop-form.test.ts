@@ -164,6 +164,27 @@ describe('form model (UC-01, UC-09)', () => {
     expect(rest.map((i) => i.field)).toEqual(['version']);
   });
 
+  it('UC-43 a command loop: one argument per line -> argv (a space stays in its argument, blank lines dropped); the limit only when typed; reopening gives the lines back; server errors land on the command fields', () => {
+    const typed = { ...emptyValues(), repoId: FAKE_REPO.id, name: 'nightly', executorKind: 'command', command: 'node\nscripts/check.mjs\n\n--name=a b\n' };
+    expect(toBody(typed)).toMatchObject({ prompt: '', executor: { kind: 'command', config: { argv: ['node', 'scripts/check.mjs', '--name=a b'] } } });
+    expect((toBody(typed).executor?.config as object)).not.toHaveProperty('timeoutSec');
+    expect(toBody({ ...typed, commandTimeoutSec: '150' }).executor).toEqual({ kind: 'command', config: { argv: ['node', 'scripts/check.mjs', '--name=a b'], timeoutSec: 150 } });
+    // Text that is not a number goes to the server as NaN (JSON null), so the server reports the field: never silently no limit.
+    expect((toBody({ ...typed, commandTimeoutSec: 'soon' }).executor?.config as { timeoutSec: number }).timeoutSec).toBeNaN();
+
+    const v = valuesFromLoop({ ...LOOP, prompt: '', executor: { kind: 'command', config: { argv: ['npm', 'run', 'check'], timeoutSec: 90 } } });
+    expect([v.executorKind, v.command, v.commandTimeoutSec]).toEqual(['command', 'npm\nrun\ncheck', '90']);
+    expect(toBody(v).executor).toEqual({ kind: 'command', config: { argv: ['npm', 'run', 'check'], timeoutSec: 90 } });
+    expect(valuesFromLoop(LOOP).command).toBe('');
+
+    expect(
+      errorsFromIssues([
+        { field: 'executor.config.argv', code: 'invalid', message: 'x' },
+        { field: 'executor.config.timeoutSec', code: 'invalid', message: 'x' },
+      ]).errors,
+    ).toEqual({ command: 'val.commandRequired', commandTimeoutSec: 'val.commandTimeoutRange' });
+  });
+
   it('conflict: shows the part that differs between the two versions', () => {
     expect(changedParts(LOOP, { ...LOOP, prompt: 'other', cron: '*/15 * * * *' })).toEqual(['prompt', 'schedule']);
     expect(changedParts(LOOP, { ...LOOP, executor: { kind: 'mock', config: { durationSec: 100, failRate: 6 } } })).toEqual(['executor']);

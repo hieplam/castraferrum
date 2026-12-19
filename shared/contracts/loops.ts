@@ -88,6 +88,8 @@ export const runDto = z.object({
   /** The `result` word and the pull request of the run-end signal. */
   endResult: z.string().nullable(),
   endPr: z.string().nullable(),
+  /** The exit code of the command of a `command` run that ended by itself; `null` for every other run. */
+  exitCode: z.number().int().nullable(),
 });
 export type RunDto = z.output<typeof runDto>;
 

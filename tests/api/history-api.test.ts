@@ -177,7 +177,7 @@ describe('GET /api/schedule/preview', () => {
 });
 
 describe('GET /api/executors', () => {
-  it("test mode: Claude first (the form's picker) then Mock (test only), each executor with its config JSON Schema (Mock: durationSec 1-600 default 10, failRate 0-100; Claude: model / effort default opus / medium)", async () => {
+  it("test mode: Claude first (the form's picker), then Mock (test only), then Command, each executor with its config JSON Schema (Mock: durationSec 1-600 default 10, failRate 0-100; Claude: model / effort default opus / medium)", async () => {
     const res = await call('GET', '/api/executors');
     expect(res.status).toBe(200);
     expect(res.body.items).toEqual([
@@ -203,6 +203,8 @@ describe('GET /api/executors', () => {
           },
         }),
       }),
+      // the command executor: tests/api/command-loop.test.ts checks its schema
+      expect.objectContaining({ kind: 'command', cancelWithinMs: 3000 }),
     ]);
   });
 });

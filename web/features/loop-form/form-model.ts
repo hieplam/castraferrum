@@ -5,6 +5,7 @@ import type { LoopDto, LoopInputBody } from '../../../shared/contracts/loops';
 import type { MessageKey } from '../../prefs/messages';
 import { DEFAULT_CRON, draftFromCron, draftToSpec, type ScheduleDraft } from './schedule-draft';
 import { toCron, validateSpec } from '../../../shared/domain/schedule';
+import { argvToText, textToArgv } from './probe-form';
 
 /**
  * Spec defaults (section "Model", form-new of the approved preview): executor Claude `opus` / `medium`, timeout left empty = no
@@ -33,10 +34,14 @@ export type FormValues = {
   /** Executor `mock` (test mode only). */
   durationSec: string;
   failRate: string;
+  /** Executor `command`: one argument per line. */
+  command: string;
+  /** Executor `command`: `''` = only the time limit of the loop holds. */
+  commandTimeoutSec: string;
 };
 
 /** Fields of the form that can carry an error (keys of `FormErrors`). */
-export type FormField = 'name' | 'repo' | 'description' | 'prompt' | 'schedule' | 'timezone' | 'timeoutSec' | 'maxConcurrent' | 'durationSec' | 'failRate' | 'executor';
+export type FormField = 'name' | 'repo' | 'description' | 'prompt' | 'schedule' | 'timezone' | 'timeoutSec' | 'maxConcurrent' | 'durationSec' | 'failRate' | 'command' | 'commandTimeoutSec' | 'executor';
 export type FormErrors = Partial<Record<FormField, MessageKey>>;
 
 export function emptyValues(): FormValues {
@@ -54,10 +59,12 @@ export function emptyValues(): FormValues {
     effort: DEFAULTS.effort,
     durationSec: String(DEFAULTS.durationSec),
     failRate: String(DEFAULTS.failRate),
+    command: '',
+    commandTimeoutSec: '',
   };
 }
 
-type ExecConfig = { durationSec?: unknown; failRate?: unknown; model?: unknown; effort?: unknown };
+type ExecConfig = { durationSec?: unknown; failRate?: unknown; model?: unknown; effort?: unknown; argv?: unknown; timeoutSec?: unknown };
 const configOf = (loop: LoopDto): ExecConfig => (loop.executor.config && typeof loop.executor.config === 'object' ? (loop.executor.config as ExecConfig) : {});
 
 export function valuesFromLoop(loop: LoopDto): FormValues {
@@ -76,6 +83,8 @@ export function valuesFromLoop(loop: LoopDto): FormValues {
     effort: String(cfg.effort ?? DEFAULTS.effort),
     durationSec: String(cfg.durationSec ?? DEFAULTS.durationSec),
     failRate: String(cfg.failRate ?? DEFAULTS.failRate),
+    command: Array.isArray(cfg.argv) ? argvToText(cfg.argv.map(String)) : '',
+    commandTimeoutSec: cfg.timeoutSec === undefined || cfg.timeoutSec === null ? '' : String(cfg.timeoutSec),
   };
 }
 
@@ -106,7 +115,9 @@ export function toBody(v: FormValues): LoopInputBody {
         ? { kind: 'mock', config: { durationSec: num(v.durationSec), failRate: num(v.failRate) } }
         : v.executorKind === 'claude'
           ? { kind: 'claude', config: { model: v.model, effort: v.effort } }
-          : { kind: v.executorKind },
+          : v.executorKind === 'command'
+            ? { kind: 'command', config: { argv: textToArgv(v.command), ...(v.commandTimeoutSec.trim() === '' ? {} : { timeoutSec: num(v.commandTimeoutSec) }) } }
+            : { kind: v.executorKind },
   };
 }
 
@@ -137,6 +148,8 @@ const FIELD_OF: Record<string, FormField> = {
   'executor.config.effort': 'executor',
   'executor.config.durationSec': 'durationSec',
   'executor.config.failRate': 'failRate',
+  'executor.config.argv': 'command',
+  'executor.config.timeoutSec': 'commandTimeoutSec',
   'executor.kind': 'executor',
   executor: 'executor',
   'executor.config': 'executor',
@@ -145,7 +158,7 @@ const FIELD_OF: Record<string, FormField> = {
 /** The sentence of a field error - translated by field + `code` (the web never shows the server's `message`). */
 function messageOf(field: FormField, code: ValidationIssueDto['code']): MessageKey {
   if (field === 'repo') return 'val.repoRequired'; // repo missing or just deleted (unknownRepo) - choose another repo
-  if (code === 'required' && field !== 'timeoutSec' && field !== 'maxConcurrent' && field !== 'durationSec' && field !== 'failRate') return 'val.required';
+  if (code === 'required' && field !== 'timeoutSec' && field !== 'maxConcurrent' && field !== 'durationSec' && field !== 'failRate' && field !== 'command' && field !== 'commandTimeoutSec') return 'val.required';
   switch (field) {
     case 'name':
       return 'val.nameTooLong';
@@ -165,6 +178,10 @@ function messageOf(field: FormField, code: ValidationIssueDto['code']): MessageK
       return 'val.durRange';
     case 'failRate':
       return 'val.failRange';
+    case 'command':
+      return 'val.commandRequired';
+    case 'commandTimeoutSec':
+      return 'val.commandTimeoutRange';
     case 'executor':
       return 'val.invalid';
   }

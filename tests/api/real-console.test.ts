@@ -24,9 +24,9 @@ async function call(method: 'GET' | 'POST', url: string, payload?: unknown) {
   return { status: res.statusCode, body: (res.body ? res.json() : null) as Json };
 }
 
-describe('real console: only the Claude executor', () => {
-  it('GET /api/executors has only claude; a loop without an executor -> claude opus / medium; a Mock loop -> 400 unknownExecutor, nothing written to the DB', async () => {
-    expect((await call('GET', '/api/executors')).body.items.map((e: Json) => e.kind)).toEqual(['claude']);
+describe('real console: the Claude and the command executor, no Mock', () => {
+  it('GET /api/executors has claude then command, and no mock; a loop without an executor -> claude opus / medium; a Mock loop -> 400 unknownExecutor, nothing written to the DB', async () => {
+    expect((await call('GET', '/api/executors')).body.items.map((e: Json) => e.kind)).toEqual(['claude', 'command']);
     const repo = (await call('POST', '/api/repos', { path: TEST_REPO_DIR, name: 'repo' })).body;
     const base = { name: 'real', prompt: 'p', repoId: repo.id, cron: '0 0 1 1 *' };
     const ok = await call('POST', '/api/loops', base);
