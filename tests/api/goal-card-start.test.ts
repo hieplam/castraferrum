@@ -9,6 +9,7 @@ import { composeServer, type ComposedServer } from '../../server/compose';
 import { goalCardBranch } from '../../server/services/goal-card-starter';
 import { TEST_DB_URL, resetApi, testPool } from '../support/api-kit';
 import { createBareRepo, type BareRepo } from '../support/bare-repo';
+import { realEpicScript } from '../support/epic-script';
 import { createFakeGh, FAKE_GH_SCRIPT, type FakeGh } from '../support/fake-gh-kit';
 
 /** A copy of the pattern of `E next` (task T3, in agent-plugins). */
@@ -175,13 +176,13 @@ describe('goal card start', { timeout: 60_000 }, () => {
     expect(manifest.goals[1]).toEqual({ id: 'G2', outcome: 'The probe prints a line', checks: [{ run: 'node -e "console.log(2)"', expect: ['not in the output'] }] });
   });
 
-  it('the real goal-check prints "passed":0 on the manifest of a failing row', async () => {
+  it('the real goal check (`epic.mjs goals`) prints "passed":0 on the manifest of a failing row', async () => {
     const issue = await acceptCard();
     const dir = mkdtempSync(join(tmpdir(), 'lc-goal-card-'));
     try {
       const file = join(dir, 'manifest.json');
       writeFileSync(file, bare.show(goalCardBranch(issue), manifestPathOf(epicsOf()[0]!.body)));
-      const run = spawnSync(process.execPath, ['scripts/goal-check.mjs', file, '--json'], { encoding: 'utf8' });
+      const run = spawnSync(process.execPath, [realEpicScript(), 'goals', file, '--json'], { encoding: 'utf8' });
       expect(run.status).toBe(1);
       expect(run.stdout).toContain('"passed":0');
       expect(JSON.parse(run.stdout).total).toBe(2);

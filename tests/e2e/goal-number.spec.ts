@@ -2,13 +2,17 @@
 // steps and the goal pass after a merge. No test reaches the network: the console runs on the fake `gh` (`LOOPS_GH_BIN`), and the origin is a
 // local bare repository. The name that shows is `hieplam/tribe`.
 //
+// The goal check is the script of the epic-loop skill, which lives in another repository, so the console runs its test double here
+// (`LOOPS_EPIC_SCRIPT`, tests/support/fake-epic.mjs). tests/api/goal-contract.test.ts runs the real script.
+//
 // The origin holds `goals/gate.json`, a manifest of 8 goals (epic 1, each `run` is `node tests/row.mjs <id>`) and `tests/pass.txt`. A row passes
 // when its id is in `tests/pass.txt`. Two ids are in the file at the start, so the number is 2/8. A pull request that adds a third id moves it to 3/8
 // when the gate merges it and the goal pass reads `main`. A pull request that fixes no goal leaves it at 2/8.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, realpathSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import pg from 'pg';
+import { FAKE_EPIC_SCRIPT } from '../support/epic-script';
 import { createGateWorld, disposeGateSeed, GOOD_FILES, VERIFY_LINE, type GateWorld } from '../support/gate-world';
 import { liveDbUrl, ServerProcess } from '../support/server-process';
 
@@ -16,7 +20,6 @@ const TRIBE = 'hieplam/tribe';
 const MANIFEST = 'goals/2026-11-01-number.json';
 const EPIC = 1;
 const IDS = ['G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8'];
-const GOAL_CHECK = readFileSync(new URL('../../scripts/goal-check.mjs', import.meta.url), 'utf8');
 const ROW_FILE = `import { readFileSync } from 'node:fs';
 const ids = readFileSync('tests/pass.txt', 'utf8').split(/\\s+/);
 process.exit(ids.includes(process.argv[2]) ? 0 : 1);
@@ -33,10 +36,10 @@ type Console = { world: GateWorld; sp: ServerProcess; pool: pg.Pool; repoId: str
 async function launch(): Promise<Console> {
   const world = createGateWorld();
   await world.host.openIssue(TRIBE, { title: 'the epic', body: '', labels: [] });
-  world.commitMain({ 'scripts/goal-check.mjs': GOAL_CHECK, 'tests/row.mjs': ROW_FILE, 'tests/pass.txt': 'G1\nG2\n', [MANIFEST]: manifestText() });
+  world.commitMain({ 'tests/row.mjs': ROW_FILE, 'tests/pass.txt': 'G1\nG2\n', [MANIFEST]: manifestText() });
   // The clone of the console learns `origin/main` with a fetch; the gate does it by itself before each job.
   execFileSync('git', ['fetch', '-q', 'origin'], { cwd: world.repoPath, stdio: 'ignore' });
-  const sp = await ServerProcess.launch({ env: { LOOPS_GH_BIN: world.gh.script, FAKE_GH_WORLD: world.gh.world } });
+  const sp = await ServerProcess.launch({ env: { LOOPS_GH_BIN: world.gh.script, FAKE_GH_WORLD: world.gh.world, LOOPS_EPIC_SCRIPT: FAKE_EPIC_SCRIPT } });
   const pool = new pg.Pool({ connectionString: liveDbUrl(), max: 2 });
   const repo = await sp.api<{ id: string }>('POST', '/api/repos', { path: realpathSync(world.repoPath), name: 'goal number' });
   expect(repo.status).toBe(201);

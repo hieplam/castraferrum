@@ -1,6 +1,8 @@
 // The goal number of an epic (spec 2.10, decision 42). After a merge, and when the gate has no job, it runs the rows of
 // each goal manifest on `main`, keeps the last result of each row, and comments `loop-goals:` on the epic. The number can
 // only rise: a row that falls opens one issue under the epic. It runs in the gate slot, so it never changes a gate job.
+// The goal check itself is not here: it is `E goals` of the epic-loop skill (`epic.mjs`), the one implementation of the
+// manifest format. The console runs that script in a worktree of main and reads the one line of `--json`.
 import { fingerprint } from '../../shared/domain/fingerprint';
 import { parseGateConfig, type GateConfig } from '../../shared/domain/scope-guard';
 import type { GoalCadence, GoalRunRecord } from '../../shared/domain/standing-goal';
@@ -31,6 +33,8 @@ export type GoalServiceDeps = {
   workspace: GateWorkspace;
   clock: Clock;
   ids: IdGenerator;
+  /** The `epic.mjs` of the epic-loop skill. Its command `goals` is the goal check. `LOOPS_EPIC_SCRIPT` replaces it. */
+  epicScript: string;
 };
 
 type ManifestGoal = { id: string; outcome: string; cadence: GoalCadence };
@@ -58,7 +62,16 @@ function parseManifest(path: string, text: string): Manifest | null {
 const isRow = (row: Partial<CheckedRow> | null): boolean =>
   typeof row?.id === 'string' && typeof row.pass === 'boolean' && typeof row.line === 'string' && (row.value === null || typeof row.value === 'number') && (row.of === null || typeof row.of === 'number');
 
-/** The last stdout line of `goal-check --json`, or `null` when it is not that line. */
+/**
+ * The line of the goal check: `node "<epic.mjs>" goals <manifest> --json --cadence <name>`. It runs through `sh` or `cmd.exe`,
+ * so the path is in double quotes, and a path that can end the quotes or expand in them is refused.
+ */
+function goalCheckLine(script: string, manifest: string, cadence: GoalCadence): string {
+  if (/["$`%\r\n]/.test(script)) throw new Error('the path of LOOPS_EPIC_SCRIPT has a character that a shell line cannot hold (" $ ` % or a line break)');
+  return `node "${script}" goals ${manifest} --json --cadence ${cadence}`;
+}
+
+/** The last stdout line of `E goals --json`, or `null` when it is not that line. */
 function parseChecked(stdout: string): Checked | null {
   try {
     const raw = JSON.parse(stdout.trimEnd().split(/\r?\n/).at(-1) ?? '') as Partial<Checked> | null;
@@ -198,11 +211,11 @@ export class DefaultGoalService implements GoalService {
   async #checkManifest(pass: Pass, tree: GateTree, config: GateConfig, manifest: Manifest): Promise<void> {
     const { goals, host, workspace } = this.#d;
     const { repo, cadence, now } = pass;
-    const line = `node scripts/goal-check.mjs ${manifest.path} --json --cadence ${cadence}`;
+    const line = goalCheckLine(this.#d.epicScript, manifest.path, cadence);
     const result = await workspace.run(tree, { line, env: config.env, timeoutMs: GOAL_CHECK_MS, ...(pass.signal ? { signal: pass.signal } : {}) });
-    // Exit 1 is a failing row. Any other end has no result: exit 2, a timeout, a command that did not start.
+    // Exit 1 is a failing row. Any other end has no result: exit 2 (a bad manifest, or an `epic.mjs` with no `goals`), a timeout, a command that did not start.
     const checked = result.exitCode === 0 || result.exitCode === 1 ? parseChecked(result.stdout) : null;
-    if (!checked) throw new Error(`goal-check gave no result line (exit ${result.exitCode})`);
+    if (!checked) throw new Error(`the goal check gave no result line (exit ${result.exitCode}): ${line}`);
 
     const stored = new Map((await goals.listRows(repo, manifest.path)).map((row) => [row.rowId, row]));
     // Falls come first: a stored row cannot fall again, so a fall whose issue failed must stay unsaved for the next pass.

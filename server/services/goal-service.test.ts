@@ -1,8 +1,10 @@
 // The goal number after a merge (spec 2.10, decision 42). Memory repositories, the real workspace on a bare repository,
-// `GhGitHost` on the fake `gh`, and the real text of `scripts/goal-check.mjs` with small fake rows.
+// `GhGitHost` on the fake `gh`, and the test double of `epic.mjs goals` with small fake rows. The real `epic.mjs` runs in
+// tests/api/goal-contract.test.ts.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { fingerprint } from '../../shared/domain/fingerprint';
+import { FAKE_EPIC_SCRIPT } from '../../tests/support/epic-script';
 import { GITHUB_REPO, VERIFY_LINE, createGateWorld, disposeGateSeed } from '../../tests/support/gate-world';
 import { RandomIdGenerator } from '../adapters/ids/random-id-generator';
 import { createMemoryRepositories } from '../adapters/memory';
@@ -19,7 +21,8 @@ const START = Date.UTC(2026, 10, 1);
 const HOUR = 3_600_000;
 /** One test makes many git and `gh` processes, and the tests run at the same time. */
 const TEST_TIMEOUT_MS = 240_000;
-const GOAL_CHECK = readFileSync(new URL('../../scripts/goal-check.mjs', import.meta.url), 'utf8');
+/** The one line of the goal check: the script of epic-loop, on the manifest, in the worktree of main. */
+const goalCheckLine = (cadence: 'merge' | 'nightly', manifest = MANIFEST) => `node "${FAKE_EPIC_SCRIPT}" goals ${manifest} --json --cadence ${cadence}`;
 
 /** One row of a small manifest. A rule in `tests/rows.json` says if it fails, what it needs and which value it prints. */
 const ROW_FILE = `import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -52,9 +55,9 @@ async function setup() {
   await world.host.openIssue(GITHUB_REPO, { title: 'the epic', body: '', labels: [] });
   const rowLog = `${world.gh.world}.rows.log`;
   world.setGate({ env: { ROW_LOG: rowLog } });
-  world.commitMain({ 'scripts/goal-check.mjs': GOAL_CHECK, 'tests/row.mjs': ROW_FILE, 'tests/rows.json': rulesText({}) });
+  world.commitMain({ 'tests/row.mjs': ROW_FILE, 'tests/rows.json': rulesText({}) });
 
-  const deps = { goals: repos.goals, repos: repos.repos, gate: repos.gate, host: world.host, workspace: world.workspace, clock, ids: new RandomIdGenerator() };
+  const deps = { goals: repos.goals, repos: repos.repos, gate: repos.gate, host: world.host, workspace: world.workspace, clock, ids: new RandomIdGenerator(), epicScript: FAKE_EPIC_SCRIPT };
   const goals = new DefaultGoalService(deps);
   const gateWith = (service: GoalService) =>
     new DefaultGateService({ gate: repos.gate, repos: repos.repos, host: world.host, workspace: world.workspace, commands: world.runner, claims: repos.claims, probes: repos.probes, gateway: new FakeClaimGateway(), clock, ids: new RandomIdGenerator(), sleep: world.sleep, goals: service });
@@ -80,7 +83,7 @@ async function setup() {
         .read()
         .issues.filter((i) => i.number !== EPIC)
         .map((i) => i.number),
-    goalChecks: () => world.lines().filter((line) => line.includes('goal-check.mjs')),
+    goalChecks: () => world.lines().filter((line) => line.includes(' goals ')),
     rowsRan: () => (existsSync(rowLog) ? readFileSync(rowLog, 'utf8').trim().split(/\r?\n/) : []),
     mainSha: () => world.bare.sha('main').slice(0, 7),
   };
@@ -138,7 +141,7 @@ describe('goal_service', () => {
     t.manifest([{ id: 'A' }, { id: 'B' }, { id: 'N', cadence: 'nightly' }]);
     expect((await t.merge()).errors).toEqual([]);
     expect(t.rowsRan()).toEqual(['A', 'B']);
-    expect(t.goalChecks()).toEqual([`node scripts/goal-check.mjs ${MANIFEST} --json --cadence merge`]);
+    expect(t.goalChecks()).toEqual([goalCheckLine('merge')]);
     expect(t.comments()).toEqual([goalLine(2, 3, ['N'], t.mainSha())]);
   });
 
@@ -169,11 +172,11 @@ describe('goal_service', () => {
 
   test('a bad line gives no comment, and any failure here leaves the job merged', async (t) => {
     t.manifest(THREE);
-    t.world.onCommand('goal-check.mjs', () => ({ exitCode: 0, stdout: 'this is not the line\n', stderr: '', timedOut: false, error: null }));
+    t.world.onCommand('fake-epic.mjs', () => ({ exitCode: 0, stdout: 'this is not the line\n', stderr: '', timedOut: false, error: null }));
     const pr = t.world.openPr();
     const id = await t.queue(pr.number);
     const report = await t.gate.tick();
-    expect(report.errors).toEqual([{ loopId: id, message: expect.stringContaining('goal-check') as string }]);
+    expect(report.errors).toEqual([{ loopId: id, message: expect.stringContaining('the goal check gave no result line') as string }]);
     expect((await t.repos.gate.get(id))?.state).toBe('merged');
     expect(t.world.gh.read().prs.find((p) => p.number === pr.number)?.state).toBe('MERGED');
     expect(t.comments()).toEqual([]);
@@ -260,7 +263,7 @@ describe('goal_service', () => {
     await t.repos.goals.saveRows([storedRow('N', START - 25 * HOUR)]);
     expect(await t.gate.tick()).toEqual({ jobId: null, errors: [] });
     expect(t.rowsRan()).toEqual(['N']);
-    expect(t.goalChecks()).toEqual([`node scripts/goal-check.mjs ${MANIFEST} --json --cadence nightly`]);
+    expect(t.goalChecks()).toEqual([goalCheckLine('nightly')]);
     expect(t.comments()).toEqual([goalLine(1, 3, ['A', 'B'], t.mainSha())]);
   });
 
@@ -287,5 +290,24 @@ describe('goal_service', () => {
     expect(t.goalChecks()).toEqual([]);
     expect(t.comments()).toEqual([]);
     expect(readdirSync(t.world.root)).toEqual([]);
+  });
+
+  test('the goal check is the script of epic-loop: main holds no scripts/goal-check.mjs, and the number is still read', async (t) => {
+    t.manifest(THREE);
+    t.rules({ B: { fail: true } });
+    expect(() => t.world.bare.show('main', 'scripts/goal-check.mjs')).toThrow();
+    expect((await t.merge()).errors).toEqual([]);
+    expect(t.world.lines().filter((line) => line.includes('goal-check.mjs'))).toEqual([]);
+    expect(t.goalChecks()).toEqual([goalCheckLine('merge')]);
+    expect(t.comments()).toEqual([goalLine(2, 3, ['B'], t.mainSha())]);
+  });
+
+  test('a path of the script that a shell line cannot hold runs no goal check', async (t) => {
+    t.manifest(THREE);
+    const goals = new DefaultGoalService({ goals: t.repos.goals, repos: t.repos.repos, gate: t.repos.gate, host: t.world.host, workspace: t.world.workspace, clock: { now: () => new Date(START) }, ids: new RandomIdGenerator(), epicScript: '/x/$(id)/epic.mjs' });
+    const { errors } = await goals.afterMerge({ repo: GITHUB_REPO, repoPath: t.world.repoPath, jobId: 'job-quote' });
+    expect(errors).toEqual([expect.stringContaining('LOOPS_EPIC_SCRIPT') as string]);
+    expect(t.goalChecks()).toEqual([]);
+    expect(t.comments()).toEqual([]);
   });
 });

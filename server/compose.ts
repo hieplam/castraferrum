@@ -96,7 +96,7 @@ export type ComposeOptions = {
   notifyWebhook?: string;
   /** The `gh` program of the gate. Defaults to `gh`. A path that ends in `.mjs` runs as a script (the fake `gh` of tests). */
   ghBin?: string;
-  /** The `epic.mjs` of a started goal card. Defaults to the script of the epic-loop skill. */
+  /** The `epic.mjs` of the epic-loop skill: the probe of a started goal card, and the goal check (`goals`). Defaults to the script of the skill. */
   epicScript?: string;
   /**
    * Sign-in credentials (`--username`, `--password`; remote-access spec D1 to D6). Set = every route but the D5 public ones needs a
@@ -173,7 +173,7 @@ export async function composeServer(opts: ComposeOptions): Promise<ComposedServe
   // The gate merges only for a repository with `repo_gate.enabled`, which is false until a person turns it on.
   const gitHost = new GhGitHost({ runner: commands, ghBin: opts.ghBin ?? 'gh' });
   const gateWorkspace = new GitGateWorkspace({ runner: commands, root: join(tmpdir(), 'castraferrum-gate') });
-  const goalService = new DefaultGoalService({ goals: repos.goals, repos: repos.repos, gate: repos.gate, host: gitHost, workspace: gateWorkspace, clock, ids });
+  const goalService = new DefaultGoalService({ goals: repos.goals, repos: repos.repos, gate: repos.gate, host: gitHost, workspace: gateWorkspace, clock, ids, epicScript: opts.epicScript ?? defaultEpicScript() });
   const goalViewService = new DefaultGoalViewService({ goals: repos.goals, loops: repos.loops, repos: repos.repos, gate: repos.gate, probes: repos.probes, runs: repos.runs, workspace: gateWorkspace });
   const gateService = new DefaultGateService({
     gate: repos.gate,
