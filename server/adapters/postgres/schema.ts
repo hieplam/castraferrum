@@ -148,6 +148,8 @@ export const runs = pgTable(
     /** The run-end signal (spec 2.3). */
     endResult: text('end_result'),
     endPr: text('end_pr'),
+    /** The exit code of the command of a `command` run that ended by itself. */
+    exitCode: integer('exit_code'),
     /** How many times the run went on after a hold (spec 2.5). */
     resumeCount: integer('resume_count').notNull().default(0),
   },

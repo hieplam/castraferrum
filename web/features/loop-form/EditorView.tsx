@@ -392,16 +392,19 @@ function Editor({
               />
             </FieldCell>
           </Section>
-          <Section title={t('editor.prompt')}>
-            <FieldCell
-              label={t('editor.promptLabel')}
-              htmlFor="f-prompt"
-              error={err('prompt')}
-              count={t('editor.count', { n: num([...values.prompt].length), max: num(PROMPT_MAX) })}
-            >
-              <Textarea id="f-prompt" form={FORM_ID} value={values.prompt} invalid={!!shown.prompt} onChange={(v) => set('prompt', v)} />
-            </FieldCell>
-          </Section>
+          {/* A command loop has no prompt (UC-43): the command is in the Agent section. */}
+          {values.executorKind === 'command' ? null : (
+            <Section title={t('editor.prompt')}>
+              <FieldCell
+                label={t('editor.promptLabel')}
+                htmlFor="f-prompt"
+                error={err('prompt')}
+                count={t('editor.count', { n: num([...values.prompt].length), max: num(PROMPT_MAX) })}
+              >
+                <Textarea id="f-prompt" form={FORM_ID} value={values.prompt} invalid={!!shown.prompt} onChange={(v) => set('prompt', v)} />
+              </FieldCell>
+            </Section>
+          )}
           <Section title={t('editor.schedule')} after={<ScheduleOut draft={values.schedule} timezone={values.timezone} result={schedule} now={now} />}>
             <ScheduleFields
               draft={values.schedule}
@@ -413,7 +416,7 @@ function Editor({
               formId={FORM_ID}
             />
           </Section>
-          <Section title={t('editor.agent')} after={values.executorKind === 'mock' ? <p className="note">{t('editor.mockHint')}</p> : null}>
+          <Section title={t('editor.agent')} after={values.executorKind === 'mock' ? <p className="note">{t('editor.mockHint')}</p> : values.executorKind === 'command' ? <p className="note">{t('editor.commandNote')}</p> : null}>
             <AgentFields values={values} executors={executors} err={err} set={set} formId={FORM_ID} />
           </Section>
           {probe !== undefined ? (

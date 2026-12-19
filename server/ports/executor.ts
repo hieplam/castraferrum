@@ -43,12 +43,16 @@ export type ExecutionInput = {
 export type ExecutionEvent =
   /**
    * A Claude session was just created (Mock: `mock-<uuid>`). Exactly once, before every other event — except a run that fails before the agent
-   * starts (Claude: repo does not exist): then there is only an error `log` + a failed `result`, no session.
+   * starts (Claude: repo does not exist): then there is only an error `log` + a failed `result`, no session. The `command` executor starts
+   * no session, so it never emits this event.
    */
   | { type: 'session'; sessionId: string }
   | { type: 'log'; level: 'info' | 'warn' | 'error'; message: string; data?: unknown }
-  /** Exactly once, as the final event, unless the run ends at a usage limit. `costUsd`: estimated cost reported by the SDK (Claude); Mock has none. `end`: the run-end signal of a success. `tokens`: input plus output tokens of the SDK `usage`; Mock has none. */
-  | { type: 'result'; outcome: 'succeeded' | 'failed'; summary?: string; error?: string; costUsd?: number; tokens?: number; end?: RunEnd }
+  /**
+   * Exactly once, as the final event, unless the run ends at a usage limit. `costUsd`: estimated cost reported by the SDK (Claude); Mock has none. `end`: the run-end signal of a success. `tokens`: input plus output tokens of the SDK `usage`; Mock has none.
+   * `exitCode`: the exit code of the command (`command` only). `timed_out`: the executor stopped the work at a time limit of its own config (`command`: `timeoutSec`).
+   */
+  | { type: 'result'; outcome: 'succeeded' | 'failed' | 'timed_out'; summary?: string; error?: string; costUsd?: number; tokens?: number; end?: RunEnd; exitCode?: number }
   /**
    * The final event in place of `result` when the account hit a usage limit (spec 2.5). `resetsAt` and `limitType` are `null` when not known. `costUsd` is
    * the cumulative cost of the session, so it replaces a stored cost and is never added. A limit before any message with an id has no `session` event.
@@ -63,13 +67,15 @@ export type ExecutorDescriptor = {
   configSchema: ZodType;
   /** After the signal aborts, the iterable must end within this time (Mock: 1 000 ms). */
   cancelWithinMs: number;
+  /** `false`: a loop of this kind has no prompt, so an empty prompt is valid (`command`). Absent means the prompt is required. */
+  needsPrompt?: boolean;
 };
 
 export interface LoopExecutor {
   readonly kind: string;
   describe(): ExecutorDescriptor;
   /**
-   * `session` → 0..n `log` → `result` or `usage_limit`, or throws while iterating (never synchronously). When `signal` aborts, the iterable ends
+   * `session` (not for `command`) → 0..n `log` → `result` or `usage_limit`, or throws while iterating (never synchronously). When `signal` aborts, the iterable ends
    * within `cancelWithinMs` and emits no final event afterwards. Does not touch the DB and does not know the service.
    */
   execute(input: ExecutionInput, signal: AbortSignal): AsyncIterable<ExecutionEvent>;

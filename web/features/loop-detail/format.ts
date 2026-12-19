@@ -74,12 +74,13 @@ export function fmtTimeout(t: T, sec: number | null): string {
   return sec === null ? t('dur.unlimited') : fmtDuration(t, sec);
 }
 
-type ExecConfig = { durationSec?: number; failRate?: number; model?: string; effort?: string };
+type ExecConfig = { durationSec?: number; failRate?: number; model?: string; effort?: string; argv?: string[] };
 
-/** `Claude opus · effort medium` (phase 2) · `Mock 100 seconds, 5 % errors` (test mode only); another executor -> its `kind` name. */
+/** `Claude opus · effort medium` (phase 2) · `Command node check.mjs` · `Mock 100 seconds, 5 % errors` (test mode only); another executor -> its `kind` name. */
 export function executorSummary(t: T, kind: string, config: unknown): string {
   const c = (config ?? {}) as ExecConfig;
   if (kind === 'claude') return t('loop.meta.claude', { model: c.model ?? 'opus', effort: c.effort ?? 'medium' });
+  if (kind === 'command') return t('loop.meta.command', { c: Array.isArray(c.argv) ? c.argv.join(' ') : '' });
   if (kind !== 'mock') return kind;
   return t('loop.meta.mock', { d: t('dur.s', { s: c.durationSec ?? 10 }), p: c.failRate ?? 0 });
 }

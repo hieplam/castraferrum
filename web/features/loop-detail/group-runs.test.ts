@@ -32,6 +32,7 @@ function run(executionId: string, iteration: number | null, min: number, status:
     slot: null,
     endResult: null,
     endPr: null,
+    exitCode: null,
   };
 }
 

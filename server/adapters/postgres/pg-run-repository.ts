@@ -105,7 +105,7 @@ export class PgRunRepository implements RunRepository {
     const { rows } = await this.#pool.query(
       `UPDATE runs SET status = $2, finished_at = $3,
                        duration_ms = round(extract(epoch FROM ($3::timestamptz - started_at)) * 1000)::bigint,
-                       summary = $4, error = $5, cost_usd = $6, end_result = $7, end_pr = $8, tokens = $9
+                       summary = $4, error = $5, cost_usd = $6, end_result = $7, end_pr = $8, tokens = $9, exit_code = $10
         WHERE id = $1 AND status IN ('running', 'held')
     RETURNING *`,
       [
@@ -118,6 +118,7 @@ export class PgRunRepository implements RunRepository {
         outcome.endResult ?? null,
         outcome.endPr ?? null,
         outcome.tokens ?? null,
+        outcome.exitCode ?? null,
       ],
     );
     if (rows[0]) return toRun(rows[0]);

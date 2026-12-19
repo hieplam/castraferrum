@@ -30,6 +30,8 @@ export type RunRecord = {
   /** The `result` word and the pull request of the run-end signal (spec 2.3). */
   endResult: string | null;
   endPr: string | null;
+  /** The exit code of the command of a `command` run that ended by itself. Every other run has `null`. */
+  exitCode: number | null;
   /** How many times the run went on after a hold. */
   resumeCount: number;
 };
@@ -76,6 +78,7 @@ export type RunOutcome = {
   tokens?: number | null;
   endResult?: string | null;
   endPr?: string | null;
+  exitCode?: number | null;
 };
 
 export type RunOverviewCounts = { running: number; startedSince: number; failedSince: number };

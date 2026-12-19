@@ -9,6 +9,7 @@ import { CommandClaimGateway } from './adapters/claims/command-claim-gateway';
 import { NodeSecrets } from './adapters/crypto/node-secrets';
 import { ClaudeAgentExecutor } from './adapters/executors/claude/claude-agent-executor';
 import { testModeQuery } from './adapters/executors/claude/test-mode-query';
+import { CommandExecutor } from './adapters/executors/command/command-executor';
 import { MockExecutor } from './adapters/executors/mock/mock-executor';
 import { StaticExecutorRegistry } from './adapters/executors/static-executor-registry';
 import { homedir, tmpdir } from 'node:os';
@@ -154,6 +155,8 @@ export async function composeServer(opts: ComposeOptions): Promise<ComposedServe
     // phase 2: each run is one Claude Code session, using the machine's login (subscription plan)
     new ClaudeAgentExecutor(opts.testMode ? { query: testModeQuery() } : {}),
     ...((opts.mockExecutor ?? opts.testMode) ? [new MockExecutor({ random: Math.random, tickMs: opts.mockTickMs })] : []),
+    // one command in the repo of the loop, with no model session (a check, a nightly script)
+    new CommandExecutor(),
   ]);
   const ids = new RandomIdGenerator();
   // The store takes a notice first; only a notice that is new and unread goes on to the pushes, so one cause gives one push.

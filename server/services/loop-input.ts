@@ -40,9 +40,12 @@ export function cleanLoopInput(input: LoopInput, executors: ExecutorRegistry, re
   const description = input.description ?? '';
   if (len(description) > LIMITS.description) add('description', 'tooLong', `The description can be at most ${LIMITS.description} characters`);
 
+  // A kind with no prompt (`command`) takes an empty one; an unknown kind keeps the rule and reports its own issue below.
+  const needsPrompt = executors.find(input.executor?.kind ?? DEFAULT_EXECUTOR)?.describe().needsPrompt ?? true;
   const prompt = input.prompt ?? '';
-  if (prompt.trim() === '') add('prompt', 'required', 'The prompt is required');
-  else if (len(prompt) > LIMITS.prompt) add('prompt', 'tooLong', `The prompt can be at most ${LIMITS.prompt} characters`);
+  if (prompt.trim() === '') {
+    if (needsPrompt) add('prompt', 'required', 'The prompt is required');
+  } else if (len(prompt) > LIMITS.prompt) add('prompt', 'tooLong', `The prompt can be at most ${LIMITS.prompt} characters`);
 
   const repoId = (input.repoId ?? '').trim();
   if (repoId === '') add('repoId', 'required', 'Choose a repo');

@@ -1,11 +1,12 @@
 // The Agent section of the editor (spec 5.6): the executor choice (only when the server offers more than one: Mock exists in
-// test mode only), then for Claude the model and the effort, for Mock its duration and failure rate; the runs at the same time
+// test mode only), then for Claude the model and the effort, for Mock its duration and failure rate, for Command the command
+// (one argument per line) and its own limit in seconds; the runs at the same time
 // (a stepper) and the time limit (a row, empty = no limit). Effort has five values: the segmented control from 640px, and on the
 // phone a row whose value opens the list of the five (a sheet).
 import type { ExecutorDto as ExecutorDescriptorDto } from '../../../shared/contracts/loops';
 import { fmtDuration } from '../../prefs/format';
 import { useT } from '../../prefs/prefs';
-import { FieldCell, Input, Segmented, StepperCell } from '../../ui/kit/Field';
+import { FieldCell, Input, Segmented, StepperCell, Textarea } from '../../ui/kit/Field';
 import { Icon } from '../../ui/kit/Icon';
 import { useLayout } from '../../ui/kit/Layout';
 import { Menu } from '../../ui/kit/Overlay';
@@ -44,7 +45,7 @@ export function AgentFields({
           options={executors.map((e) => ({
             value: e.kind,
             testId: `f-executor-${e.kind}`,
-            label: e.kind === 'claude' ? t('form.executor.claude') : e.kind === 'mock' ? t('form.executor.mock') : e.label,
+            label: e.kind === 'claude' ? t('form.executor.claude') : e.kind === 'mock' ? t('form.executor.mock') : e.kind === 'command' ? t('form.executor.command') : e.label,
           }))}
           onChange={(k) => set('executorKind', k, 'executor')}
         />
@@ -122,6 +123,29 @@ export function AgentFields({
     </FieldCell>
   );
 
+  if (values.executorKind === 'command') {
+    return (
+      <>
+        {executor}
+        <FieldCell label={t('editor.command')} htmlFor="f-command" error={err('command')} hints={[{ text: t('editor.commandHint') }]}>
+          <Textarea id="f-command" form={formId} value={values.command} invalid={!!err('command')} onChange={(v) => set('command', v)} />
+        </FieldCell>
+        <FieldCell row label={t('editor.commandTimeout')} htmlFor="f-command-timeout" error={err('commandTimeoutSec')} hints={[{ text: t('editor.commandTimeoutHint') }]}>
+          <Input
+            id="f-command-timeout"
+            form={formId}
+            type="number"
+            value={values.commandTimeoutSec}
+            placeholder={t('editor.noLimit')}
+            invalid={!!err('commandTimeoutSec')}
+            onChange={(v) => set('commandTimeoutSec', v)}
+          />
+        </FieldCell>
+        {parallel}
+        {limit}
+      </>
+    );
+  }
   if (mock) {
     return (
       <>

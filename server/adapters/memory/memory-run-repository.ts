@@ -83,6 +83,7 @@ export class MemoryRunRepository implements RunRepository {
       tokens: outcome.tokens ?? null,
       endResult: outcome.endResult ?? null,
       endPr: outcome.endPr ?? null,
+      exitCode: outcome.exitCode ?? null,
     };
     this.#db.writeRun(done, false);
     return clone(done);
@@ -265,6 +266,7 @@ function blankRun(input: StartRunInput | SkippedRunInput): RunRecord {
     slot: 'slot' in input ? (input.slot ?? null) : null,
     endResult: null,
     endPr: null,
+    exitCode: null,
     resumeCount: 0,
   };
 }

@@ -660,6 +660,21 @@ export function repositoryContract(env: () => ContractEnv): void {
       expect(await r.runs.findById(randomUUID())).toBeNull();
     });
 
+    it('finish stores the exit code of a command run; a run with no exit code has null', async () => {
+      const { loop, execution } = await activeLoop();
+      const run = await started(loop.id, execution.id);
+      expect(run.exitCode).toBeNull();
+      const done = await r.runs.finish(run.id, { status: 'failed', finishedAt: at(70), error: 'Exit code 3', summary: 'CHECK FAIL fast unit', exitCode: 3 });
+      expect(done).toMatchObject({ status: 'failed', exitCode: 3, summary: 'CHECK FAIL fast unit' });
+      expect((await r.runs.findById(run.id))?.exitCode).toBe(3);
+      const other = await activeLoop();
+      const zero = await started(other.loop.id, other.execution.id);
+      expect(await r.runs.finish(zero.id, { status: 'succeeded', finishedAt: at(71), exitCode: 0 })).toMatchObject({ exitCode: 0 });
+      const third = await activeLoop();
+      const none = await started(third.loop.id, third.execution.id);
+      expect(await r.runs.finish(none.id, { status: 'timed_out', finishedAt: at(72) })).toMatchObject({ exitCode: null });
+    });
+
     it('findOverdue: only running runs with deadline_at <= now, earliest deadline first', async () => {
       const a = await activeLoop();
       const b = await activeLoop();

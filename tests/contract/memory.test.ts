@@ -46,6 +46,7 @@ describe('memory', () => {
           slot: null,
           endResult: null,
           endPr: null,
+          exitCode: null,
           resumeCount: 0,
         },
         true,

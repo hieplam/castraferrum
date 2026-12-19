@@ -96,6 +96,29 @@ describe('RunService', () => {
       expect(k.active.size()).toBe(0);
     });
 
+    it('UC-43 a result with an exit code: 0 → succeeded with exit code 0 and the summary; 3 → failed with exit code 3; no session', async () => {
+      k.scripted.autoSession = false; // a command starts no session
+      const { loop, run } = await startedLoop();
+      k.scripted.call(1).exit(0, 'CHECK PASS fast 1s');
+      await flush();
+      expect(await k.runService.get(run.id)).toMatchObject({ status: 'succeeded', exitCode: 0, summary: 'CHECK PASS fast 1s', error: null, sessionId: null });
+
+      await k.tickAt(at(5 * MIN));
+      k.scripted.call(2).exit(3, 'CHECK FAIL fast unit');
+      await flush();
+      const second = [...k.db.runs.values()].find((r) => r.iteration === 2)!;
+      expect(second).toMatchObject({ status: 'failed', exitCode: 3, summary: 'CHECK FAIL fast unit', error: 'Exit code 3', sessionId: null });
+      expect((await k.loopService.get(loop.id)).currentExecution?.stats).toMatchObject({ succeeded: 1, failed: 1, sessions: 0 });
+    });
+
+    it('UC-43 a timed_out result of the executor → the run is timed_out, with the error of the executor and no exit code', async () => {
+      k.scripted.autoSession = false;
+      const { run } = await startedLoop();
+      k.scripted.call(1).timeOut();
+      await flush();
+      expect(await k.runService.get(run.id)).toMatchObject({ status: 'timed_out', exitCode: null, error: 'Timed out (1 seconds) - the command was stopped' });
+    });
+
     it('UC-14 the executor ends without reporting a result → failed (does not hang in running)', async () => {
       const { run } = await startedLoop();
       k.scripted.call(1).end();

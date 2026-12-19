@@ -77,6 +77,14 @@ export class ScriptedRun {
   fail(error = 'broken'): this {
     return this.#push({ type: 'result', outcome: 'failed', error });
   }
+  /** The result of a command that ended by itself: exit code 0 succeeds, any other code fails. */
+  exit(exitCode: number, summary: string): this {
+    return this.#push(exitCode === 0 ? { type: 'result', outcome: 'succeeded', exitCode, summary } : { type: 'result', outcome: 'failed', exitCode, summary, error: `Exit code ${exitCode}` });
+  }
+  /** The executor stopped the work at a time limit of its own config. */
+  timeOut(error = 'Timed out (1 seconds) - the command was stopped'): this {
+    return this.#push({ type: 'result', outcome: 'timed_out', error });
+  }
   throw(message = 'boom'): this {
     return this.#push({ type: 'throw', error: new Error(message) });
   }

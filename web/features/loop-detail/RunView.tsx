@@ -62,9 +62,12 @@ function PromptUsed({ run, loop }: { run: RunDto; loop: LoopDetailDto }) {
   return (
     <>
       {run.promptSnapshot !== loop.prompt ? <p className="note">{t('run.promptEdited', { t: fmtDateTime(loop.updatedAt, tz) })}</p> : null}
-      <pre className="code" data-raw="" data-testid="run-prompt">
-        {run.promptSnapshot}
-      </pre>
+      {/* A command run has no prompt (UC-43): only the line of its executor below. */}
+      {run.promptSnapshot === '' ? null : (
+        <pre className="code" data-raw="" data-testid="run-prompt">
+          {run.promptSnapshot}
+        </pre>
+      )}
       <p className="note" data-testid="run-executor-used">
         {t.node('run.agentUsed', {
           s: (
@@ -186,9 +189,11 @@ function RunBody({ run: r, loop, period }: { run: RunDto; loop: LoopDetailDto; p
   const facts = (
     <Group testId="run-facts">
       <Cell plain title={t('run.startedBy')} value={t(STARTED_BY[r.trigger])} />
-      {skipped ? null : (
+      {skipped || r.executorKind === 'command' ? null : (
         <Cell plain title={t('run.cost')} meta={t('run.costNote')} value={<span data-testid="run-cost">{r.costUsd === null ? '-' : formatUsd(r.costUsd)}</span>} />
       )}
+      {/* A command run that ended by itself (UC-43): its exit code. It has no session and no cost. */}
+      {r.exitCode === null ? null : <Cell plain title={t('run.exitCode')} value={<span data-testid="run-exit-code">{r.exitCode}</span>} valueData />}
       {sid ? (
         <div className="cell" data-testid="run-session" data-session-id={sid}>
           <span className="cell-main">

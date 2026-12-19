@@ -117,7 +117,7 @@ TypeScript 7 does not ship.
 | `shared/i18n/` | UI texts | itself | everything else |
 | `server/ports/` | interfaces a service needs: repositories, executor, clock, event bus, id, active-run registry, DB probe, transcript source, folder browser | `shared/domain` | services, http, adapters, other libraries |
 | `server/services/` | use cases; every service is an interface plus a `Default...` class | `shared/domain`, `server/ports` | http, scheduler, adapters, `fastify`, `drizzle-orm`, `pg`, Node modules (go through a port) |
-| `server/adapters/` | implementations of the ports: `postgres/`, `memory/` (test double), `executors/` (`claude/` is the only place that imports the Agent SDK), `fs/`, `process/` (runs a command with no shell), `transcripts/claude-jsonl/`, `crypto/` (tokens and constant-time compares on Node `crypto`), clock, event bus, ids, active runs | ports, shared, libraries | services, http |
+| `server/adapters/` | implementations of the ports: `postgres/`, `memory/` (test double), `executors/` (`claude/` is the only place that imports the Agent SDK; `command/` runs one command with no session), `fs/`, `process/` (runs a command with no shell), `transcripts/claude-jsonl/`, `crypto/` (tokens and constant-time compares on Node `crypto`), clock, event bus, ids, active runs | ports, shared, libraries | services, http |
 | `server/http/`, `server/scheduler/` | entry layer: take a request or a tick, call a service through its interface, map domain to DTO and errors to HTTP codes | `shared/*`, interfaces in `server/services/contracts.ts` | adapters, ports, `Default...` classes |
 | `server/main.ts`, `compose.ts`, `config.ts` | composition root and process (port, signals); environment | everything except `web/` | nobody imports `main.ts` |
 
@@ -206,6 +206,11 @@ The one exception to "session first": a run that fails before the agent starts (
 missing) emits an error `log` and a failed `result` without a session. A `usage_limit` before any message that
 holds an id has no session either. The two `usage_limit` cases of the suite run on mock and on the fake `query`,
 not on real Claude, because no agent can force a limit.
+
+The command executor (below) is outside this suite, because it starts no session by design and the suite
+demands one first. Its own test file, `server/adapters/executors/command/command-executor.test.ts`, holds the
+other rules of the contract on real child processes: never throw synchronously, zero or more `log` events and
+one final `result`, and an abort that ends the iterable within `cancelWithinMs` with no `result`.
 
 ## Composition root
 
@@ -407,6 +412,33 @@ probe as due, because `last_probe_at` survives the restart, so a kept loop start
 `max_concurrent` (1 to 10) is the number of simultaneous `running` runs a loop may have. A tick at the limit is
 skipped with the list of runs still going. Lowering the limit never cancels running runs; Stop cancels all.
 
+## The command executor
+
+`CommandExecutor` (kind `command`, `server/adapters/executors/command/`) runs one command per run, with no model
+session (UC-43). Its config is `{ argv, timeoutSec? }`: an argv array, started with no shell (`spawn` with
+`shell: false`) in the repo of the loop, in its own process group, with the environment of the console plus the
+lane env of the run. A loop of this kind has no prompt (`describe().needsPrompt` is `false`, so the loop rules
+take an empty one).
+
+- It emits no `session` event, so the run has no session id, no transcript and no cost, and the `sessions`
+  figure of the active period does not count it.
+- Each output line is a `log` event (stdout `info`, stderr `warn`), at most 5 000 lines of at most 4 000
+  characters a run; the lines after that are counted in one last line.
+- The final `result` carries `exitCode` and, as `summary`, the last output line that is not empty. Exit code 0
+  is `succeeded`. Any other code is `failed` with the error `Exit code <n>`. The run service stores the code in
+  `runs.exit_code`.
+- A command that cannot start (no such program) or that a signal from outside stopped is `failed` with no exit
+  code. A repo folder that is gone gives `Repo does not exist: <path>`, as for Claude.
+- `timeoutSec` of the config is the executor's own limit, in real seconds: past it the executor stops the
+  command and reports the outcome `timed_out`, which the run service stores as the run status `timed_out`. The
+  time limit of the loop still holds too, through the abort signal.
+- A stop (Stop, the time limit of the loop, a shutdown) sends SIGTERM to the process group and SIGKILL one second
+  later, so no child of the command is left behind. A console that is killed (no graceful shutdown) cannot stop
+  the command: it runs to its end by itself, and recovery marks its run `interrupted` as for every running run.
+
+The other rules of a loop do not change: the schedule, `max_concurrent` and the skipped run when one is still
+busy are those of the run service and the database trigger.
+
 ## The Claude executor
 
 `ClaudeAgentExecutor` (kind `claude`) wraps `query()` from the Agent SDK. Per run it uses the loop's repo as
@@ -588,7 +620,7 @@ is committed and applied at startup):
 | `repos` | registered repositories: id, name, path | unique lower(name); unique path (real path at registration) |
 | `loops` | configuration, status, `next_run_at`, counters (`run_counter`, `execution_counter`), `version`, `max_concurrent`, `timeout_sec` (null = no limit), `archived_at` | unique live name; `archived_at` only when stopped; `next_run_at` only when active; FK to `repos` |
 | `loop_executions` | one Start-to-Stop span: `seq`, `started_at`, `ended_at`, `end_reason` (`stopped`, `server_down` or `goal_met`) | unique (loop, seq); at most one open per loop |
-| `runs` | one firing: `iteration`, `trigger` (`start`, `schedule` or `probe`), `status`, `skip_reason`, timestamps, `deadline_at`, `duration_ms`, prompt and executor snapshot, `summary`, `error`, `cost_usd`, `session_id`, `task_key`, `slot`, `end_result`, `end_pr`, `resume_count` | trigger `runs_max_concurrent_per_loop` (lock the loop row, count `running`, reject at `max_concurrent`); unique (loop, iteration) |
+| `runs` | one firing: `iteration`, `trigger` (`start`, `schedule` or `probe`), `status`, `skip_reason`, timestamps, `deadline_at`, `duration_ms`, prompt and executor snapshot, `summary`, `error`, `cost_usd`, `session_id`, `task_key`, `slot`, `end_result`, `end_pr`, `exit_code` (a `command` run), `resume_count` | trigger `runs_max_concurrent_per_loop` (lock the loop row, count `running`, reject at `max_concurrent`); unique (loop, iteration) |
 | `run_logs` | lines of a run: `seq`, `at`, `level`, `message`, `data` | primary key (run, seq) |
 | `resource_holds` | a stop on a resource: `resource`, `reason`, `opened_at`, `until` (null when the end is not known), `checked_at`, `closed_at`, `opened_by_run_id`, `trial_run_id` (no FK: a hold outlives its run) | primary key `id`; partial unique index: one open row for each `resource` |
 | `run_claims` | the claim of a task for one run: `task_key`, `run_id` (no FK: the row comes before the run), `opened_at`, `closed_at`, `close_reason`, `kind` (`task`, or `plan` for a row with no label), `owner` (`run` or `gate`, decision 4), `gate_job_id` (set when the gate owns the row) | primary key `id`; FK to `loops` and to `gate_jobs`; partial unique index: one open row for each `loop_id` and `task_key`; a row has `gate_job_id` exactly when its owner is `gate` |
