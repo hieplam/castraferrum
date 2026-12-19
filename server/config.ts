@@ -28,7 +28,7 @@ export type Config = {
   mockExecutor: boolean;
   /** The `gh` program of the Git host. `LOOPS_GH_BIN` replaces it (tests point it at the fake gh), only with a DB named *_test. */
   ghBin: string;
-  /** The `epic.mjs` that the loop of a started goal card runs. `LOOPS_EPIC_SCRIPT` replaces it. */
+  /** The `epic.mjs` of the epic-loop skill: the loop of a started goal card runs it, and its command `goals` is the goal check. `LOOPS_EPIC_SCRIPT` replaces it. */
   epicScript: string;
   /** The UI build (vite build) that Fastify serves. */
   webRoot: string;

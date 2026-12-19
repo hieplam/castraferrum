@@ -232,6 +232,16 @@ it queues the pull request last. Each step stores its result on the row before t
 request or loop. The manifest reaches `main` only through that pull request: `goals/**` is guarded, so a gate job ends at `needs_ratification`.
 `LOOPS_EPIC_SCRIPT` replaces the path of `epic.mjs`, and the default is the script of the epic-loop skill.
 
+The goal check is not in this repository. A goal manifest (`goals/<name>.json` with an `epic`) has one format and one implementation: the
+command `goals` of the same `epic.mjs` (`references/goal-manifest.md` of the epic-loop skill, in the repository agent-plugins). After a merge, and
+for the nightly rows, `DefaultGoalService` (`server/services/goal-service.ts`) runs `node "<epic.mjs>" goals <manifest> --json --cadence <name>` in
+a worktree of `main` and reads the one line that it prints. By hand, in the root of the repository: `node "<epic.mjs>" goals goals/<name>.json`.
+With an `epic.mjs` that has no command `goals`, the goal number does not move, and the report of the gate tick names the line that failed.
+`tests/api/goal-contract.test.ts` holds the contract: it runs the real script on the fixture `both-expect-kinds.json` of epic-loop, and the rows
+that the service stores must equal the committed result. That test needs the real script and never skips
+(`tests/support/epic-script.ts` lists where it looks). The other tests run a test double, `tests/support/fake-epic.mjs`.
+`tests/tools/goal-check-gone.test.ts` fails when a `scripts/goal-check.mjs` comes back.
+
 Graceful shutdown: stop the tunnel first (no request arrives through it after that), stop the tickers (wait for the running ticks; a hung probe adds at most its 30 second limit
 and the 1 second kill grace), `app.close()` (a `preClose` hook aborts every
 SSE stream, otherwise Fastify waits forever), abort every running run **without writing a result**, wait for

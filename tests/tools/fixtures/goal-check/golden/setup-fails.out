@@ -1,3 +1,0 @@
-G1 FAIL: setup `node -e "process.exit(2)"`: exit 2
-G2 FAIL: setup `node -e "process.exit(2)"`: exit 2
-goals passed: 0/2

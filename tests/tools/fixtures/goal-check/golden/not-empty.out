@@ -1,3 +1,0 @@
-G1 FAIL: run `node -e "console.log('leftover')"`: stdout not empty (9 bytes)
-    leftover
-goals passed: 0/1
