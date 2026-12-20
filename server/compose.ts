@@ -12,7 +12,7 @@ import { testModeQuery } from './adapters/executors/claude/test-mode-query';
 import { CommandExecutor } from './adapters/executors/command/command-executor';
 import { MockExecutor } from './adapters/executors/mock/mock-executor';
 import { StaticExecutorRegistry } from './adapters/executors/static-executor-registry';
-import { homedir, tmpdir } from 'node:os';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { NodeDirectoryProbe } from './adapters/fs/node-directory-probe';
@@ -172,7 +172,7 @@ export async function composeServer(opts: ComposeOptions): Promise<ComposedServe
   const claimGateway = new CommandClaimGateway(commands);
   // The gate merges only for a repository with `repo_gate.enabled`, which is false until a person turns it on.
   const gitHost = new GhGitHost({ runner: commands, ghBin: opts.ghBin ?? 'gh' });
-  const gateWorkspace = new GitGateWorkspace({ runner: commands, root: join(tmpdir(), 'castraferrum-gate') });
+  const gateWorkspace = new GitGateWorkspace({ runner: commands });
   const goalService = new DefaultGoalService({ goals: repos.goals, repos: repos.repos, gate: repos.gate, host: gitHost, workspace: gateWorkspace, clock, ids, epicScript: opts.epicScript ?? defaultEpicScript() });
   const goalViewService = new DefaultGoalViewService({ goals: repos.goals, loops: repos.loops, repos: repos.repos, gate: repos.gate, probes: repos.probes, runs: repos.runs, workspace: gateWorkspace });
   const gateService = new DefaultGateService({

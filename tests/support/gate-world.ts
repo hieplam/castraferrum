@@ -1,11 +1,9 @@
 // A world for the tests of the gate: a bare repository as origin, the fake `gh`, a clone as the repository of the
 // console, and a runner that records each shell line. No test here touches real GitHub or waits on the wall clock.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { GhGitHost } from '../../server/adapters/github/gh-git-host';
-import { GitGateWorkspace } from '../../server/adapters/git/git-gate-workspace';
+import { gateTreesOf, GitGateWorkspace } from '../../server/adapters/git/git-gate-workspace';
 import { NodeCommandRunner } from '../../server/adapters/process/node-command-runner';
 import type { CommandRequest, CommandResult, CommandRunner } from '../../server/ports/command-runner';
 import type { VerifyTask } from '../../shared/domain/scope-guard';
@@ -75,7 +73,7 @@ export type GateWorld = {
   bare: BareRepo;
   gh: FakeGh;
   repoPath: string;
-  /** The folder of the job worktrees. */
+  /** The folder of the job worktrees: `.worktrees/.castraferrum-gate` in the clone, as the product makes it. It is gone when no job holds a tree. */
   root: string;
   runner: CommandRunner;
   host: GhGitHost;
@@ -137,7 +135,7 @@ export function createGateWorld(): GateWorld {
   const gh = createFakeGh(bare);
   const dev = bare.clone();
   const repoPath = bare.clone();
-  const root = mkdtempSync(join(tmpdir(), 'lc-gate-root-'));
+  const root = gateTreesOf(realpathSync(repoPath));
   const runner = new WorldRunner(gh.world);
   const git = (args: string[]) => execFileSync('git', args, { cwd: dev, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const toMain = () => {
@@ -162,7 +160,7 @@ export function createGateWorld(): GateWorld {
     root,
     runner,
     host: new GhGitHost({ runner, ghBin: FAKE_GH_SCRIPT }),
-    workspace: new GitGateWorkspace({ runner, root }),
+    workspace: new GitGateWorkspace({ runner }),
     sleeps: [],
     onSleep: null,
     async sleep(ms) {

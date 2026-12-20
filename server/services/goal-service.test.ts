@@ -1,7 +1,7 @@
 // The goal number after a merge (spec 2.10, decision 42). Memory repositories, the real workspace on a bare repository,
 // `GhGitHost` on the fake `gh`, and the test double of `epic.mjs goals` with small fake rows. The real `epic.mjs` runs in
 // tests/api/goal-contract.test.ts.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import { fingerprint } from '../../shared/domain/fingerprint';
 import { FAKE_EPIC_SCRIPT } from '../../tests/support/epic-script';
@@ -289,7 +289,7 @@ describe('goal_service', () => {
     expect(t.world.lines()).toContain(`node -e "process.exit(3)"`);
     expect(t.goalChecks()).toEqual([]);
     expect(t.comments()).toEqual([]);
-    expect(readdirSync(t.world.root)).toEqual([]);
+    expect(existsSync(t.world.root)).toBe(false);
   });
 
   test('the goal check is the script of epic-loop: main holds no scripts/goal-check.mjs, and the number is still read', async (t) => {

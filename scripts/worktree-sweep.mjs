@@ -11,7 +11,12 @@
 //   - its HEAD is the head commit of that pull request, so every commit is on GitHub.
 // Every other worktree is kept, with its reason. A folder `<main folder>-*` next to the main worktree that git does not
 // know as a worktree (a copy, an empty folder) is only reported: a person looks at it first.
-// The lane databases are `loops_<lane>_test` and `loops_<lane>_live_test`, where the folder is `<main folder>-<lane>`.
+// A lane is `<main folder>/.worktrees/<branch>` (the owner's rule) or `<main folder>-<lane>` next to the main folder.
+// The lane databases are `loops_<lane>_test` and `loops_<lane>_live_test`, where `<lane>` is the last part of the
+// folder name: `.worktrees/feat/<lane>`, or `<main folder>-<lane>`.
+// A tree of the console gate is `<main folder>/.worktrees/.castraferrum-gate/<job>` (ADR 0007), detached and locked with
+// `castraferrum gate, pid <pid>`. It is removed when that process no longer runs, or when it has no lock: a console that
+// stopped in a job left it. A tree of a running console, or one that someone else locked, stays.
 // They are dropped through `LOOPS_SWEEP_DB_URL` (default: the compose.yml Postgres). If Postgres cannot be reached,
 // the sweep says so and goes on.
 // `LOOPS_GH_BIN` names the gh program (a path that ends in `.mjs` runs as a script of the current Node), else `gh`.
@@ -74,15 +79,38 @@ function worktrees(cwd) {
   const list = [];
   let cur = null;
   for (const line of git(cwd, ['worktree', 'list', '--porcelain']).split('\n')) {
-    if (line.startsWith('worktree ')) list.push((cur = { path: line.slice(9), head: '', branch: null }));
+    if (line.startsWith('worktree ')) list.push((cur = { path: line.slice(9), head: '', branch: null, locked: null }));
     else if (cur && line.startsWith('HEAD ')) cur.head = line.slice(5);
     else if (cur && line.startsWith('branch refs/heads/')) cur.branch = line.slice(18);
+    else if (cur && (line === 'locked' || line.startsWith('locked '))) cur.locked = line.slice(7);
   }
   return list;
 }
 
-function decide(wt, here) {
+/** Whether a process with this id runs. `EPERM`: it runs, under another user. */
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';
+  }
+}
+
+const GATE_LOCK = /^castraferrum gate, pid (\d+)$/;
+
+/** The decision for a tree of the console gate. */
+function decideGateTree(wt) {
+  if (wt.locked === null) return { gate: true, remove: 'gate tree with no lock' };
+  const owner = GATE_LOCK.exec(wt.locked);
+  if (!owner) return { gate: true, keep: `locked: ${wt.locked || 'no reason'}` };
+  if (isAlive(Number(owner[1]))) return { gate: true, keep: `a tree of a running gate job, pid ${owner[1]}` };
+  return { gate: true, remove: `gate tree, pid ${owner[1]} has stopped` };
+}
+
+function decide(wt, here, gateTrees) {
   if (key(wt.path) === here) return { keep: 'the sweep runs in this worktree' };
+  if (key(wt.path).startsWith(gateTrees)) return decideGateTree(wt);
   if (!wt.branch) return { keep: 'no branch (detached HEAD)' };
   const prs = gh(['pr', 'list', '--head', wt.branch, '--state', 'all', '--limit', '20', '--json', 'number,state,headRefName,headRefOid,isCrossRepository']);
   if (!Array.isArray(prs)) fail('gh pr list did not print a list');
@@ -98,8 +126,9 @@ function decide(wt, here) {
 function laneDatabases(mainPath, wtPath) {
   const prefix = `${basename(mainPath)}-`;
   const name = basename(wtPath);
-  if (!name.startsWith(prefix)) return [];
-  const lane = name.slice(prefix.length).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const inWorktrees = key(wtPath).startsWith(`${key(join(mainPath, '.worktrees'))}/`);
+  if (!inWorktrees && !name.startsWith(prefix)) return [];
+  const lane = (inWorktrees ? name : name.slice(prefix.length)).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
   return lane ? [`loops_${lane}_test`, `loops_${lane}_live_test`] : [];
 }
 
@@ -131,19 +160,32 @@ const all = worktrees(cwd);
 if (all.length === 0) fail('git worktree list printed no worktree');
 const main = all[0];
 const here = key(git(cwd, ['rev-parse', '--show-toplevel']).trim());
+const gateTrees = `${key(join(main.path, '.worktrees', '.castraferrum-gate'))}/`;
 
 // Every decision first: a failed call stops the sweep before anything is removed.
-const plan = all.slice(1).map((wt) => ({ wt, ...decide(wt, here) }));
+const plan = all.slice(1).map((wt) => ({ wt, ...decide(wt, here, gateTrees) }));
 
 let failed = 0;
-for (const { wt, keep, remove } of plan) {
+for (const { wt, keep, remove, gate } of plan) {
   if (keep) {
     say(`kept: ${shown(wt.path)} (${wt.branch ?? 'no branch'}: ${keep})`);
     continue;
   }
-  const what = `${shown(wt.path)} (${wt.branch}, ${remove})`;
+  const what = `${shown(wt.path)} (${wt.branch ?? 'no branch'}, ${remove})`;
   if (DRY) {
     say(`would remove: ${what}`);
+    continue;
+  }
+  if (gate) {
+    // A detached tree: no branch to delete and no lane database. The lock goes first, or git refuses to remove it.
+    spawnSync('git', ['worktree', 'unlock', wt.path], { cwd: main.path, env, encoding: 'utf8' });
+    const r = spawnSync('git', ['worktree', 'remove', '--force', wt.path], { cwd: main.path, env, encoding: 'utf8' });
+    if (r.status !== 0) {
+      failed++;
+      process.stderr.write(`worktree-sweep: could not remove ${shown(wt.path)}: ${(r.stderr || '').trim()}\n`);
+      continue;
+    }
+    process.stdout.write(`removed: ${what}\n`);
     continue;
   }
   const r = spawnSync('git', ['worktree', 'remove', wt.path], { cwd: main.path, env, encoding: 'utf8' });
