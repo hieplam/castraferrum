@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -10,13 +10,15 @@ import { createBareRepo, type BareRepo } from '../../../tests/support/bare-repo'
 import type { CommandRunner } from '../../ports/command-runner';
 import { GateWorkspaceError, type GateTree } from '../../ports/gate-workspace';
 import { NodeCommandRunner } from '../process/node-command-runner';
-import { GitGateWorkspace } from './git-gate-workspace';
+import { GATE_EXCLUDE_LINE, gateTreesOf, GitGateWorkspace } from './git-gate-workspace';
 
 const JOB = 'job-1';
 const RUN_MS = 30_000;
 
 let bare: BareRepo;
 let root: string;
+/** Where the product puts the trees: `.worktrees/.castraferrum-gate` in the clone. */
+let trees: string;
 let repoPath: string;
 let dev: string;
 let ws: GitGateWorkspace;
@@ -75,7 +77,8 @@ beforeEach(() => {
   dev = bare.clone();
   git(dev, ['checkout', '-q', 'main']);
   repoPath = bare.clone();
-  ws = new GitGateWorkspace({ runner: new NodeCommandRunner(), root });
+  trees = gateTreesOf(realpathSync(repoPath));
+  ws = new GitGateWorkspace({ runner: new NodeCommandRunner() });
 });
 
 afterEach(async () => {
@@ -99,7 +102,7 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
     await ws.prepare(repoPath, JOB, mainSha, headSha);
     git(repoPath, ['checkout', '-q', '--detach', headSha]);
 
-    expect(readFileSync(join(root, JOB, 'goals/exam.json'), 'utf8')).toBe('the exam of the pull request');
+    expect(readFileSync(join(trees, JOB, 'goals/exam.json'), 'utf8')).toBe('the exam of the pull request');
     expect(readFileSync(join(repoPath, 'goals/exam.json'), 'utf8')).toBe('the exam of the pull request');
     expect(await ws.readAt(repoPath, mainSha, 'goals/exam.json')).toBe('the exam of main');
     expect(await ws.readAt(repoPath, headSha, 'goals/exam.json')).toBe('the exam of the pull request');
@@ -190,13 +193,101 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
     const mainSha = commitMain({ 'later-on-main.txt': 'from main' });
     const tree = await preparedTree(headSha);
 
-    expect(tree.dir).toBe(join(root, JOB));
+    expect(tree.dir).toBe(join(trees, JOB));
     expect(tree.baseSha).toBe(mainSha);
     expect(tree.rebasedSha).not.toBe(headSha);
     expect(git(tree.dir, ['rev-parse', 'HEAD']).trim()).toBe(tree.rebasedSha);
     expect(git(tree.dir, ['rev-parse', 'HEAD~1']).trim()).toBe(mainSha);
     expect(inTree(tree, 'pr.txt')).toBe('from the pull request');
     expect(inTree(tree, 'later-on-main.txt')).toBe('from main');
+  });
+
+  it('prepare puts the tree in .worktrees/.castraferrum-gate of the repository root, and git status of a checkout with no ignore rule stays empty', async () => {
+    expect(existsSync(join(repoPath, '.gitignore'))).toBe(false);
+    // No ignore rule at all: the global ignore file of the machine (which may hold `/.worktrees/`) does not count here.
+    git(repoPath, ['config', 'core.excludesFile', join(root, 'no-global-ignore')]);
+    expect(spawnSync('git', ['check-ignore', '-q', '--', `.worktrees/.castraferrum-gate/${JOB}`], { cwd: repoPath }).status).toBe(1);
+    const headSha = openPr({ 'pr.txt': 'x' });
+    const tree = await preparedTree(headSha);
+
+    expect(tree.dir).toBe(join(realpathSync(repoPath), '.worktrees', '.castraferrum-gate', JOB));
+    expect(git(repoPath, ['status', '--porcelain', '--ignored=no'])).toBe('');
+    expect(git(repoPath, ['check-ignore', '--', `.worktrees/.castraferrum-gate/${JOB}`]).trim()).toBe(`.worktrees/.castraferrum-gate/${JOB}`);
+    expect(readFileSync(join(repoPath, '.git', 'info', 'exclude'), 'utf8')).toContain(`\n${GATE_EXCLUDE_LINE}\n`);
+    expect(existsSync(join(repoPath, '.gitignore'))).toBe(false);
+    git(repoPath, ['add', '-A']);
+    expect(git(repoPath, ['diff', '--cached', '--name-only'])).toBe('');
+
+    await ws.remove(repoPath, JOB);
+    expect(existsSync(join(repoPath, '.worktrees'))).toBe(false);
+    expect(git(repoPath, ['status', '--porcelain'])).toBe('');
+    await preparedTree(headSha);
+    const exclude = readFileSync(join(repoPath, '.git', 'info', 'exclude'), 'utf8');
+    expect(exclude.split('\n').filter((line) => line === GATE_EXCLUDE_LINE)).toHaveLength(1);
+  });
+
+  it('prepare adds no line to info/exclude of a repository whose .gitignore already ignores .worktrees/', async () => {
+    commitMain({ '.gitignore': '.worktrees/\n' });
+    git(repoPath, ['pull', '-q', 'origin', 'main']);
+    const before = readFileSync(join(repoPath, '.git', 'info', 'exclude'), 'utf8');
+
+    await preparedTree(openPr({ 'pr.txt': 'x' }));
+
+    expect(readFileSync(join(repoPath, '.git', 'info', 'exclude'), 'utf8')).toBe(before);
+    expect(git(repoPath, ['status', '--porcelain'])).toBe('');
+  });
+
+  it('the tree is locked with the id of the process, so no prune takes it while the job runs', async () => {
+    const tree = await preparedTree(openPr({ 'pr.txt': 'x' }));
+    const listing = git(repoPath, ['worktree', 'list', '--porcelain']);
+    expect(listing).toContain(`worktree ${tree.dir}`);
+    expect(listing).toContain(`locked castraferrum gate, pid ${process.pid}`);
+    git(repoPath, ['worktree', 'prune']);
+    expect(worktreeCount()).toBe(2);
+  });
+
+  it('prepare removes a tree whose lock names a process that ended, and keeps a tree of a live process', async () => {
+    const headSha = openPr({ 'pr.txt': 'x' });
+    const { mainSha } = await fetchPr(headSha);
+    const left = await ws.prepare(repoPath, 'job-left', mainSha, headSha);
+    const live = await ws.prepare(repoPath, 'job-live', mainSha, headSha);
+    if (!left.ok || !live.ok) throw new Error('the two trees were not made');
+    const ended = spawnSync(process.execPath, ['-e', '']).pid;
+    git(repoPath, ['worktree', 'unlock', left.tree.dir]);
+    git(repoPath, ['worktree', 'lock', '--reason', `castraferrum gate, pid ${ended}`, left.tree.dir]);
+    expect(worktreeCount()).toBe(3);
+
+    await preparedTree(headSha);
+
+    expect(existsSync(left.tree.dir)).toBe(false);
+    expect(existsSync(live.tree.dir)).toBe(true);
+    expect(worktreeCount()).toBe(3);
+    await ws.remove(repoPath, 'job-live');
+  });
+
+  it('remove clears a locked tree whose folder someone deleted, and the same job prepares again', async () => {
+    const headSha = openPr({ 'pr.txt': 'x' });
+    const tree = await preparedTree(headSha);
+    rmSync(tree.dir, { recursive: true, force: true });
+
+    await ws.remove(repoPath, JOB);
+    expect(worktreeCount()).toBe(1);
+    expect(inTree(await preparedTree(headSha), 'pr.txt')).toBe('x');
+  });
+
+  it('prepare from a linked worktree puts the tree in the root of the main worktree', async () => {
+    const lane = join(repoPath, '.worktrees', 'lane');
+    git(repoPath, ['worktree', 'add', '-q', lane, '-b', 'lane']);
+    const headSha = openPr({ 'pr.txt': 'x' });
+    const { mainSha } = await ws.fetch(lane, { headRef: 'feat/x', headSha });
+
+    const prepared = await ws.prepare(lane, JOB, mainSha, headSha);
+
+    if (!prepared.ok) throw new Error(prepared.output);
+    expect(prepared.tree.dir).toBe(join(trees, JOB));
+    expect(inTree(prepared.tree, 'pr.txt')).toBe('x');
+    await ws.remove(lane, JOB);
+    expect(existsSync(trees)).toBe(false);
   });
 
   it('prepare gives the output with the file name on a conflict, and leaves no folder and no worktree', async () => {
@@ -210,7 +301,7 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
     expect(prepared.ok).toBe(false);
     if (prepared.ok) return;
     expect(prepared.output).toContain('both.txt');
-    expect(existsSync(join(root, JOB))).toBe(false);
+    expect(existsSync(join(trees, JOB))).toBe(false);
     expect(worktreeCount()).toBe(1);
   });
 
@@ -224,7 +315,7 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
     expect(worktreeCount()).toBe(2);
 
     await ws.remove(repoPath, JOB);
-    mkdirSync(join(root, JOB, 'not-a-worktree'), { recursive: true });
+    mkdirSync(join(trees, JOB, 'not-a-worktree'), { recursive: true });
     const third = await preparedTree(headSha);
     expect(existsSync(join(third.dir, 'not-a-worktree'))).toBe(false);
     expect(inTree(third, 'pr.txt')).toBe('x');
@@ -390,7 +481,7 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
     expect(git(repoPath, ['status', '--porcelain'])).toBe('');
     expect(existsSync(join(repoPath, 'goals'))).toBe(false);
     expect(worktreeCount()).toBe(worktrees);
-    expect(readdirSync(root)).toEqual([]);
+    expect(existsSync(trees)).toBe(false);
   });
 
   it('publishFile and fetches of one folder at the same time all end, with no overlap of git calls', async () => {
@@ -438,7 +529,7 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
 
       git(repoPath, ['remote', 'set-url', 'origin', join(root, 'no-such-remote')]);
       await expect(ws.publishFile(repoPath, { branch: 'goal/card-8', path: 'a.json', text: '{}\n', message: 'x' })).rejects.toBeInstanceOf(GateWorkspaceError);
-      expect(readdirSync(root)).toEqual([]);
+      expect(existsSync(trees)).toBe(false);
     } finally {
       rmSync(hooks, { recursive: true, force: true, maxRetries: 3 });
     }
@@ -453,7 +544,7 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
     expect(worktreeCount()).toBe(1);
 
     await ws.remove(repoPath, JOB);
-    expect(readdirSync(root)).toEqual([]);
+    expect(existsSync(trees)).toBe(false);
     expect(worktreeCount()).toBe(1);
   });
 
@@ -491,7 +582,7 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
           return { exitCode: failed ? 1 : 0, stdout: 'abc', stderr: failed ? 'boom' : '', timedOut: false, error: null };
         },
       };
-      return { probe, ws: new GitGateWorkspace({ runner, root }) };
+      return { probe, ws: new GitGateWorkspace({ runner }) };
     }
 
     it('never overlap for one folder', async () => {
@@ -529,7 +620,7 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
           return { exitCode: 0, stdout: 'abc', stderr: '', timedOut: false, error: null };
         },
       };
-      const fake = new GitGateWorkspace({ runner, root });
+      const fake = new GitGateWorkspace({ runner });
       const tree: GateTree = { dir: join(root, 'tree'), baseSha: 'b', rebasedSha: 'r' };
       await fake.fetch('/repo/a', { headRef: 'x', headSha: 'abc' });
       await fake.fetchMain('/repo/a');

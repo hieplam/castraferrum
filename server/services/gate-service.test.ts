@@ -1,6 +1,6 @@
 // The gate of spec 2.8: the only actor that merges. Memory repositories, the real workspace on a bare repository, and
 // `GhGitHost` on the fake `gh`. The commands are small fake ones. `sleep` is injected and never waits.
-import { readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { GateStep } from '../../shared/domain/gate';
 import { FakeClaimGateway } from '../../tests/support/fake-claim-gateway';
@@ -61,7 +61,7 @@ async function setup() {
     await service.tick();
     return result(id);
   };
-  const noFolderLeft = () => expect(readdirSync(world.root)).toEqual([]);
+  const noFolderLeft = () => expect(existsSync(world.root)).toBe(false);
   const lastStatus = (sha: string) => world.statuses(sha).at(-1);
   return { world, repos, setGate, service, queue, result, runJob, noFolderLeft, lastStatus };
 }

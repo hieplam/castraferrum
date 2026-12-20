@@ -2,12 +2,14 @@
 // against the fake gh (F2): no network, no real repository. A worktree goes only when its work is on GitHub and its
 // pull request is merged or closed. Every other worktree, and every folder that is not a worktree, stays.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createBareRepo, type BareRepo } from '../support/bare-repo.ts';
 import { createFakeGh, type FakeGh, type FakePr } from '../support/fake-gh-kit.ts';
+import { GitGateWorkspace } from '../../server/adapters/git/git-gate-workspace.ts';
+import { NodeCommandRunner } from '../../server/adapters/process/node-command-runner.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const script = join(root, 'scripts', 'worktree-sweep.mjs');
@@ -26,7 +28,7 @@ interface World {
   repo: BareRepo;
   gh: FakeGh;
   main: string;
-  /** Adds a worktree `<main>-<lane>` on a new branch with one pushed commit; returns its folder and head sha. */
+  /** Adds a worktree `<main>/.worktrees/<branch>` (the owner's rule) on a new branch with one pushed commit; returns its folder and head sha. */
   lane(lane: string, branch: string): { dir: string; sha: string };
   pr(number: number, branch: string, sha: string, patch?: Partial<FakePr>): void;
   sweep(args?: string[], cwd?: string): { code: number | null; out: string; err: string };
@@ -44,7 +46,7 @@ function setup(): World {
     gh,
     main,
     lane(lane, branch) {
-      const dir = join(dirname(main), `${basename(main)}-${lane}`);
+      const dir = join(main, '.worktrees', ...branch.split('/'));
       git(main, 'worktree', 'add', '-q', dir, '-b', branch);
       const sha = repo.commit(dir, { [`${lane}.txt`]: `${lane}\n` }, `work of ${lane}`);
       repo.push(dir, branch);
@@ -175,6 +177,41 @@ describe('worktree-sweep', () => {
     const r = w.sweep();
     expect(r.out).toContain(`not a worktree: ${copy.replaceAll('\\', '/')} (look at it, then delete it by hand)`);
     expect(existsSync(copy)).toBe(true);
+  });
+
+it('removes a gate tree whose console stopped, keeps the tree of a live console, and deletes no branch', async () => {
+    const w = setup();
+    const ws = new GitGateWorkspace({ runner: new NodeCommandRunner() });
+    const sha = git(w.main, 'rev-parse', 'HEAD');
+    const left = await ws.prepare(w.main, 'job-left', sha, sha);
+    const live = await ws.prepare(w.main, 'job-live', sha, sha);
+    if (!left.ok || !live.ok) throw new Error('the gate trees were not made');
+    const stopped = spawnSync(process.execPath, ['-e', '']).pid;
+    git(w.main, 'worktree', 'unlock', left.tree.dir);
+    git(w.main, 'worktree', 'lock', '--reason', `castraferrum gate, pid ${stopped}`, left.tree.dir);
+    const branches = w.branches();
+
+    const dry = w.sweep(['--dry']);
+    expect(dry.out).toContain(`would remove: ${left.tree.dir.replaceAll('\\', '/')} (no branch, gate tree, pid ${stopped} has stopped)`);
+    expect(existsSync(left.tree.dir)).toBe(true);
+
+    const r = w.sweep();
+    expect(r.code).toBe(0);
+    expect(r.out).toContain(`removed: ${left.tree.dir.replaceAll('\\', '/')} (no branch, gate tree, pid ${stopped} has stopped)`);
+    expect(r.out).toContain(`kept: ${live.tree.dir.replaceAll('\\', '/')} (no branch: a tree of a running gate job, pid ${process.pid})`);
+    expect(existsSync(left.tree.dir)).toBe(false);
+    expect(existsSync(live.tree.dir)).toBe(true);
+    expect(w.branches()).toEqual(branches);
+    expect(live.tree.dir.startsWith(join(realpathSync(w.main), '.worktrees', '.castraferrum-gate'))).toBe(true);
+  });
+
+  it('keeps a detached worktree that is not a gate tree', () => {
+    const w = setup();
+    const dir = join(w.main, '.worktrees', 'by-hand');
+    git(w.main, 'worktree', 'add', '-q', '--detach', dir);
+    const r = w.sweep();
+    expect(r.out).toContain('(no branch: no branch (detached HEAD))');
+    expect(existsSync(dir)).toBe(true);
   });
 
   it('--quiet prints only the worktrees that it removes', () => {

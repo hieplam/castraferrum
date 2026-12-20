@@ -235,7 +235,8 @@ request or loop. The manifest reaches `main` only through that pull request: `go
 The goal check is not in this repository. A goal manifest (`goals/<name>.json` with an `epic`) has one format and one implementation: the
 command `goals` of the same `epic.mjs` (`references/goal-manifest.md` of the epic-loop skill, in the repository agent-plugins). After a merge, and
 for the nightly rows, `DefaultGoalService` (`server/services/goal-service.ts`) runs `node "<epic.mjs>" goals <manifest> --json --cadence <name>` in
-a worktree of `main` and reads the one line that it prints. By hand, in the root of the repository: `node "<epic.mjs>" goals goals/<name>.json`.
+a worktree of `main` and reads the one line that it prints. Every tree of the gate, the goal service and `publishFile` is a locked, detached worktree in
+`.worktrees/.castraferrum-gate/` of the repository, ignored through `.git/info/exclude` ([ADR 0007](adr/0007-gate-trees-in-the-worktrees-folder.md)). By hand, in the root of the repository: `node "<epic.mjs>" goals goals/<name>.json`.
 With an `epic.mjs` that has no command `goals`, the goal number does not move, and the report of the gate tick names the line that failed.
 `tests/api/goal-contract.test.ts` holds the contract: it runs the real script on the fixture `both-expect-kinds.json` of epic-loop, and the rows
 that the service stores must equal the committed result. That test needs the real script and never skips
@@ -791,4 +792,5 @@ The decision records that matter most have their own files in [adr/](adr/). The 
 | Transcript by tailing the JSONL file, no hybrid with the SDK stream | the console is a viewer and keeps no copy; measured delay fits the 2 second budget |
 | Unlimited transcript streams, one watcher per tab | keep it simple; two tabs show both |
 | The server sends transcript text verbatim | the owner wants everything, thinking included |
+| Gate trees are in `<repo root>/.worktrees/.castraferrum-gate/`, not in the temporary folder ([ADR 0007](adr/0007-gate-trees-in-the-worktrees-folder.md)) | the owner's rule (and a git shim on the owner's machine) puts every worktree in `.worktrees/`; `info/exclude` keeps `git status` of the checkout clean |
 | The per-loop run limit is a database trigger | a unique index only expresses N = 1; raw SQL inserts are blocked too; lowering N touches no running run |
