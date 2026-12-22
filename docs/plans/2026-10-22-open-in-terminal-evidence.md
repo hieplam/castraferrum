@@ -387,7 +387,7 @@ One run before it, `npx playwright test --project=chromium --project=visual` on 
 
 ## OT5
 
-The machine is Linux with Node 26. The lane database is `loops_ot5_test` and the e2e port is 7075.
+The machine is Linux with Node 26. The lane database is `loops_ot5_test` and the e2e port is 7075. The commit under test is 1bafd24, on main 7b60297 (with OT2); after it, only this file changed. The Red runs are on main f63745b.
 
 ### Red
 
@@ -422,7 +422,7 @@ In `reports/compare/ds/report.json` of the full run, `settings-terminal`, `setti
 
 ### Green (3): `npm run verify`
 
-On main f63745b plus this task, `npm run verify`, one command, **exit 0**:
+`npm run verify`, one command, **exit 0**:
 
 ```text
 states with shots: 162/162
@@ -430,16 +430,14 @@ baseline check: ok
 dependency-cruiser: 0 violations
 ratchets: ok
 rule-lint: ok (rule lines 18, without a check 7, new 0)
-      Tests  1588 passed | 4 skipped (1592)
+      Tests  1635 passed | 4 skipped (1639)
       Tests  282 passed (282)
-      Tests  506 passed | 2 skipped (508)
+      Tests  518 passed | 2 skipped (520)
   2 skipped
-  209 passed (14.3m)
+  209 passed (9.5m)
 phone overflow: 0/12
 UCs with a green e2e: 43/43
 ```
-
-The run of the merged head is in the pull request.
 
 ### The preview
 
@@ -465,13 +463,13 @@ The run of the merged head is in the pull request.
 
 ### Before and after
 
-Ratchet: e2e count and visual states. OT2 is not merged, so "above OT2" is measured against main without it.
+Ratchet: e2e count and visual states above OT2.
 
-| Count | main f63745b | this branch |
+| Count | OT2 | this branch |
 |---|---|---|
-| unit | 1588 passed, 4 skipped | 1588 passed, 4 skipped |
+| unit | 1635 passed, 4 skipped | 1635 passed, 4 skipped |
 | contract | 282 passed | 282 passed |
-| api | 506 passed, 2 skipped | 506 passed, 2 skipped |
+| api | 518 passed, 2 skipped | 518 passed, 2 skipped |
 | e2e, every project | 204 passed, 2 skipped | 209 passed, 2 skipped |
 | image pairs compared with the preview | 312 (the 320 of this branch less the 8 new ones; not run separately) | 320 |
 | uc-coverage | 43/43 | 43/43 |
