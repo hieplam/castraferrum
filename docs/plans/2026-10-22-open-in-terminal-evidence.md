@@ -587,3 +587,96 @@ Ratchet: e2e count above OT5.
 | e2e, every project | 209 passed, 2 skipped | 214 passed, 2 skipped |
 | image pairs compared with the preview | 320 | 324 |
 | uc-coverage | 43/43 | 43/43 |
+
+## OT7
+
+The machine is Linux with Node 26. The lane database is `loops_ot7_test` and the e2e port is 7107. The commit under test is 2b24ab6, on main 2dd1473 (OT6); after it, only this file changed. The use case is UC-44, not UC-37 (castraferrum#549).
+
+### Red
+
+The tests came first; no code of this task existed. After `npm run build`:
+
+```text
+$ npx playwright test --project=chromium tests/e2e/terminal.spec.ts -g UC-44
+    Locator: getByTestId('run-open-terminal')
+    Expected: visible
+    Error: element(s) not found
+  2 failed
+
+$ npx playwright test --project=visual tests/visual/ds/run.visual.ts
+    Locator: getByTestId('run-open-terminal')
+    Expected: visible
+    Error: element(s) not found
+  2 failed
+  2 did not run
+```
+
+### Green (1) and (2)
+
+```text
+$ npx playwright test --project=chromium tests/e2e/terminal.spec.ts
+  ✓  Open in terminal on the desktop: the loop's command or the default in the repo folder, no button while running, a failure is named and Copy command still copies @UC-44
+  ✓  Open in terminal on the phone: the loop's command or the default in the repo folder, no button while running, a failure is named and Copy command still copies @UC-44
+  11 passed
+
+$ npx playwright test --project=visual
+  89 passed
+```
+
+In `reports/compare/ds/report.json`: `"pairs": 332`, `"worstRatio": 0.00059`. `run-open-terminal` has ratio 0.00001; `run-open-terminal-opened`, `run-open-terminal-failed` and `phone-run-open-terminal` have ratio 0 in every region; light and dark.
+
+### Green (3): `npm run verify`
+
+`npm run verify`, one command, **exit 0**:
+
+```text
+states with shots: 162/162
+baseline check: ok
+dependency-cruiser: 0 violations
+arch-fixtures: 25/25 violations caught
+ratchets: ok
+rule-lint: ok (rule lines 18, without a check 7, new 0)
+      Tests  1648 passed | 4 skipped (1652)
+      Tests  282 passed (282)
+      Tests  522 passed | 2 skipped (524)
+  2 skipped
+  216 passed (12.9m)
+phone overflow: 0/12
+UCs with a green e2e: 44/44
+```
+
+### The preview
+
+`BUILT.run` is `true`. Every state of the preview was drawn in both themes with the switch off and on, on one machine: 306 of the 324 pictures are the same pixel for pixel. The 18 that differ are nine older run states, light and dark; they were shot again and `design/APPROVED.md` has the new hash with the approval of OT4 as its ground.
+
+### Stub check
+
+| Stub | Result |
+|---|---|
+| the button shows a toast and calls no API | the fake log is empty: `Received: Array []`, the UC-44 cases fail |
+| the resume block, and so the button, shows on a running run | `toHaveCount(0)` of `run-resume` receives 1 |
+| the page keeps `claude --resume <id>` | the loop's own command is not on the page: the UC-44 cases fail |
+| the button is not disabled while its request runs | `toBeDisabled` receives an enabled button |
+| the button is not the primary one | the visual test: `run-succeeded-light · page: 0.36 % off` |
+
+### Differences from the plan, and decisions
+
+- **The command on the page** is the one that Open in terminal runs: the `resumeCommand` of the loop, else the command of Settings, with the session id. Copy command copies it, and its toast is `run.copiedResume`, as the approved preview draws. Until the settings are read, and when they cannot be read, the page uses the factory command; no loading or failed state is drawn (as castraferrum#559 for Settings, outside the epic).
+- **The button** shows for an ended Claude run whose session id is a UUID, the rule of the server. A deleted repo folder does not hide it: the press names it (`toast.openTerminalFailed.repoMissing`).
+- **`RUN_NOT_ENDED` and `RUN_HAS_NO_SESSION`** are reached only in a race. They read as every other refused action (`toast.failed` with `error.<code>`), so both got an error text in `en.ts` and `vi.ts`. Nothing new is drawn. A code with no text falls back to `error.NETWORK`, as on the sign-in page.
+- **The `⋯` menu of the phone** is as before: the preview draws no new item.
+- **The e2e** uses the app Custom, which every machine has, and the fake launcher. `ServerProcess.setEnv` is new, so that one server can restart with `FAKE_TERMINAL_FAIL`. The case also covers a loop with no command of its own (G3).
+- **Existing checks that changed:** `tests/tools/uc-coverage.test.ts` expects 44 use cases, not 43. `claude.spec.ts` and `run.visual.ts` name the toast of Copy command by `run.copiedResume`; the text is the same.
+
+### Before and after
+
+Ratchet: `uc-coverage` up by one; e2e count above OT6.
+
+| Count | OT6 | this branch |
+|---|---|---|
+| unit | 1638 passed, 4 skipped | 1648 passed, 4 skipped |
+| contract | 282 passed | 282 passed |
+| api | 522 passed, 2 skipped | 522 passed, 2 skipped |
+| e2e, every project | 214 passed, 2 skipped | 216 passed, 2 skipped |
+| image pairs compared with the preview | 324 | 332 |
+| uc-coverage | 43/43 | 44/44 |
