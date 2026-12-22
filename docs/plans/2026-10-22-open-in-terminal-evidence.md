@@ -1,0 +1,91 @@
+# Evidence: open a run's Claude session in a terminal
+
+Plan: [2026-10-22-open-in-terminal.md](2026-10-22-open-in-terminal.md). One section for each task: commands and literal output.
+
+## OT3
+
+The machine is Linux with Node 26. The commit under test is 3ae5b1e; this section came after it.
+
+### Red
+
+The 10 rows are in `design/ds/STATES.md` and nothing is drawn. `npm run design:states -- --design design/ds`:
+
+```text
+  missing: loop-settings-resume-command — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  missing: run-open-terminal — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  missing: phone-run-open-terminal — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  missing: run-open-terminal-opened — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  missing: run-open-terminal-failed — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  missing: editor-resume-command — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  missing: settings-terminal — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  missing: phone-settings-terminal — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  missing: settings-terminal-custom — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  missing: settings-terminal-err — the preview cannot draw it (not in states.js); light shot missing; dark shot missing
+  note: design/ds/preview/messages.js is missing (build output of shared/i18n) — run npm run design:shots -- --dry
+  note: design/ds/preview/schedule.js is missing (build output of shared/domain/schedule.ts) — run npm run design:shots -- --dry
+states with shots: 152/162
+exit 1
+```
+
+### Green
+
+(1) `npm run design:shots -- --design design/ds --dry`, exit 0:
+
+```text
+drawn 162 states x 2 themes, 0 problems
+```
+
+(2) `npm run design:states -- --design design/ds`: the count is up by 10, but **the exit code is 1** until the owner approves (OT4):
+
+```text
+  error: the preview sources are not the approved ones: design/APPROVED.md has sha256:fe5cc887f54f27131703c726486025a9838c0c52966b22bdc901e339aa65ad2d, the sources have sha256:4f23226aba14eeaf403b850fd561f11130f2b9105362b648785f06a002b15fa3. [...]
+states with shots: 162/162
+```
+
+(3) `npm run ratchets -- --base main`, exit 0: `unknown classes: 0`, `literal styles: 0`, `css violations: 0`, `ratchets: ok`.
+
+(4) `npx vitest run --project unit shared/i18n`: `Tests  3 passed (3)`. `vi.ts` has each of the 31 new keys.
+
+(5) The screenshots are in the body of the pull request.
+
+(6) `npm run verify` cannot exit 0 before the approval of OT4, nor on this machine without the libraries of WebKit (castraferrum#540). Each step ran alone:
+
+| Step of `npm run verify` | Exit | Literal result |
+|---|---|---|
+| `npm run design:states` | **1** | `states with shots: 162/162`, and `error: the preview sources are not the approved ones` |
+| `npm run typecheck` | 0 | no error |
+| `node scripts/lang-scan.mjs --check-baseline` | 0 | `baseline check: ok` |
+| `npm run arch` | 0 | `dependency-cruiser: 0 violations`, `arch-fixtures: 25/25 violations caught` |
+| `npm run ratchets -- --base main` | 0 | `ratchets: ok` |
+| `npm run rule-lint -- --base main` | 0 | `rule-lint: ok (rule lines 18, without a check 7, new 0)` |
+| `npm run test:unit` | **1** | `1 failed \| 1535 passed \| 4 skipped (1540)`: `preview-guard.test.ts`, "the preview sources have the hash of the last entry of design/APPROVED.md" |
+| `npm run test:contract` | 0 | `278 passed (278)` |
+| `npm run test:api` | 0 | `484 passed \| 2 skipped (486)` |
+| `npm run api-smoke` | 0 | the whole life of a loop |
+| `npm run build` | 0 | `✓ built` |
+| `npm run test:e2e` | **1** | `WebKit does not start on this machine [...] No test ran.` (castraferrum#540) |
+| in its place: `npx playwright test --project=chromium --project=visual` | **1** | `36 failed`, `2 skipped`, `30 did not run`, `130 passed (6.5m)`. All 36 are visual tests with the error of the approval guard; no chromium test failed |
+| `npm run phone:check -- --max 0` | 0 | `phone overflow: 0/12` |
+| `npm run uc-coverage -- --min 42` | 0 | `UCs with a green e2e: 43/43` |
+
+### The older states do not change
+
+- The 152 older states are the same pixel for pixel: each was drawn in both themes from `main` (8b7df90) and from this branch on one
+  machine, `identical 304/304`.
+- With the approval guard switched off in a throwaway worktree (one line of `tests/visual/ds/kit.ts`, not committed),
+  `npx playwright test --project=visual` gives `88 passed (3.4m)`. So the approval is the only thing that keeps the visual tests red.
+
+### Stub check
+
+| Stub | Result |
+|---|---|
+| the Terminal group draws nothing | `design:shots --dry` on the 4 settings states: `drawn 4 states x 2 themes, 42 problems`, exit 1 |
+| an invented class with an inline style on the run page | `unknown class .cmd-duo · inline style with a literal: "gap:8px"`, `8 problems` |
+| a raw value in `.cmd-actions` | `components.css:863 length literal: gap: 8px`, `ratchets: failed` |
+| `vi.ts` misses a key | `× has one key set`, `1 failed \| 2 passed (3)` |
+
+### Before and after
+
+| Count | main 8b7df90 | this branch |
+|---|---|---|
+| preview states | 152 | 162 |
