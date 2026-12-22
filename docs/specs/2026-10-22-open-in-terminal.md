@@ -69,6 +69,11 @@ any machine.
 
 ## 4. Use case added
 
+> **Note (2026-12-22, [#549](https://github.com/hieplam/castraferrum/issues/549)):** this use case is **UC-44**, not
+> UC-37. The gate pages took UC-37 after this text was written (`tests/e2e/gate-pages.spec.ts`), so `@UC-37` is green
+> with no terminal. Read every UC-37 of this spec as UC-44, also in the oracle of G1: e2e `@UC-44`. The outcome, the kind
+> of oracle and the threshold of G1 stay as ratified; only the label of the use case moves.
+
 | UC | Scenario | Expected result |
 |---|---|---|
 | UC-37 | **Open a run's session in a terminal**: open an ended Claude run, press **Open in terminal** | The chosen terminal opens on the console's machine in the repo folder and runs the loop's resume command (the loop's own, or the default from Settings) with the run's session id. A toast says which app and which machine. A run still running has no button. When the terminal cannot start, a toast names the reason. |

@@ -270,6 +270,11 @@ with a sample id, and field errors come from `checkResumeCommand` as the user ty
 
 ## OT7 - UI: **Open in terminal** on the run page; UC-37
 
+> **Note (2026-12-22, [#549](https://github.com/hieplam/castraferrum/issues/549)):** this use case is **UC-44**, not
+> UC-37. The gate pages took UC-37 after this text was written (`tests/e2e/gate-pages.spec.ts`), so `@UC-37` is green
+> with no terminal. Read every UC-37 of this plan as UC-44: the tag `@UC-44`, `-g UC-44` in Red, the UC-44 row of
+> `docs/USE-CASES.md` and UC-44 in `uc-coverage`. Goals, oracles and thresholds do not change.
+
 **Waits for:** OT6 and U17 (#85).
 
 **Files:** `web/features/loop-detail/RunView.tsx` (the resume block), `web/api/`, `tests/e2e/terminal.spec.ts`
