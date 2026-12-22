@@ -2,6 +2,7 @@
 // comparing two versions of a loop to say "what differs" on a version conflict. Pure functions - the component only draws.
 import type { ValidationIssueDto } from '../../../shared/contracts/common';
 import type { LoopDto, LoopInputBody } from '../../../shared/contracts/loops';
+import { checkResumeCommand, type ResumeCommandIssue } from '../../../shared/domain/resume-command';
 import type { MessageKey } from '../../prefs/messages';
 import { DEFAULT_CRON, draftFromCron, draftToSpec, type ScheduleDraft } from './schedule-draft';
 import { toCron, validateSpec } from '../../../shared/domain/schedule';
@@ -31,6 +32,8 @@ export type FormValues = {
   /** Executor `claude`. */
   model: string;
   effort: string;
+  /** Executor `claude`: the command that opens a session of the loop in a terminal; `''` = the default of Settings. */
+  resumeCommand: string;
   /** Executor `mock` (test mode only). */
   durationSec: string;
   failRate: string;
@@ -41,7 +44,7 @@ export type FormValues = {
 };
 
 /** Fields of the form that can carry an error (keys of `FormErrors`). */
-export type FormField = 'name' | 'repo' | 'description' | 'prompt' | 'schedule' | 'timezone' | 'timeoutSec' | 'maxConcurrent' | 'durationSec' | 'failRate' | 'command' | 'commandTimeoutSec' | 'executor';
+export type FormField = 'name' | 'repo' | 'description' | 'prompt' | 'schedule' | 'timezone' | 'timeoutSec' | 'maxConcurrent' | 'resumeCommand' | 'durationSec' | 'failRate' | 'command' | 'commandTimeoutSec' | 'executor';
 export type FormErrors = Partial<Record<FormField, MessageKey>>;
 
 export function emptyValues(): FormValues {
@@ -57,6 +60,7 @@ export function emptyValues(): FormValues {
     executorKind: DEFAULTS.executorKind,
     model: DEFAULTS.model,
     effort: DEFAULTS.effort,
+    resumeCommand: '',
     durationSec: String(DEFAULTS.durationSec),
     failRate: String(DEFAULTS.failRate),
     command: '',
@@ -64,7 +68,7 @@ export function emptyValues(): FormValues {
   };
 }
 
-type ExecConfig = { durationSec?: unknown; failRate?: unknown; model?: unknown; effort?: unknown; argv?: unknown; timeoutSec?: unknown };
+type ExecConfig = { durationSec?: unknown; failRate?: unknown; model?: unknown; effort?: unknown; resumeCommand?: unknown; argv?: unknown; timeoutSec?: unknown };
 const configOf = (loop: LoopDto): ExecConfig => (loop.executor.config && typeof loop.executor.config === 'object' ? (loop.executor.config as ExecConfig) : {});
 
 export function valuesFromLoop(loop: LoopDto): FormValues {
@@ -81,12 +85,19 @@ export function valuesFromLoop(loop: LoopDto): FormValues {
     executorKind: loop.executor.kind,
     model: String(cfg.model ?? DEFAULTS.model),
     effort: String(cfg.effort ?? DEFAULTS.effort),
+    resumeCommand: String(cfg.resumeCommand ?? ''),
     durationSec: String(cfg.durationSec ?? DEFAULTS.durationSec),
     failRate: String(cfg.failRate ?? DEFAULTS.failRate),
     command: Array.isArray(cfg.argv) ? argvToText(cfg.argv.map(String)) : '',
     commandTimeoutSec: cfg.timeoutSec === undefined || cfg.timeoutSec === null ? '' : String(cfg.timeoutSec),
   };
 }
+
+/** A resume command field that says nothing: the loop takes the default of Settings. */
+const noResumeCommand = (v: FormValues) => v.resumeCommand.trim() === '';
+
+/** What is wrong with the typed resume command of a Claude loop, with the rules of the server, or `null`. */
+export const resumeCommandIssue = (v: FormValues): ResumeCommandIssue | null => (v.executorKind !== 'claude' || noResumeCommand(v) ? null : checkResumeCommand(v.resumeCommand));
 
 /** Text -> number; an empty field / not a number -> NaN (JSON `null`) so the server reports the error at the field instead of silently taking the default. */
 function num(s: string): number {
@@ -114,7 +125,7 @@ export function toBody(v: FormValues): LoopInputBody {
       v.executorKind === 'mock'
         ? { kind: 'mock', config: { durationSec: num(v.durationSec), failRate: num(v.failRate) } }
         : v.executorKind === 'claude'
-          ? { kind: 'claude', config: { model: v.model, effort: v.effort } }
+          ? { kind: 'claude', config: { model: v.model, effort: v.effort, ...(noResumeCommand(v) ? {} : { resumeCommand: v.resumeCommand }) } }
           : v.executorKind === 'command'
             ? { kind: 'command', config: { argv: textToArgv(v.command), ...(v.commandTimeoutSec.trim() === '' ? {} : { timeoutSec: num(v.commandTimeoutSec) }) } }
             : { kind: v.executorKind },
@@ -146,6 +157,7 @@ const FIELD_OF: Record<string, FormField> = {
   repoId: 'repo',
   'executor.config.model': 'executor',
   'executor.config.effort': 'executor',
+  'executor.config.resumeCommand': 'resumeCommand',
   'executor.config.durationSec': 'durationSec',
   'executor.config.failRate': 'failRate',
   'executor.config.argv': 'command',
@@ -158,6 +170,8 @@ const FIELD_OF: Record<string, FormField> = {
 /** The sentence of a field error - translated by field + `code` (the web never shows the server's `message`). */
 function messageOf(field: FormField, code: ValidationIssueDto['code']): MessageKey {
   if (field === 'repo') return 'val.repoRequired'; // repo missing or just deleted (unknownRepo) - choose another repo
+  // The rules of the resume command have their sentences in the Terminal group of Settings.
+  if (field === 'resumeCommand') return `settings.terminal.err.${code as ResumeCommandIssue}`;
   if (code === 'required' && field !== 'timeoutSec' && field !== 'maxConcurrent' && field !== 'durationSec' && field !== 'failRate' && field !== 'command' && field !== 'commandTimeoutSec') return 'val.required';
   switch (field) {
     case 'name':

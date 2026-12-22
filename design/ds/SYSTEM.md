@@ -691,7 +691,8 @@ The state of an active period is the pill in the head of its page (`period.pill.
   `settings-account`, `settings-signout`. The top bar and Settings use their own ids, so a page never renders one id twice.
 - Open in terminal adds these ids: `settings-terminal-app`, `settings-terminal-command`, `settings-terminal-preview`,
   `settings-terminal-launcher`, `settings-terminal-host`, `settings-terminal-save`, `error-settings-terminal-command`,
-  `error-settings-terminal-launcher`, `loop-resume-command`, `config-resume-command`, `run-open-terminal`.
+  `error-settings-terminal-launcher`, `loop-resume-command`, `error-loop-resume-command`, `config-resume-command`,
+  `run-open-terminal`.
 
 ## How to change the system
 

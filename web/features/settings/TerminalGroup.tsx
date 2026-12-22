@@ -4,7 +4,7 @@
 // checked with the rules of the server (shared/domain/resume-command), and a refusal of the server shows under its field too.
 import { useState } from 'react';
 import type { TerminalSettingsDto } from '../../../shared/contracts/settings';
-import { checkLauncher, checkResumeCommand, resolveResumeCommand, type LauncherIssue, type ResumeCommandIssue } from '../../../shared/domain/resume-command';
+import { checkLauncher, checkResumeCommand, type LauncherIssue, type ResumeCommandIssue } from '../../../shared/domain/resume-command';
 import { isApiError } from '../../api/loops-api';
 import { useSaveTerminalSettings, useTerminalSettings } from '../../data/settings';
 import type { MessageKey } from '../../prefs/messages';
@@ -13,9 +13,7 @@ import { Button } from '../../ui/kit/Button';
 import { FieldCell, Input, Select } from '../../ui/kit/Field';
 import { Group, RowCell } from '../../ui/kit/Group';
 import { useToast } from '../../ui/toast';
-
-/** The session id of the sample line, the one of the preview. */
-const SAMPLE_SESSION_ID = '55418851-0c1d-4b7e-9f2a-3e6d0b1c89d3';
+import { resumeLineHints } from './resume-line';
 
 type Draft = { app?: string; command?: string; launcher?: string };
 /** What the server refused in the last save, until that field changes. */
@@ -84,7 +82,7 @@ function TerminalFields({ saved }: { saved: TerminalSettingsDto }) {
         label={t('settings.terminal.command')}
         htmlFor="settings-terminal-command"
         error={errorText(commandIssue)}
-        hints={commandIssue ? [] : [{ text: t('settings.terminal.preview') }, { text: resolveResumeCommand(command, SAMPLE_SESSION_ID), data: true, testId: 'settings-terminal-preview' }]}
+        hints={commandIssue ? [] : resumeLineHints(t, command, 'settings-terminal-preview')}
       >
         <Input id="settings-terminal-command" data invalid={!!commandIssue} value={command} onChange={(v) => edit('command', v)} />
       </FieldCell>

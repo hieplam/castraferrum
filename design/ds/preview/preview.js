@@ -22,7 +22,7 @@
   // The parts of the epic "open in terminal" (issue 139) that the app has. The preview was drawn first, so the older states show the app without
   // them, and the visual tests stay green. The task that builds a part sets it to true, and then every older state shows the part too:
   // settings = the Terminal group (task OT5), editor = Resume command (OT6), run = Open in terminal (OT7).
-  const BUILT = { settings: true, editor: false, run: false };
+  const BUILT = { settings: true, editor: true, run: false };
 
   // ── text ────────────────────────────────────────────────────
   function t(key, p) {

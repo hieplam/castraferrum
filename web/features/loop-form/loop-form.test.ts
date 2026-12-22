@@ -197,6 +197,44 @@ describe('form model (UC-01, UC-09)', () => {
   });
 });
 
+describe('the resume command of a Claude loop (open-in-terminal spec D4)', () => {
+  const VERBOSE = 'claude --resume {sessionId} --verbose';
+  const claude = (config: Record<string, unknown>) => ({ ...LOOP, executor: { kind: 'claude', config: { model: 'haiku', effort: 'low', ...config } } });
+  const sentFor = (resumeCommand: string) => toBody({ ...emptyValues(), resumeCommand }).executor?.config;
+
+  it('a typed command is sent; an empty field sends none, so the loop takes the default of Settings', () => {
+    expect(sentFor(VERBOSE)).toEqual({ model: 'opus', effort: 'medium', resumeCommand: VERBOSE }); // source: spec D4
+    expect(sentFor('')).toEqual({ model: 'opus', effort: 'medium' }); // source: spec D4
+    expect(sentFor('   ')).toEqual({ model: 'opus', effort: 'medium' }); // assumed: only spaces is an empty field
+    expect(sentFor(' x')).toEqual({ model: 'opus', effort: 'medium', resumeCommand: ' x' }); // assumed: any other text is sent as typed
+    expect([emptyValues().resumeCommand, valuesFromLoop(claude({})).resumeCommand, valuesFromLoop(claude({ resumeCommand: null })).resumeCommand]).toEqual(['', '', '']); // source: spec D4
+  });
+
+  it('property: a saved command comes back from the editor as it was (any command that the server takes)', () => {
+    // A fixed seed (mulberry32), so a failure repeats.
+    let seed = 147;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+    const pieces = ['claude', ' ', '--resume', '{sessionId}', '"', "'", '\\', ';', '&', '{', '}', '  ', '€', '🙂', '<b>', '--model'];
+    for (let n = 0; n < 200; n++) {
+      const around = () => Array.from({ length: Math.floor(random() * 6) }, () => pieces[Math.floor(random() * pieces.length)]).join('');
+      const command = `${around()}{sessionId}${around()}`;
+      const back = toBody(valuesFromLoop(claude({ resumeCommand: command }))).executor?.config as { resumeCommand?: string };
+      expect(back.resumeCommand, JSON.stringify(command)).toBe(command); // source: spec D4
+    }
+  });
+
+  it('a refusal of the server lands on the field, with the text of the Terminal settings', () => {
+    const { errors, rest } = errorsFromIssues([{ field: 'executor.config.resumeCommand', code: 'missingSessionId', message: 'x' }]);
+    expect(errors).toEqual({ resumeCommand: 'settings.terminal.err.missingSessionId' }); // source: spec D13
+    expect(rest).toEqual([]);
+  });
+});
+
 describe('time zone', () => {
   it('Asia/Ho_Chi_Minh has exactly one row even though the browser calls it Asia/Saigon; the label carries the UTC offset', async () => {
     const { tzOptions, tzLabel } = await import('./time-zones');

@@ -1,19 +1,23 @@
 /// <reference lib="dom" />
-// E2E of the Terminal group of Settings (open-in-terminal plan OT5; goals G2 and G4; spec D3, D7, D13): the real build, a real
-// server that the test stops and starts again, and the real `GET` / `PUT /api/settings/terminal`. The server detects the apps of
-// its own platform, so the test picks one app of that platform and puts fake programs for the detection on the server's `PATH`.
-// No test opens a terminal: nothing here presses Open in terminal.
+// E2E of the Terminal group of Settings (open-in-terminal plan OT5; goals G2 and G4; spec D3, D7, D13) and of the Resume command of
+// a loop in the editor and the loop's settings (plan OT6; goal G3; spec D4): the real build, a real server that the test stops and
+// starts again, and the real routes. The server detects the apps of its own platform, so the test picks one app of that platform
+// and puts fake programs for the detection on the server's `PATH`.
+// No test opens a terminal: nothing here presses Open in terminal, and no loop here is started.
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ServerProcess } from '../support/server-process';
+import { ensureTestRepo } from '../support/test-repo';
 import { t } from '../support/ui-text';
 
 /** The sample session id of the preview (design/ds/preview/data.js, `terminal.sampleId`). */
 const SAMPLE_ID = '55418851-0c1d-4b7e-9f2a-3e6d0b1c89d3';
 const DEFAULT_COMMAND = 'claude --resume {sessionId}';
 const VERBOSE = 'claude --resume {sessionId} --verbose';
+/** A default of Settings that is not the factory one, so a placeholder written into the editor would not pass. */
+const OWN_DEFAULT = 'claude --resume {sessionId} --dangerously-skip-permissions';
 
 /** Per platform: an app that is not the first of the list, and the programs that make the detection find it (spec D6). */
 const PLATFORM = {
@@ -174,4 +178,158 @@ test('settings: only the apps found are listed, and a saved app that is gone is 
   await expect(warning).toBeVisible();
   await app.selectOption('custom');
   await expect(warning).toHaveCount(0);
+});
+
+// ── the Resume command of a loop (OT6, goal G3) ───────────────────
+
+type Loop = { id: string; description: string; version: number; executor: { kind: string; config: { resumeCommand?: string | null } } };
+
+/** A stopped Claude loop, made through the API: nothing starts it, so no Claude runs. */
+async function claudeLoop(resumeCommand?: string): Promise<Loop> {
+  const repoId = await ensureTestRepo((m, u, b) => sp.api(m, u, b));
+  const created = await sp.api<Loop>('POST', '/api/loops', {
+    repoId,
+    name: 'Resume command loop',
+    prompt: 'Read the log',
+    cron: '*/30 * * * *',
+    timezone: 'Asia/Ho_Chi_Minh',
+    timeoutSec: null,
+    executor: { kind: 'claude', config: { model: 'haiku', effort: 'low', ...(resumeCommand === undefined ? {} : { resumeCommand }) } },
+  });
+  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  return created.body;
+}
+const loopOf = async (id: string) => (await sp.api<Loop>('GET', `/api/loops/${id}`)).body;
+const commandOf = async (id: string) => (await loopOf(id)).executor.config.resumeCommand;
+const setDefault = async (command: string) => {
+  const res = await sp.api('PUT', '/api/settings/terminal', { app: (await stored()).app, command, launcher: '' });
+  expect(res.status, JSON.stringify(res.body)).toBe(200);
+};
+const openEditor = async (page: Page, id: string) => {
+  await page.goto(`${sp.baseUrl}/loops/${id}/edit`);
+  await expect(page.getByTestId('f-model')).toBeVisible();
+};
+const openLoopSettings = async (page: Page, id: string) => {
+  await page.goto(`${sp.baseUrl}/loops/${id}/settings`);
+  await expect(page.getByTestId('config-repo')).toBeVisible();
+};
+/** Saves the editor and waits for the loop's page. */
+const saveLoop = async (page: Page, id: string) => {
+  await page.getByTestId('form-submit').click();
+  await expect(page).toHaveURL(`${sp.baseUrl}/loops/${id}`);
+};
+
+test('editor: an empty Resume command shows the default of Settings; a typed one is saved and shown, clearing it removes it', async ({ page }) => {
+  await setDefault(OWN_DEFAULT);
+  const { id } = await claudeLoop();
+  const field = page.getByTestId('loop-resume-command');
+  const row = page.getByTestId('config-resume-command');
+  const sample = page.getByText(`claude --resume ${SAMPLE_ID} --verbose`, { exact: true });
+
+  await page.goto(`${sp.baseUrl}/loops/new`);
+  await expect(field).toHaveAttribute('placeholder', OWN_DEFAULT);
+  await openEditor(page, id);
+  await expect(field).toHaveValue('');
+  await expect(field).toHaveAttribute('placeholder', OWN_DEFAULT);
+  await expect(page.getByText(t('editor.resumeCommandHint'))).toBeVisible();
+  await openLoopSettings(page, id);
+  await expect(row).toHaveCount(0);
+
+  await openEditor(page, id);
+  await field.fill(VERBOSE);
+  await expect(sample).toBeVisible();
+  await saveLoop(page, id);
+  expect(await commandOf(id)).toBe(VERBOSE);
+  // The side card of the loop page, then the settings page.
+  await expect(row).toContainText(t('loopSettings.resumeCommand'));
+  await expect(row).toContainText(VERBOSE);
+  await openLoopSettings(page, id);
+  await expect(row).toContainText(VERBOSE);
+  await openEditor(page, id);
+  await expect(field).toHaveValue(VERBOSE);
+
+  await field.fill('');
+  await expect(sample).toHaveCount(0);
+  await saveLoop(page, id);
+  expect(await commandOf(id)).toBeNull();
+  await openLoopSettings(page, id);
+  await expect(row).toHaveCount(0);
+});
+
+test('editor: a long resume command wraps inside the loop settings, on the desktop and the phone', async ({ page }) => {
+  const long = `claude --resume {sessionId} --append-system-prompt=${'x'.repeat(200)}`;
+  const { id } = await claudeLoop(long);
+  const row = page.getByTestId('config-resume-command');
+  /** How far the text of the command goes past the right edge of its row, in pixels. */
+  const past = () =>
+    row.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return Math.max(0, Math.round(Math.max(...[...range.getClientRects()].map((r) => r.right)) - el.getBoundingClientRect().right));
+    });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openLoopSettings(page, id);
+    await expect(row).toContainText(long);
+    expect(await past(), `settings page at ${width} px`).toBe(0);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${sp.baseUrl}/loops/${id}`);
+  await expect(row).toContainText(long);
+  expect(await past(), 'side card').toBe(0);
+});
+
+test('editor: saving another field keeps the resume command that was set through the API', async ({ page }) => {
+  const { id } = await claudeLoop(VERBOSE);
+  await openEditor(page, id);
+  await page.getByTestId('f-description').fill('Changed in the browser');
+  await saveLoop(page, id);
+  expect((await loopOf(id)).description).toBe('Changed in the browser');
+  expect(await commandOf(id)).toBe(VERBOSE);
+});
+
+test('editor: a command without {sessionId} shows the error and is not saved; a refusal of the server shows under the field', async ({ page }) => {
+  const { id } = await claudeLoop();
+  const sent: string[] = [];
+  page.on('request', (r) => {
+    if (r.method() === 'PUT' && r.url().endsWith(`/api/loops/${id}`)) sent.push(r.postData() ?? '');
+  });
+  await openEditor(page, id);
+  const field = page.getByTestId('loop-resume-command');
+  const error = page.getByTestId('error-loop-resume-command');
+  const save = page.getByTestId('form-submit');
+
+  await field.fill('claude --continue');
+  await expect(error).toHaveText(t('settings.terminal.err.missingSessionId'));
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(save).toBeDisabled();
+  await field.press('Enter');
+  await save.click({ force: true });
+  expect(sent).toEqual([]);
+  expect(await commandOf(id)).toBeNull();
+
+  await field.fill(VERBOSE);
+  await expect(error).toHaveCount(0);
+  await expect(save).toBeEnabled();
+  // The editor checks the field with the rules of the server, so only a forged answer can reach this path.
+  await page.route(`**/api/loops/${id}`, (route) =>
+    route.request().method() === 'PUT'
+      ? route.fulfill({ status: 400, json: { error: { code: 'VALIDATION_FAILED', message: 'Invalid loop', details: { issues: [{ field: 'executor.config.resumeCommand', code: 'tooLong', message: 'Bad resume command: tooLong' }] } } } })
+      : route.continue(),
+  );
+  await save.click();
+  await expect(error).toHaveText(t('settings.terminal.err.tooLong'));
+  await field.fill(OWN_DEFAULT);
+  await expect(error).toHaveCount(0);
+});
+
+test('editor: the Resume command field still works when the settings of the server cannot be read', async ({ page }) => {
+  const { id } = await claudeLoop();
+  await page.route('**/api/settings/terminal', (route) => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'x' } } }));
+  await openEditor(page, id);
+  const field = page.getByTestId('loop-resume-command');
+  await expect(field).not.toHaveAttribute('placeholder');
+  await field.fill(VERBOSE);
+  await saveLoop(page, id);
+  expect(await commandOf(id)).toBe(VERBOSE);
 });

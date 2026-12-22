@@ -101,10 +101,14 @@ async function still(page: Page) {
   await fontsLoaded(page);
 }
 
+/** The Resume command field of a Claude loop shows the default of Settings once the server has answered. */
+const placeholderShown = (page: Page) => expect(page.getByTestId('loop-resume-command')).toHaveAttribute('placeholder', PV.terminal.command);
+
 async function openNew(page: Page, base: string) {
   await page.goto(`${base}/loops/new`);
   await expect(page.getByTestId('sched-out')).toBeVisible();
   await expect(page.getByTestId('f-model')).toBeVisible();
+  await placeholderShown(page);
 }
 
 const fill = (page: Page, testId: string, value: string) => page.getByTestId(testId).fill(value);
@@ -207,6 +211,8 @@ test.describe('desktop editor against the preview', () => {
     await expect(page.getByTestId('sched-next-when')).toHaveCount(5);
     await still(page);
     await snap(page, 'form-sched-daily', 'Every day at 02:30', page1());
+    await expect(page.getByTestId('loop-resume-command')).toHaveValue('');
+    await snap(page, 'editor-resume-command', 'The Agent group with the Resume command: empty, the default of Settings as its placeholder', page1());
 
     await weekly(page);
     await still(page);
@@ -325,6 +331,7 @@ test.describe('desktop editor against the preview', () => {
     await page.goto(`${base}/loops/${PILOT}/edit`);
     await expect(page.getByTestId('form-edit-running')).toContainText(tEn('editor.editRunning', { n: 69 }));
     await expect(page.getByTestId('f-effort')).toHaveAttribute('data-value', 'high');
+    await placeholderShown(page);
     await still(page);
     await snap(page, 'form-edit-running', 'Editing a running loop: applies from the next run', page1());
 
@@ -352,6 +359,7 @@ test.describe('desktop editor against the preview', () => {
     await expect(page.getByTestId('form-conflict')).toContainText('14:02:10');
     await expect(page.getByTestId('conflict-reload')).toBeVisible();
     await expect(page.getByTestId('conflict-overwrite')).toBeVisible();
+    await placeholderShown(page);
     await still(page);
     await snap(page, 'form-conflict', 'VERSION_CONFLICT: Reload or Overwrite', page1());
 
@@ -362,6 +370,7 @@ test.describe('desktop editor against the preview', () => {
     await page.getByTestId('f-effort-low').click();
     await fill(page, 'f-timeout', '600');
     await expect(page.getByTestId('hint-f-timeout')).toHaveText(tEn('dur.m', { m: 10 }));
+    await placeholderShown(page);
     await still(page);
     await snap(page, 'form-edit-claude', 'Haiku, low, 600 seconds', page1());
 
@@ -376,6 +385,7 @@ test.describe('desktop editor against the preview', () => {
     await expect(page.getByText(tEn('editor.duplicated'))).toBeVisible();
     await expect(page.getByTestId('f-name')).toHaveValue(tEn('loop.copySuffix', { name: PV.loops.pilot.name }));
     await expect(page.getByTestId('form-edit-running')).toHaveCount(0);
+    await placeholderShown(page);
     await still(page);
     await snap(page, 'form-duplicate', 'The copy, stopped, its editor open', page1());
 
