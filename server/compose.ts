@@ -12,7 +12,7 @@ import { testModeQuery } from './adapters/executors/claude/test-mode-query';
 import { CommandExecutor } from './adapters/executors/command/command-executor';
 import { MockExecutor } from './adapters/executors/mock/mock-executor';
 import { StaticExecutorRegistry } from './adapters/executors/static-executor-registry';
-import { homedir } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { NodeDirectoryProbe } from './adapters/fs/node-directory-probe';
@@ -34,6 +34,7 @@ import { acquireInstanceLock, type InstanceLock } from './adapters/postgres/inst
 import { createPgRepositories } from './adapters/postgres/repositories';
 import { ClaudeJsonlTranscriptSource } from './adapters/transcripts/claude-jsonl/claude-jsonl-transcript-source';
 import { CloudflaredRunner } from './adapters/tunnel/cloudflared-runner';
+import { appsOf, terminalPlatform } from '../shared/domain/terminal-apps';
 import { defaultEpicScript } from './config';
 import { buildHttpApp, type HttpApp, type TestHooks } from './http/app';
 import type { Notifier } from './ports/notifier';
@@ -60,6 +61,7 @@ import { DefaultRecoveryService } from './services/recovery-service';
 import { DefaultRepoService } from './services/repo-service';
 import { DefaultRunService } from './services/run-service';
 import { DefaultSchedulingService } from './services/scheduling-service';
+import { DefaultSettingsService } from './services/settings-service';
 import { DefaultTranscriptService } from './services/transcript-service';
 
 export type ComposeOptions = {
@@ -203,6 +205,15 @@ export async function composeServer(opts: ComposeOptions): Promise<ComposedServe
   const notices = new DefaultNoticeService({ notices: repos.notices, clock });
   const processService = new DefaultProcessService({ runs: repos.runs, gate: repos.gate, host: gitHost });
   const scoreboardService = new DefaultScoreboardService({ repos: repos.repos, runs: repos.runs, gate: repos.gate, reports: new FsReviewReports(), commands, clock });
+  const platform = terminalPlatform(process.platform);
+  const settings = new DefaultSettingsService({
+    settings: repos.settings,
+    clock,
+    platform,
+    host: hostname(),
+    // Every app of the platform, unchecked: the detection of spec D6 comes with the launcher (task OT2, castraferrum#143).
+    detect: async () => appsOf(platform).map((a) => ({ ...a, found: true })),
+  });
   const live = new DefaultLiveService({ source: bus, runs: repos.runs, logs: repos.logs });
   const transcripts = new DefaultTranscriptService({
     runs: repos.runs,
@@ -297,6 +308,7 @@ export async function composeServer(opts: ComposeOptions): Promise<ComposedServe
       goalCards: goalCardService,
       goalView: goalViewService,
       holds: holdService,
+      settings,
       notices,
       processEvents: processService,
       scoreboard: scoreboardService,

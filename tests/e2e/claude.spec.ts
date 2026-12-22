@@ -56,7 +56,7 @@ test('UC-22: a real Claude run - session id on screen = SELECT = the .jsonl file
   const loopId = page.url().split('/').pop()!;
   expect((await db().query('SELECT executor_kind, executor_config FROM loops WHERE id = $1', [loopId])).rows[0]).toEqual({
     executor_kind: 'claude',
-    executor_config: { model: 'haiku', effort: 'low' },
+    executor_config: { model: 'haiku', effort: 'low', resumeCommand: null },
   });
 
   // Start -> the first run starts at once; wait for it to finish (real Claude: a few tens of seconds).

@@ -4,6 +4,7 @@ import { query as sdkQuery, type HookCallback, type Options, type SDKMessage, ty
 import { z } from 'zod';
 import { formatUsd, REPO_MISSING_PREFIX } from '../../../../shared/domain/cost';
 import { checkMergeCommand } from '../../../../shared/domain/merge-guard';
+import { checkResumeCommand } from '../../../../shared/domain/resume-command';
 import { checkReviewTool, REVIEW_TOOLS } from '../../../../shared/domain/review-guard';
 import { parseRunEnd, type RunEnd } from '../../../../shared/domain/run-end';
 import type { ExecutionEvent, ExecutionInput, ExecutorDescriptor, LoopExecutor } from '../../../ports/executor';
@@ -59,6 +60,15 @@ export const claudeConfigSchema = z.object({
   /** Claude Code alias, always pointing to the latest version. */
   model: z.enum(['opus', 'sonnet', 'haiku']).default('opus'),
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  /** The command that opens a session of this loop in a terminal (open-in-terminal spec D4). `null` = the default command of the settings. */
+  resumeCommand: z
+    .string()
+    .nullable()
+    .superRefine((template, ctx) => {
+      const code = template === null ? null : checkResumeCommand(template);
+      if (code) ctx.addIssue({ code: 'custom', message: `Bad resume command: ${code}`, params: { code } });
+    })
+    .default(null),
 });
 export type ClaudeConfig = z.infer<typeof claudeConfigSchema>;
 

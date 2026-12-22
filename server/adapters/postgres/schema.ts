@@ -433,6 +433,13 @@ export const goalRuns = pgTable(
   (t) => [primaryKey({ columns: [t.repo, t.manifest, t.rowId] }), check('goal_runs_cadence', sql`${t.cadence} IN ('merge','nightly')`)],
 );
 
+/** Console-wide settings (open-in-terminal spec D2): one row for each key. The service that owns the key checks the shape of `value`. */
+export const consoleSettings = pgTable('console_settings', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').notNull(),
+  updatedAt: ts('updated_at').notNull(),
+});
+
 /** When the standing goals of a repository ran last and run next. `next_at` is empty when the cron has no later time. */
 export const standingSchedule = pgTable('standing_schedule', {
   repo: text('repo').primaryKey(),
