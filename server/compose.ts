@@ -12,6 +12,7 @@ import { testModeQuery } from './adapters/executors/claude/test-mode-query';
 import { CommandExecutor } from './adapters/executors/command/command-executor';
 import { MockExecutor } from './adapters/executors/mock/mock-executor';
 import { StaticExecutorRegistry } from './adapters/executors/static-executor-registry';
+import { spawn } from 'node:child_process';
 import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -32,12 +33,16 @@ import { openDb, truncateAll, type Db } from './adapters/postgres/db';
 import { PgDbProbe } from './adapters/postgres/db-probe';
 import { acquireInstanceLock, type InstanceLock } from './adapters/postgres/instance-lock';
 import { createPgRepositories } from './adapters/postgres/repositories';
+import { detectApps, isOnDisk } from './adapters/terminal/detect';
+import { HookTerminalLauncher } from './adapters/terminal/hook-launcher';
+import { SpawnTerminalLauncher, type SpawnFn } from './adapters/terminal/spawn-launcher';
 import { ClaudeJsonlTranscriptSource } from './adapters/transcripts/claude-jsonl/claude-jsonl-transcript-source';
 import { CloudflaredRunner } from './adapters/tunnel/cloudflared-runner';
-import { appsOf, terminalPlatform } from '../shared/domain/terminal-apps';
+import { terminalPlatform } from '../shared/domain/terminal-apps';
 import { defaultEpicScript } from './config';
 import { buildHttpApp, type HttpApp, type TestHooks } from './http/app';
 import type { Notifier } from './ports/notifier';
+import type { TerminalLauncher } from './ports/terminal-launcher';
 import type { TunnelRunner } from './ports/tunnel';
 import { startBackgroundTicker, type BackgroundTicker } from './scheduler/background-ticker';
 import { startTicker, type Ticker } from './scheduler/ticker';
@@ -62,6 +67,7 @@ import { DefaultRepoService } from './services/repo-service';
 import { DefaultRunService } from './services/run-service';
 import { DefaultSchedulingService } from './services/scheduling-service';
 import { DefaultSettingsService } from './services/settings-service';
+import { DefaultTerminalService } from './services/terminal-service';
 import { DefaultTranscriptService } from './services/transcript-service';
 
 export type ComposeOptions = {
@@ -98,6 +104,10 @@ export type ComposeOptions = {
   notifyWebhook?: string;
   /** The `gh` program of the gate. Defaults to `gh`. A path that ends in `.mjs` runs as a script (the fake `gh` of tests). */
   ghBin?: string;
+  /** `LOOPS_TERMINAL_LAUNCHER`: a script that runs in place of the terminal app (open-in-terminal spec D11). Without it, test mode opens nothing. */
+  terminalLauncher?: string;
+  /** Says whether a program is on this machine, for the detection of the terminal apps. Defaults to the disk; only tests replace it. */
+  terminalExists?: (path: string) => boolean;
   /** The `epic.mjs` of the epic-loop skill: the probe of a started goal card, and the goal check (`goals`). Defaults to the script of the skill. */
   epicScript?: string;
   /**
@@ -206,14 +216,21 @@ export async function composeServer(opts: ComposeOptions): Promise<ComposedServe
   const processService = new DefaultProcessService({ runs: repos.runs, gate: repos.gate, host: gitHost });
   const scoreboardService = new DefaultScoreboardService({ repos: repos.repos, runs: repos.runs, gate: repos.gate, reports: new FsReviewReports(), commands, clock });
   const platform = terminalPlatform(process.platform);
+  const detect = () => detectApps({ platform, env: process.env, exists: opts.terminalExists ?? isOnDisk });
+  const noWindowInTests: SpawnFn = () => {
+    throw new Error('test mode opens no terminal: set LOOPS_TERMINAL_LAUNCHER');
+  };
+  const launcher: TerminalLauncher = opts.terminalLauncher
+    ? new HookTerminalLauncher({ detect, spawn, script: opts.terminalLauncher })
+    : new SpawnTerminalLauncher({ detect, spawn: opts.testMode ? noWindowInTests : spawn });
   const settings = new DefaultSettingsService({
     settings: repos.settings,
     clock,
     platform,
     host: hostname(),
-    // Every app of the platform, unchecked: the detection of spec D6 comes with the launcher (task OT2, castraferrum#143).
-    detect: async () => appsOf(platform).map((a) => ({ ...a, found: true })),
+    detect: () => launcher.detect(),
   });
+  const terminal = new DefaultTerminalService({ ...repos, directories: testDirs ?? new NodeDirectoryProbe(), settings, launcher });
   const live = new DefaultLiveService({ source: bus, runs: repos.runs, logs: repos.logs });
   const transcripts = new DefaultTranscriptService({
     runs: repos.runs,
@@ -309,6 +326,7 @@ export async function composeServer(opts: ComposeOptions): Promise<ComposedServe
       goalView: goalViewService,
       holds: holdService,
       settings,
+      terminal,
       notices,
       processEvents: processService,
       scoreboard: scoreboardService,

@@ -1,4 +1,5 @@
-// Request / response of the console-wide settings (open-in-terminal spec D10): `GET` and `PUT /settings/terminal`.
+// Request / response of the console-wide settings (open-in-terminal spec D10): `GET` and `PUT /settings/terminal`, and the answer of
+// `POST /runs/:id/terminal`, which uses them.
 import { z } from 'zod';
 import { TERMINAL_APP_IDS } from '../domain/terminal-apps';
 
@@ -23,3 +24,7 @@ export type TerminalSettingsDto = z.output<typeof terminalSettingsDto>;
 /** Body of `PUT /settings/terminal`. Only the types are checked here; the service checks the rules and names each bad field. */
 export const terminalSettingsBody = z.object({ app: z.string(), command: z.string(), launcher: z.string() });
 export type TerminalSettingsBody = z.input<typeof terminalSettingsBody>;
+
+/** Answer of `POST /runs/:id/terminal`: the app that opened, the machine it opened on, and the command that it runs. */
+export const openedTerminalDto = z.object({ app: terminalAppId, label: z.string(), host: z.string(), command: z.string() });
+export type OpenedTerminalDto = z.output<typeof openedTerminalDto>;

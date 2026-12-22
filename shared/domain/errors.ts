@@ -31,7 +31,16 @@ export type ErrorCode =
   | 'GATE_JOB_NOT_RATIFIABLE'
   | 'GOAL_CARD_NOT_FOUND'
   /** A yes or a no reached a card that is not `proposed`. */
-  | 'GOAL_CARD_NOT_OPEN';
+  | 'GOAL_CARD_NOT_OPEN'
+  /** Open in terminal: the run still goes on, so its session is in use. */
+  | 'RUN_NOT_ENDED'
+  | 'RUN_HAS_NO_SESSION'
+  /** The repo folder of the loop does not exist. This code and the next two carry `details.app` (a label) and `details.host`. */
+  | 'REPO_DIR_MISSING'
+  /** The terminal app of the settings is not on the machine of the console. */
+  | 'TERMINAL_NOT_AVAILABLE'
+  /** The terminal app did not start - `details.reason` = `notFound` · `automationDenied` · `exited` · `timeout`. */
+  | 'TERMINAL_FAILED';
 
 export class DomainError extends Error {
   readonly code: ErrorCode;

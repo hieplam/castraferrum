@@ -28,6 +28,8 @@ export type Config = {
   mockExecutor: boolean;
   /** The `gh` program of the Git host. `LOOPS_GH_BIN` replaces it (tests point it at the fake gh), only with a DB named *_test. */
   ghBin: string;
+  /** `LOOPS_TERMINAL_LAUNCHER`: a script that runs in place of the terminal app (open-in-terminal spec D11), only with a DB named *_test. */
+  terminalLauncher?: string;
   /** The `epic.mjs` of the epic-loop skill: the loop of a started goal card runs it, and its command `goals` is the goal check. `LOOPS_EPIC_SCRIPT` replaces it. */
   epicScript: string;
   /** The UI build (vite build) that Fastify serves. */
@@ -207,6 +209,10 @@ export function loadConfig(env: Env = process.env, argv: readonly string[] = [])
   if (ghBin && !dbName.endsWith('_test')) {
     throw new Error(`LOOPS_GH_BIN may only run against a DB named *_test, but it points at "${dbName}"`);
   }
+  const terminalLauncher = env.LOOPS_TERMINAL_LAUNCHER;
+  if (terminalLauncher && !dbName.endsWith('_test')) {
+    throw new Error(`LOOPS_TERMINAL_LAUNCHER may only run against a DB named *_test, but it points at "${dbName}"`);
+  }
   return {
     port,
     host,
@@ -218,6 +224,7 @@ export function loadConfig(env: Env = process.env, argv: readonly string[] = [])
     testMode,
     mockExecutor: testMode || mockFlag,
     ghBin: ghBin || 'gh',
+    ...(terminalLauncher ? { terminalLauncher } : {}),
     epicScript: env.LOOPS_EPIC_SCRIPT || defaultEpicScript(),
     webRoot: join(ROOT, 'dist', 'web'),
     ...(env.LOOPS_NOTIFY_WEBHOOK ? { notifyWebhook: webhookUrl(env.LOOPS_NOTIFY_WEBHOOK) } : {}),

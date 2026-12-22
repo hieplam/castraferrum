@@ -627,6 +627,18 @@ export interface SettingsService {
   saveTerminal(input: TerminalSettingsInput): Promise<TerminalSettingsView>;
 }
 
+/** What opened: the app with its label, the host name of the machine, and the command (open-in-terminal spec D10). */
+export type OpenedTerminal = { app: TerminalAppId; label: string; host: string; command: string };
+
+export interface TerminalService {
+  /**
+   * Opens the session of an ended run in the terminal app of the settings, on the machine of the console, in the repo folder. The
+   * command is the `resumeCommand` of the loop, or the one of the settings. Throws RUN_NOT_FOUND, RUN_NOT_ENDED, RUN_HAS_NO_SESSION,
+   * REPO_DIR_MISSING, TERMINAL_NOT_AVAILABLE and TERMINAL_FAILED (`details.reason`).
+   */
+  open(runId: string): Promise<OpenedTerminal>;
+}
+
 export interface ProbeService extends BackgroundService {
   /** Releases orphaned claims, then calls each due probe (decision 22), stores its line, and starts the tasks of a `take` (decision 23). */
   tick(): Promise<ProbeTickReport>;

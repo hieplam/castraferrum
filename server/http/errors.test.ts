@@ -29,6 +29,12 @@ describe('toErrorReply — error → HTTP status + { error: { code, message, det
       GATE_JOB_NOT_RATIFIABLE: 409,
       GOAL_CARD_NOT_FOUND: 404,
       GOAL_CARD_NOT_OPEN: 409,
+      // source: open-in-terminal spec D10
+      RUN_NOT_ENDED: 409,
+      RUN_HAS_NO_SESSION: 409,
+      REPO_DIR_MISSING: 409,
+      TERMINAL_NOT_AVAILABLE: 409,
+      TERMINAL_FAILED: 502,
     });
     for (const code of Object.keys(STATUS_OF) as ErrorCode[]) {
       expect(API_ERROR_CODES).toContain(code);

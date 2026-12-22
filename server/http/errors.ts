@@ -45,6 +45,11 @@ export const STATUS_OF: Record<ErrorCode, number> = {
   GATE_JOB_NOT_RATIFIABLE: 409,
   GOAL_CARD_NOT_FOUND: 404,
   GOAL_CARD_NOT_OPEN: 409,
+  RUN_NOT_ENDED: 409,
+  RUN_HAS_NO_SESSION: 409,
+  REPO_DIR_MISSING: 409,
+  TERMINAL_NOT_AVAILABLE: 409,
+  TERMINAL_FAILED: 502,
 };
 
 /** Codes that only the sign-in layer produces (remote-access spec D5, section 5): the guard and the auth routes throw them as HttpError. */
