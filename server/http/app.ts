@@ -13,6 +13,7 @@ import type {
   NoticeService,
   ProcessService,
   ScoreboardService,
+  SettingsService,
   GateService, GoalCardService, GoalViewService, ProbeService,
   RepoService,
   RunService,
@@ -34,6 +35,7 @@ import { scoreboardRoutes } from './scoreboard-routes';
 import { probeRoutes } from './probe-routes';
 import { repoRoutes } from './repo-routes';
 import { scheduleRoutes } from './schedule-routes';
+import { settingsRoutes } from './settings-routes';
 import { testRoutes, type TestHooks } from './test-routes';
 import { transcriptRoutes } from './transcript-routes';
 
@@ -65,6 +67,8 @@ export type ApiServices = {
   goalView: GoalViewService;
   /** The open holds (spec 2.5). */
   holds: HoldService;
+  /** The console-wide settings (open-in-terminal spec D10). */
+  settings: SettingsService;
   /** Sign-in (remote-access spec D3 to D6). With `required`, the guard asks every protected route for a session. */
   auth: AuthService;
 };
@@ -108,7 +112,7 @@ export async function buildHttpApp(deps: HttpDeps) {
   await app.register(healthRoutes, { health: deps.health });
   if (deps.api) {
     await app.register(authRoutes, { auth: deps.api.auth });
-    const { loops, repos, folders, runs, live, transcripts, now, probes, notices, processEvents, scoreboard, gate, goalCards, goalView, holds } = deps.api;
+    const { loops, repos, folders, runs, live, transcripts, now, probes, notices, processEvents, scoreboard, gate, goalCards, goalView, holds, settings } = deps.api;
     const sse = { heartbeatMs: deps.sseHeartbeatMs ?? 15_000, shutdown: shutdown.signal };
     await app.register(loopRoutes, { loops, runs });
     await app.register(probeRoutes, { probes });
@@ -124,6 +128,7 @@ export async function buildHttpApp(deps: HttpDeps) {
     await app.register(noticeRoutes, { notices });
     await app.register(processRoutes, { processEvents });
     await app.register(scoreboardRoutes, { scoreboard });
+    await app.register(settingsRoutes, { settings });
   }
   if (deps.testHooks) await app.register(testRoutes, { hooks: deps.testHooks });
 

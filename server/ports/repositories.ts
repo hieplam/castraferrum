@@ -11,6 +11,7 @@ import type { NoticeRepository } from './notice-repository';
 import type { RepoRepository } from './repo-repository';
 import type { RunLogRepository } from './run-log-repository';
 import type { RunRepository } from './run-repository';
+import type { SettingsRepository } from './settings-repository';
 
 /** The set of repositories the services need — `server/main.ts` wires the postgres/ version, service tests wire the memory/ version. */
 export type Repositories = {
@@ -27,4 +28,5 @@ export type Repositories = {
   gate: GateRepository;
   holds: HoldRepository;
   goalCards: GoalCardRepository;
+  settings: SettingsRepository;
 };

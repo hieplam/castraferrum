@@ -1012,6 +1012,24 @@ export function repositoryContract(env: () => ContractEnv): void {
     });
   });
 
+  describe('console_settings', () => {
+    it('a key with nothing stored gives null; set stores any JSON value with its time', async () => {
+      expect(await r.settings.get('terminal')).toBeNull();
+      const value = { app: 'wt', command: 'claude --resume {sessionId}', launcher: '', nested: [1, null, '\u2603 "q"'] };
+      await r.settings.set({ key: 'terminal', value, updatedAt: at(1) });
+      expect(await r.settings.get('terminal')).toEqual({ key: 'terminal', value, updatedAt: at(1) });
+      expect(await r.settings.get('other')).toBeNull();
+    });
+
+    it('a second set replaces the value and the time of its key only', async () => {
+      await r.settings.set({ key: 'a', value: { n: 1, old: true }, updatedAt: at(1) });
+      await r.settings.set({ key: 'b', value: 'text', updatedAt: at(2) });
+      await r.settings.set({ key: 'a', value: { n: 2 }, updatedAt: at(3) });
+      expect(await r.settings.get('a')).toEqual({ key: 'a', value: { n: 2 }, updatedAt: at(3) });
+      expect(await r.settings.get('b')).toEqual({ key: 'b', value: 'text', updatedAt: at(2) });
+    });
+  });
+
   describe('resource_holds', () => {
     const holdInput = (resource = 'plan-window', sec = 0) => ({ id: randomUUID(), resource, reason: 'a limit', openedAt: at(sec), until: null, openedByRunId: null });
     /** A probe loop with one running run. */

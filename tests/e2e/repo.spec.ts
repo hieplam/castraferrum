@@ -152,7 +152,7 @@ test.describe('repo + Claude executor (phase 2)', () => {
     await expect(page).toHaveURL(new RegExp(`/loops/${loop!.id}$`));
     expect((await rows('SELECT repo_id, executor_config, timeout_sec, version FROM loops WHERE id = $1', [loop!.id]))[0]).toEqual({
       repo_id: b.id,
-      executor_config: { model: 'haiku', effort: 'low' },
+      executor_config: { model: 'haiku', effort: 'low', resumeCommand: null },
       timeout_sec: 600,
       version: 2,
     });

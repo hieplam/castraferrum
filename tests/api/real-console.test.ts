@@ -30,7 +30,7 @@ describe('real console: the Claude and the command executor, no Mock', () => {
     const repo = (await call('POST', '/api/repos', { path: TEST_REPO_DIR, name: 'repo' })).body;
     const base = { name: 'real', prompt: 'p', repoId: repo.id, cron: '0 0 1 1 *' };
     const ok = await call('POST', '/api/loops', base);
-    expect([ok.status, ok.body.executor]).toEqual([201, { kind: 'claude', config: { model: 'opus', effort: 'medium' } }]);
+    expect([ok.status, ok.body.executor]).toEqual([201, { kind: 'claude', config: { model: 'opus', effort: 'medium', resumeCommand: null } }]);
     const mock = await call('POST', '/api/loops', { ...base, name: 'mock', executor: { kind: 'mock' } });
     expect([mock.status, mock.body.error.code, mock.body.error.details.issues.map((i: Json) => `${i.field}:${i.code}`)]).toEqual([
       400, 'VALIDATION_FAILED', ['executor.kind:unknownExecutor'],

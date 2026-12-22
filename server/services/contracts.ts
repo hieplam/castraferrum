@@ -7,6 +7,7 @@ import type { DomainEvent, EventFilter } from '../../shared/domain/events';
 import type { ProbeRecord, ProbeResource, ProbeState, RestartPolicy } from '../../shared/domain/goal-loop';
 import type { ExecutionEndReason, ExecutionStats, LogLine, LoopStatus, RunStatus } from '../../shared/domain/run';
 import type { TranscriptEntry, TranscriptPage } from '../../shared/domain/transcript';
+import type { TerminalApp, TerminalAppId, TerminalPlatform } from '../../shared/domain/terminal-apps';
 import type { GateJobState, GateStep, GateStepName } from '../../shared/domain/gate';
 import type { ExecutorDescriptor } from '../ports/executor';
 import type { FolderEntry, FolderListing, FolderPlaces } from '../ports/folders';
@@ -116,6 +117,8 @@ export type ValidationIssue = {
     | 'laneEnv'
     | 'laneBasePort'
     | 'tokenBudget'
+    | 'app'
+    | 'launcher'
     | 'executor.kind'
     | `executor.config${string}`;
   code:
@@ -129,7 +132,12 @@ export type ValidationIssue = {
     | 'missingKey'
     | 'missingReason'
     | 'missingBasePort'
-    | 'reserved';
+    | 'reserved'
+    | 'multiLine'
+    | 'unknownPlaceholder'
+    | 'missingSessionId'
+    | 'missingCommand'
+    | 'unclosedQuote';
   message: string;
 };
 
@@ -595,6 +603,28 @@ export interface HoldService extends BackgroundService {
   listOpen(): Promise<OpenHoldView[]>;
   /** Closes the holds that ended (decision 44), starts a trial when the end is not known, and resumes the held runs when no `plan-window` hold is open. */
   tick(): Promise<HoldTickReport>;
+}
+
+// ---------------------------------------------------------------- console-wide settings
+
+export type TerminalSettingsInput = { app: string; command: string; launcher: string };
+
+/** The terminal setting with everything that the Settings page shows (open-in-terminal spec D10). */
+export type TerminalSettingsView = {
+  platform: TerminalPlatform;
+  host: string;
+  apps: TerminalApp[];
+  app: TerminalAppId;
+  command: string;
+  launcher: string;
+  defaults: { app: TerminalAppId; command: string };
+};
+
+export interface SettingsService {
+  /** What is stored, or the defaults: the first app found, `claude --resume {sessionId}` and no launcher. */
+  terminal(): Promise<TerminalSettingsView>;
+  /** Throws VALIDATION_FAILED (`details.issues` on `app`, `command` and `launcher`, with the codes of `shared/domain/resume-command.ts`). */
+  saveTerminal(input: TerminalSettingsInput): Promise<TerminalSettingsView>;
 }
 
 export interface ProbeService extends BackgroundService {

@@ -13,6 +13,7 @@ import { MemoryNoticeRepository } from './memory-notice-repository';
 import { MemoryRepoRepository } from './memory-repo-repository';
 import { MemoryRunLogRepository } from './memory-run-log-repository';
 import { MemoryRunRepository } from './memory-run-repository';
+import { MemorySettingsRepository } from './memory-settings-repository';
 
 /** In-RAM fake with the same behaviour as postgres/ (proven by tests/contract/). Used for the test service. */
 export function createMemoryRepositories(db: MemoryDb = new MemoryDb()): Repositories & { db: MemoryDb } {
@@ -31,5 +32,6 @@ export function createMemoryRepositories(db: MemoryDb = new MemoryDb()): Reposit
     gate: new MemoryGateRepository(db),
     goalCards: new MemoryGoalCardRepository(db),
     holds: new MemoryHoldRepository(db),
+    settings: new MemorySettingsRepository(db),
   };
 }

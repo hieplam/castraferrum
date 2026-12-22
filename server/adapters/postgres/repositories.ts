@@ -13,6 +13,7 @@ import { PgNoticeRepository } from './pg-notice-repository';
 import { PgRepoRepository } from './pg-repo-repository';
 import { PgRunLogRepository } from './pg-run-log-repository';
 import { PgRunRepository } from './pg-run-repository';
+import { PgSettingsRepository } from './pg-settings-repository';
 
 export function createPgRepositories(pool: pg.Pool): Repositories {
   return {
@@ -29,5 +30,6 @@ export function createPgRepositories(pool: pg.Pool): Repositories {
     gate: new PgGateRepository(pool),
     goalCards: new PgGoalCardRepository(pool),
     holds: new PgHoldRepository(pool),
+    settings: new PgSettingsRepository(pool),
   };
 }

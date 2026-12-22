@@ -189,6 +189,7 @@ describe('GET /api/executors', () => {
           properties: {
             model: expect.objectContaining({ enum: ['opus', 'sonnet', 'haiku'], default: 'opus' }),
             effort: expect.objectContaining({ enum: ['low', 'medium', 'high', 'xhigh', 'max'], default: 'medium' }),
+            resumeCommand: expect.objectContaining({ default: null }),
           },
         }),
       }),
