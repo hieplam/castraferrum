@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { en } from '../../../shared/i18n/en';
-import { DS_DATA_JS, execId, loopId, PREVIEW_NOW, previewDirs, seedPreviewWorld } from '../../support/preview-world';
+import { DS_DATA_JS, execId, loopId, PREVIEW_NOW, previewData, previewDirs, seedPreviewWorld } from '../../support/preview-world';
 import { liveDbUrl, ServerProcess } from '../../support/server-process';
 import { expectOneLine, PHONE_VIEW, PREVIEW_VIEW, regions, snap, writeReport } from './kit';
 
@@ -176,6 +176,14 @@ test.describe('desktop loop page against the preview', () => {
     await expect(page.getByTestId('config-repo')).toBeVisible();
     await fontsLoaded(page);
     await snap(page, 'loop-settings', 'Settings and prompt', [regions.page()]);
+
+    const own = previewData(DS_DATA_JS).terminal.loopCommand;
+    await ctx.db.query(`UPDATE loops SET executor_config = executor_config || jsonb_build_object('resumeCommand', $2::text) WHERE id = $1`, [ID.pilot, own]);
+    await page.goto(`${base}/loops/${ID.pilot}/settings`);
+    await expect(page.getByTestId('config-resume-command')).toContainText(own);
+    await expect(page.getByTestId('loop-prompt')).toBeVisible();
+    await fontsLoaded(page);
+    await snap(page, 'loop-settings-resume-command', 'Settings of a loop with its own resume command', [regions.page()]);
 
     await page.route(`**/api/loops/${ID.pilot}`, () => undefined); // never answers
     await page.goto(`${base}/loops/${ID.pilot}`);

@@ -55,6 +55,8 @@ export type PreviewData = {
     apps: [id: string, label: string][];
     app: string;
     command: string;
+    /** The command of a loop with its own one (the state loop-settings-resume-command). */
+    loopCommand: string;
     custom: { app: string; launcher: string };
     bad: { command: string; err: string };
   };

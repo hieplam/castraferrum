@@ -26,7 +26,7 @@ import { ActionBar, NavBar, Page, PageHead, useLayout } from '../../ui/kit/Layou
 import { useToast } from '../../ui/toast';
 import { errorTitle, PageNotFound } from '../loop-detail/PushedPage';
 import { AgentFields } from './AgentFields';
-import { changedParts, emptyValues, errorsFromIssues, PART_LABEL, sameName, toBody, valuesFromLoop, type FormErrors, type FormField, type FormValues } from './form-model';
+import { changedParts, emptyValues, errorsFromIssues, PART_LABEL, resumeCommandIssue, sameName, toBody, valuesFromLoop, type FormErrors, type FormField, type FormValues } from './form-model';
 import { probeErrorsFromIssues, probeValuesFrom, toProbeBody, tokenBudgetError, type ProbeErrors, type ProbeField, type ProbeFormValues } from './probe-form';
 import { ProbeFields } from './ProbeFields';
 import { RepoPicker } from './RepoPicker';
@@ -285,7 +285,7 @@ function Editor({
   const isEdit = opened !== null;
   const title = isEdit ? t('editor.edit', { name: opened.name }) : t('editor.new');
   const running = latest?.status === 'active' && latest.activeRun ? latest.activeRun.iteration : null;
-  const locked = saving || noRepos || !schedule.ok;
+  const locked = saving || noRepos || !schedule.ok || resumeCommandIssue(values) !== null;
   const num = (n: number) => n.toLocaleString(t.lang === 'vi' ? 'vi-VN' : 'en-US');
 
   let banner: ReactNode = null;

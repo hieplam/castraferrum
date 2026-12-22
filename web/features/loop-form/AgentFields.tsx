@@ -1,19 +1,43 @@
 // The Agent section of the editor (spec 5.6): the executor choice (only when the server offers more than one: Mock exists in
 // test mode only), then for Claude the model and the effort, for Mock its duration and failure rate, for Command the command
 // (one argument per line) and its own limit in seconds; the runs at the same time
-// (a stepper) and the time limit (a row, empty = no limit). Effort has five values: the segmented control from 640px, and on the
+// (a stepper) and the time limit (a row, empty = no limit); last, for Claude, the optional resume command. Effort has five values: the segmented control from 640px, and on the
 // phone a row whose value opens the list of the five (a sheet).
 import type { ExecutorDto as ExecutorDescriptorDto } from '../../../shared/contracts/loops';
+import { useTerminalSettings } from '../../data/settings';
 import { fmtDuration } from '../../prefs/format';
 import { useT } from '../../prefs/prefs';
 import { FieldCell, Input, Segmented, StepperCell, Textarea } from '../../ui/kit/Field';
 import { Icon } from '../../ui/kit/Icon';
 import { useLayout } from '../../ui/kit/Layout';
 import { Menu } from '../../ui/kit/Overlay';
-import { EFFORTS, type FormField, type FormValues } from './form-model';
+import { resumeLineHints } from '../settings/resume-line';
+import { EFFORTS, resumeCommandIssue, type FormField, type FormValues } from './form-model';
 
 /** The models in the order the editor shows them. */
 const MODEL_ORDER = ['haiku', 'sonnet', 'opus'] as const;
+
+/**
+ * The resume command of a Claude loop (open-in-terminal spec D4, D13; SYSTEM.md "Terminal"): optional, with the default of
+ * Settings as its placeholder (none until the server has answered). A typed text shows its sample line, or its error.
+ */
+function ResumeCommandField({ values, refused, onChange, formId }: { values: FormValues; refused?: string; onChange: (value: string) => void; formId: string }) {
+  const t = useT();
+  const { data } = useTerminalSettings();
+  const issue = resumeCommandIssue(values);
+  const error = issue ? t(`settings.terminal.err.${issue}`) : refused;
+  const typed = values.resumeCommand;
+  return (
+    <FieldCell
+      label={t('editor.resumeCommand')}
+      htmlFor="loop-resume-command"
+      error={error}
+      hints={error ? [] : typed.trim() === '' ? [{ text: t('editor.resumeCommandHint') }] : resumeLineHints(t, typed)}
+    >
+      <Input id="loop-resume-command" form={formId} data invalid={!!error} value={typed} placeholder={data?.command} onChange={onChange} />
+    </FieldCell>
+  );
+}
 
 export function AgentFields({
   values,
@@ -168,6 +192,7 @@ export function AgentFields({
       {effort}
       {parallel}
       {limit}
+      <ResumeCommandField values={values} refused={err('resumeCommand')} onChange={(v) => set('resumeCommand', v)} formId={formId} />
     </>
   );
 }
