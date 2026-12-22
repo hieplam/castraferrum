@@ -2,6 +2,106 @@
 
 Plan: [2026-10-22-open-in-terminal.md](2026-10-22-open-in-terminal.md). One section for each task: commands and literal output.
 
+## OT1
+
+The machine is Linux with Node 26. The runs up to "After the rebase" are on main 83b37ad, before the libraries of WebKit were there.
+
+### Red
+
+The api file needs `shared/domain/terminal-apps.ts` (a list of ids and labels) to load, so its first run failed on that import. The output here is the run with only that file added. The one case that passed is the test of that list; it is now in `shared/domain/terminal-apps.test.ts`.
+
+```text
+$ npx vitest run --project unit shared/domain/resume-command.test.ts
+ FAIL  |unit| shared/domain/resume-command.test.ts [ shared/domain/resume-command.test.ts ]
+Error: Cannot find module './resume-command' imported from [...]/shared/domain/resume-command.test.ts
+ Test Files  1 failed (1)
+      Tests  no tests
+
+$ npx vitest run --project api tests/api/settings-api.test.ts
+ FAIL  |api| tests/api/settings-api.test.ts > GET /api/settings/terminal > an empty store answers the defaults, the apps of the platform and the host name
+AssertionError: expected { status: 404, …(1) } to deeply equal { status: 200, body: { …(7) } }
++     "error": {
++       "code": "NOT_FOUND",
++       "message": "No route for GET /api/settings/terminal",
+ Test Files  1 failed (1)
+      Tests  18 failed | 1 passed (19)
+```
+
+### Green (1) to (3)
+
+```text
+$ npx vitest run --project unit shared/domain/resume-command.test.ts
+      Tests  39 passed (39)
+
+$ npx vitest run --project api tests/api/settings-api.test.ts tests/api/api-surface.test.ts
+      Tests  71 passed (71)          (18 of settings-api, 53 of api-surface with the two new rows)
+```
+
+### Green (4): `npm run verify`
+
+`npm run verify` cannot exit 0 on this machine while the system libraries of WebKit are missing (castraferrum#540), so each step
+ran alone.
+
+| Step of `npm run verify` | Exit | Literal result |
+|---|---|---|
+| `npm run design:states` | 0 | `states with shots: 152/152` |
+| `npm run typecheck` | 0 | no error |
+| `node scripts/lang-scan.mjs --check-baseline` | 0 | `baseline check: ok` |
+| `npm run arch` | 0 | `dependency-cruiser: 0 violations`, `arch-fixtures: 25/25 violations caught` |
+| `npm run ratchets -- --base main` | 0 | `ratchets: ok` |
+| `npm run rule-lint -- --base main` | 0 | `rule-lint: ok (rule lines 18, without a check 7, new 0)` |
+| `npm run test:unit` | 0 | `1587 passed \| 4 skipped (1591)` |
+| `npm run test:contract` | 0 | `282 passed (282)`, `memory: 132 passed · postgres: 132 passed` |
+| `npm run test:api` | 0 | `504 passed \| 2 skipped (506)` |
+| `npm run api-smoke` | 0 | the whole life of a loop, each step checked in the database |
+| `npm run build` | 0 | `✓ built` |
+| `npm run test:e2e` | **1** | `WebKit does not start on this machine [...] No test ran.` `Missing: libevent-2.1-7t64 libflite1 libavif16 libmanette-0.2-0 gstreamer1.0-libav` |
+| in its place: `npx playwright test --project=chromium --project=visual` | 0 | `2 skipped`, `196 passed (9.4m)` |
+| `npm run phone:check -- --max 0` | 0 | `phone overflow: 0/12` |
+| `npm run uc-coverage -- --min 42` | 0 | `UCs with a green e2e: 43/43` |
+
+### A fault that the visual tests found
+
+The first Playwright run on this branch was red and showed a real fault of this change:
+
+```text
+Error: form-conflict-light · page: 7.00 % off (98331/1404720 px)
+Error: form-conflict-dark · page: 7.91 % off (111148/1404720 px)
+  1 failed
+  2 skipped
+  195 passed (9.6m)
+```
+
+A loop saved before this change has no `resumeCommand`; its next save writes `null`, and the notice of a version conflict then named the executor as changed. Red and Green of the fix in `web/features/loop-form/form-model.ts` (`npx vitest run --project unit web/features/loop-form/loop-form.test.ts`):
+
+```text
+AssertionError: expected [ 'executor' ] to deeply equal []
+      Tests  1 failed | 21 passed (22)
+
+      Tests  22 passed (22)
+```
+
+### Stub check
+
+| Stub | Result |
+|---|---|
+| the PUT route echoes the body | `Tests  16 failed \| 2 passed (18)` of settings-api: the restart case, the store case and each validation case |
+| `resolveResumeCommand` returns the template | `Tests  2 failed \| 37 passed (39)`: both substitution cases |
+| `checkResumeCommand` accepts every text that is not empty | `Tests  11 failed \| 28 passed (39)` |
+| `resumeCommand` of the Claude config has no rule | `Tests  1 failed \| 17 passed (18)`: the loop case |
+
+### Before and after
+
+Ratchet: none (new behaviour). The plan asks that no count goes down:
+
+| Count | main 83b37ad | this branch |
+|---|---|---|
+| unit | 1536 passed, 4 skipped | 1587 passed, 4 skipped |
+| contract | 278 passed | 282 passed |
+| api | 484 passed, 2 skipped | 504 passed, 2 skipped |
+| e2e, chromium and visual | 196 passed, 2 skipped | 196 passed, 2 skipped |
+| uc-coverage | 43/43 | 43/43 |
+
 ## OT3
 
 The machine is Linux with Node 26. The commit under test is 3ae5b1e, before the approval of the owner; "After the approval" has the runs of d46a005.
