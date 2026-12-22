@@ -90,16 +90,35 @@ AssertionError: expected [ 'executor' ] to deeply equal []
 | `checkResumeCommand` accepts every text that is not empty | `Tests  11 failed \| 28 passed (39)` |
 | `resumeCommand` of the Claude config has no rule | `Tests  1 failed \| 17 passed (18)`: the loop case |
 
+### After the rebase: Green (4)
+
+On 6e113f4 (this branch on main fb1ca56, with the libraries of WebKit on the machine), `npm run verify`, one command, **exit 0**:
+
+```text
+states with shots: 162/162
+baseline check: ok
+dependency-cruiser: 0 violations
+ratchets: ok
+rule-lint: ok (rule lines 18, without a check 7, new 0)
+      Tests  1588 passed | 4 skipped (1592)
+      Tests  282 passed (282)
+      Tests  506 passed | 2 skipped (508)
+  2 skipped
+  204 passed (9.8m)
+phone overflow: 0/12
+UCs with a green e2e: 43/43
+```
+
 ### Before and after
 
 Ratchet: none (new behaviour). The plan asks that no count goes down:
 
-| Count | main 83b37ad | this branch |
+| Count | main 72516c5 | this branch on fb1ca56 (it also holds the tests of castraferrum#557) |
 |---|---|---|
-| unit | 1536 passed, 4 skipped | 1587 passed, 4 skipped |
+| unit | 1536 passed, 4 skipped | 1588 passed, 4 skipped |
 | contract | 278 passed | 282 passed |
-| api | 484 passed, 2 skipped | 504 passed, 2 skipped |
-| e2e, chromium and visual | 196 passed, 2 skipped | 196 passed, 2 skipped |
+| api | 484 passed, 2 skipped | 506 passed, 2 skipped |
+| e2e, every project | 204 passed, 2 skipped | 204 passed, 2 skipped |
 | uc-coverage | 43/43 | 43/43 |
 
 ## OT3
