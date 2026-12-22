@@ -2,14 +2,16 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
 
 /**
  * A TCP proxy in front of Postgres to fake "Postgres dies midway" without stopping the shared container:
- * `stop()` cuts every open connection abruptly (RST - the client gets ECONNRESET as when Postgres is stopped) + stops listening;
- * `start(port)` listens again on the same port. `start(port, '0.0.0.0')` listens on every interface: the acceptance journey
+ * `cut()` cuts every open connection abruptly (RST - the client gets ECONNRESET as when Postgres is stopped) and resets each new
+ * one; `restore()` lets connections through again. The proxy listens all the time, so no other process can take its port in
+ * between (issue 556). `stop()` ends the proxy. `start(0, '0.0.0.0')` listens on every interface: the acceptance journey
  * (tests/e2e/acceptance.journey.spec.ts) reaches the test server through the machine's LAN address that way.
  */
 export class TcpProxy {
   readonly #target: { host: string; port: number };
   readonly #sockets = new Set<Socket>();
   #server: Server | undefined;
+  #cut = false;
 
   constructor(target: { host: string; port: number }) {
     this.#target = target;
@@ -17,6 +19,10 @@ export class TcpProxy {
 
   async start(port = 0, host = '127.0.0.1'): Promise<number> {
     const server = createServer((client) => {
+      if (this.#cut) {
+        client.resetAndDestroy();
+        return;
+      }
       const upstream = connect(this.#target.port, this.#target.host);
       const kill = () => {
         client.destroy();
@@ -40,9 +46,22 @@ export class TcpProxy {
     return (server.address() as AddressInfo).port;
   }
 
-  async stop(): Promise<void> {
+  cut(): void {
+    this.#cut = true;
+    this.#resetAll();
+  }
+
+  restore(): void {
+    this.#cut = false;
+  }
+
+  #resetAll(): void {
     for (const s of this.#sockets) s.resetAndDestroy();
     this.#sockets.clear();
+  }
+
+  async stop(): Promise<void> {
+    this.#resetAll();
     const server = this.#server;
     this.#server = undefined;
     if (server) await new Promise<void>((resolve) => server.close(() => resolve()));

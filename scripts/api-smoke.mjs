@@ -13,7 +13,8 @@
 //
 // DB: LOOPS_SMOKE_DATABASE_URL, by default the test DB (LOOPS_TEST_DATABASE_URL / loops_test); the real `loops` DB is never
 // touched. Nothing is deleted: the loop has its own name and every count is filtered by its id. Port: the system picks it as the
-// server binds it (LOOPS_PORT=0) and the server reports it over IPC; the restart uses the same one.
+// server binds it (LOOPS_PORT=0) and the server reports it over IPC; the restart uses the same one, which stays taken while no
+// server runs (tests/support/held-port.mjs).
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
@@ -21,6 +22,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { HeldPort } from '../tests/support/held-port.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 if (existsSync(join(root, '.env'))) process.loadEnvFile(join(root, '.env'));
@@ -30,6 +32,8 @@ const dbUrl =
   `postgres://loops:loops@127.0.0.1:${process.env.LOOPS_PG_PORT ?? 55432}/loops_test`;
 
 const out = (s) => process.stdout.write(s);
+/** Keeps the port of the server taken between the kill and the restart. */
+const held = new HeldPort();
 class SmokeError extends Error {}
 const check = (cond, msg) => {
   if (!cond) throw new SmokeError(msg);
@@ -44,13 +48,14 @@ async function startServer(port, logs) {
   // LOOPS_CLOUDFLARE is empty: a tunnel token in the developer's .env must never start the real tunnel from this check.
   const env = { ...process.env, LOOPS_PORT: String(port), DATABASE_URL: dbUrl, LOOPS_MOCK_EXECUTOR: '1', LOOPS_CLOUDFLARE: '' };
   delete env.LOOPS_TEST_MODE;
-  const child = spawn(process.execPath, ['--import', 'tsx', 'server/main.ts'], {
+  const child = spawn(process.execPath, ['--import', 'tsx', ...held.childArgs, 'server/main.ts'], {
     cwd: root,
     env,
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
   });
   child.stdout.on('data', (b) => logs.push(String(b)));
   child.stderr.on('data', (b) => logs.push(String(b)));
+  held.watch(child);
   let listening = port;
   child.on('message', (msg) => {
     if (msg.type === 'listening') listening = msg.port;
@@ -61,7 +66,7 @@ async function startServer(port, logs) {
     const alive = await Promise.race([exited.then(() => false), new Promise((r) => setTimeout(() => r(true), 200))]);
     check(alive, `the server exited early while starting`);
     try {
-      if (listening !== 0 && (await fetch(`http://127.0.0.1:${listening}/api/health`)).status === 200) return { child, exited, port: listening };
+      if (listening !== 0 && held.serving && (await fetch(`http://127.0.0.1:${listening}/api/health`)).status === 200) return { child, exited, port: listening };
     } catch {
       // the port is not listening yet
     }
@@ -280,6 +285,7 @@ async function main() {
       server.child.kill();
       await server.exited;
     }
+    held.close();
     await pool.end();
   }
 }
