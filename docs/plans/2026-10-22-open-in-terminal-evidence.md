@@ -384,3 +384,94 @@ One run before it, `npx playwright test --project=chromium --project=visual` on 
 | Count | main 8b7df90 | this branch |
 |---|---|---|
 | preview states | 152 | 162 |
+
+## OT5
+
+The machine is Linux with Node 26. The lane database is `loops_ot5_test` and the e2e port is 7075.
+
+### Red
+
+The tests came first. After `npm run build`:
+
+```text
+$ npx playwright test --project=chromium tests/e2e/terminal.spec.ts -g settings
+    Locator: getByTestId('settings-terminal-app')
+    Expected: visible
+    Error: element(s) not found
+  4 failed
+
+$ npx playwright test --project=visual tests/visual/ds/frame.visual.ts -g "Terminal group"
+    Locator: getByTestId('settings-terminal-app')
+    Expected: visible
+    Error: element(s) not found
+  1 failed
+```
+
+### Green (1) and (2)
+
+```text
+$ npx playwright test --project=chromium tests/e2e/terminal.spec.ts
+  ✓  settings: the Terminal group saves the app and the command, and both survive a server restart
+  ✓  settings: Custom shows the Launcher field, checks it and saves it
+  ✓  settings: a refusal of the server shows under its field until the field changes
+  ✓  settings: only the apps found are listed, and a saved app that is gone is named
+  4 passed
+```
+
+In `reports/compare/ds/report.json` of the full run, `settings-terminal`, `settings-terminal-custom`, `settings-terminal-err` and `phone-settings-terminal`, light and dark, have ratio 0 in every region. The whole report: `"pairs": 320`, `"worstRatio": 0.00059`.
+
+### Green (3): `npm run verify`
+
+On main f63745b plus this task, `npm run verify`, one command, **exit 0**:
+
+```text
+states with shots: 162/162
+baseline check: ok
+dependency-cruiser: 0 violations
+ratchets: ok
+rule-lint: ok (rule lines 18, without a check 7, new 0)
+      Tests  1588 passed | 4 skipped (1592)
+      Tests  282 passed (282)
+      Tests  506 passed | 2 skipped (508)
+  2 skipped
+  209 passed (14.3m)
+phone overflow: 0/12
+UCs with a green e2e: 43/43
+```
+
+The run of the merged head is in the pull request.
+
+### The preview
+
+`BUILT.settings` is `true`. Every state of the preview was drawn in both themes from main f63745b and from this branch on one machine: `identical 314/324`. The 10 that differ are `settings`, `settings-db-down`, `phone-settings`, `phone-signin-topbar` and `phone-vi-settings`, light and dark; they were shot again and `design/APPROVED.md` has the new hash with the approval of OT4 as its ground.
+
+### Stub check
+
+| Stub | Result |
+|---|---|
+| Save shows the toast and calls no API | `3 failed, 1 passed` of terminal.spec.ts: the restart case gets `"gnome-terminal"` where `"konsole"` was saved |
+| Save is not the primary button | `2 failed` of the two visual tests with the Terminal group: `settings-terminal-light · page: 0.35 % off`, `phone-settings-terminal-light · page: 0.62 % off` |
+
+### Differences from the plan, and decisions
+
+- **The app of the e2e.** The plan says "choose PowerShell 7". The server lists the apps of its own platform, so the test picks the second one of that platform (Konsole on Linux, PowerShell 7 on Windows, Terminal on macOS) and puts fake programs for it on the server's `PATH`.
+- **The visual tests** are in `frame.visual.ts` and `signin.visual.ts`, where U14 and R5 put the settings states. The server reads the apps and the host name of the machine that runs the test, so these tests answer the page's `GET /api/settings/terminal` with the values of the preview world. A read that the server refuses is passed on as it is.
+- **"database down"** opens Settings once before it cuts the database, so the page holds the values, as it holds the Loops list.
+- **Two older checks follow the approved group.** `layout.visual.ts` expects the caption "Terminal" between Appearance and Connection. `behaviour.visual.ts` measures a field of a `.fcell` together with its labels, as `tests/e2e/phone.spec.ts` measures every control: the approved preview draws the command input 32 px tall on the phone, and its target with the label is over 44 px.
+- **Before the first answer** the page draws no group: no waiting or failed state is drawn (castraferrum#559, outside the epic).
+- **An empty Launcher** shows its error only after the field was used or Save was pressed, so the explanation stays when Custom is chosen.
+- **A bad text in the hidden Launcher** is not sent with another app; the saved launcher stays.
+- **A refusal (400) of the server** is reached in the e2e by a forged answer, because the page checks with the same rules as the server.
+
+### Before and after
+
+Ratchet: e2e count and visual states. OT2 is not merged, so "above OT2" is measured against main without it.
+
+| Count | main f63745b | this branch |
+|---|---|---|
+| unit | 1588 passed, 4 skipped | 1588 passed, 4 skipped |
+| contract | 282 passed | 282 passed |
+| api | 506 passed, 2 skipped | 506 passed, 2 skipped |
+| e2e, every project | 204 passed, 2 skipped | 209 passed, 2 skipped |
+| image pairs compared with the preview | 312 (the 320 of this branch less the 8 new ones; not run separately) | 320 |
+| uc-coverage | 43/43 | 43/43 |
