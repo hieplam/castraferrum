@@ -4,7 +4,7 @@ Plan: [2026-10-22-open-in-terminal.md](2026-10-22-open-in-terminal.md). One sect
 
 ## OT3
 
-The machine is Linux with Node 26. The commit under test is 3ae5b1e; this section came after it.
+The machine is Linux with Node 26. The commit under test is 3ae5b1e, before the approval of the owner; "After the approval" has the runs of d46a005.
 
 ### Red
 
@@ -67,6 +67,31 @@ states with shots: 162/162
 | in its place: `npx playwright test --project=chromium --project=visual` | **1** | `36 failed`, `2 skipped`, `30 did not run`, `130 passed (6.5m)`. All 36 are visual tests with the error of the approval guard; no chromium test failed |
 | `npm run phone:check -- --max 0` | 0 | `phone overflow: 0/12` |
 | `npm run uc-coverage -- --min 42` | 0 | `UCs with a green e2e: 43/43` |
+
+### After the approval: Green (2) and (6)
+
+The owner approved the preview (OT4), and d46a005 records it in `design/APPROVED.md`. The libraries of WebKit are on the machine now (castraferrum#540). On d46a005:
+
+`npm run design:states -- --design design/ds`, exit 0: `states with shots: 162/162`.
+
+`npm run verify`, one command, **exit 0**:
+
+```text
+states with shots: 162/162
+baseline check: ok
+dependency-cruiser: 0 violations
+ratchets: ok
+rule-lint: ok (rule lines 18, without a check 7, new 0)
+      Tests  1536 passed | 4 skipped (1540)
+      Tests  278 passed (278)
+      Tests  484 passed | 2 skipped (486)
+  2 skipped
+  204 passed (13.3m)
+phone overflow: 0/12
+UCs with a green e2e: 43/43
+```
+
+One run before it, `npx playwright test --project=chromium --project=visual` on the same commit, was red: `1 failed`, `2 skipped`, `4 did not run`, `191 passed (9.4m)`. A test server got `EADDRINUSE` for its port, while tests of another project opened and closed many ports on the machine. Its cause is in the test tool, not in this change: castraferrum#554.
 
 ### The older states do not change
 
