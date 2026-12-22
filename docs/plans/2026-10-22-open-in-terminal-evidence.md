@@ -2,6 +2,39 @@
 
 Plan: [2026-10-22-open-in-terminal.md](2026-10-22-open-in-terminal.md). One section for each task: commands and literal output.
 
+## OT0
+
+Taken after OT3, because OT0 was blocked by castraferrum#540 and castraferrum#555: this baseline therefore holds the 10 preview states of OT3 (162; 152 before OT3) and the tests of pull requests 545, 547, 548 and 557.
+
+The machine is Linux with Node v26.15.0. The `main` SHA is fb1ca56f9041981ef3953d61f564b044bd57241c. No code changes, so Red is not applicable.
+
+`npm run verify` on fb1ca56 ran on 2026-12-22. The coordinator of the epic ran it, not this task, and its wrapper added the last line `EXIT 0`:
+
+```text
+states with shots: 162/162
+baseline check: ok
+dependency-cruiser: 0 violations
+arch-fixtures: 25/25 violations caught
+ratchets: ok
+rule-lint: ok (rule lines 18, without a check 7, new 0)
+EXIT 0
+```
+
+| Count | Step | Literal result |
+|---|---|---|
+| unit | `npm run test:unit` | `Tests  1537 passed \| 4 skipped (1541)` |
+| contract | `npm run test:contract` | `Tests  278 passed (278)` |
+| api | `npm run test:api` | `Tests  486 passed \| 2 skipped (488)` |
+| e2e | `npm run test:e2e` | `Running 206 tests using 1 worker`, `2 skipped`, `204 passed (10.0m)` |
+| phone overflow | `npm run phone:check -- --max 0` | `phone overflow: 0/12` |
+| use cases | `npm run uc-coverage -- --min 42` | `UCs with a green e2e: 43/43` |
+
+`npm run design:states -- --design design/ds`, run by this task on fb1ca56, exit 0:
+
+```text
+states with shots: 162/162
+```
+
 ## OT3
 
 The machine is Linux with Node 26. The commit under test is 3ae5b1e, before the approval of the owner; "After the approval" has the runs of d46a005.
