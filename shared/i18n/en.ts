@@ -101,6 +101,8 @@ export const en = {
   'error.LOOP_IS_ACTIVE': 'The loop is running — stop it first',
   'error.EXECUTION_NOT_FOUND': 'Execution not found',
   'error.RUN_NOT_FOUND': 'Run not found',
+  'error.RUN_NOT_ENDED': 'The run has not ended',
+  'error.RUN_HAS_NO_SESSION': 'The run has no Claude session',
   'error.INVALID_CRON': 'Invalid cron expression',
   'error.NETWORK': 'Cannot reach the server',
 

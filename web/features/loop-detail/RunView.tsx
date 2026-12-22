@@ -1,17 +1,20 @@
 // The run page of the new UI (spec 5.5, `m-run-*`, `/runs/:id`): "Run #N" and its status, when it ran, the loop and active period it
 // belongs to; what went wrong (a banner, the hint of a missing repo folder, the reason of a skip); the summary; the facts (started
-// by, estimated cost, session with a copy button); "Reopen this session on your computer" with the command (only once the run has
-// ended: resuming a session that still works would tangle it, D-UI12); the transcript; the log; the prompt used (the snapshot taken
+// by, estimated cost, session with a copy button); "Reopen this session on your computer" with the command, Open in terminal and
+// Copy command (only once the run has ended: resuming a session that still works would tangle it, D-UI12); the transcript; the
+// log; the prompt used (the snapshot taken
 // when the run started). From 1024px two columns: summary, transcript and log on the left; facts, command and prompt on the right.
 // On the phone one column, the copy actions in the navigation bar's `⋯`, and the prompt used behind a cell.
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { ExecutionDetailDto, LoopDetailDto, RunDto } from '../../../shared/contracts/loops';
 import { formatUsd } from '../../../shared/domain/cost';
+import { DEFAULT_RESUME_COMMAND, isSessionId, resolveResumeCommand } from '../../../shared/domain/resume-command';
 import { useNow, useSharedServerStatus } from '../../data/connection';
 import { useExecution, useRun, useRunLogs } from '../../data/history';
 import { useLoop } from '../../data/loops';
 import { mainHold, useHolds } from '../../data/probe';
+import { useOpenTerminal, useTerminalSettings } from '../../data/settings';
 import { useTranscript } from '../../data/transcript';
 import { fmtDateTime, fmtTime } from '../../prefs/format';
 import type { MessageKey } from '../../prefs/messages';
@@ -29,6 +32,7 @@ import { useToast } from '../../ui/toast';
 import { cursorTime, executorSummary, fmtRunDuration, fmtSpan, isRepoMissing, runEndedAt, runSeconds, runTimeoutSec, toLogViewLines, weekdayOf } from './format';
 import { errorTitle, PageNotFound, PageSkeleton, PushedPage } from './PushedPage';
 import { RUN_PILL } from './RunCell';
+import { openTerminalFailure } from './terminal-text';
 import { TranscriptPanel } from './transcript/TranscriptPanel';
 
 /** `14:00`: the hour and minute of an instant in the loop's time zone. */
@@ -89,6 +93,8 @@ function RunBody({ run: r, loop, period }: { run: RunDto; loop: LoopDetailDto; p
   const phone = useLayout() === 'phone';
   const offline = useSharedServerStatus().server === 'down';
   const [promptOpen, setPromptOpen] = useState(false);
+  const terminal = useTerminalSettings().data;
+  const openTerminal = useOpenTerminal();
   const tz = loop.timezone;
   const running = r.status === 'running';
   const skipped = r.status === 'skipped';
@@ -184,8 +190,22 @@ function RunBody({ run: r, loop, period }: { run: RunDto; loop: LoopDetailDto; p
     );
 
   const copySession = (s: string) => void copyText(s).then((ok) => ok && toast.show(t.tn('period.copied', 1)));
-  const command = (s: string) => `claude --resume ${s}`;
-  const copyCommand = (s: string) => void copyText(command(s)).then((ok) => ok && toast.show(t('run.copiedCommand', { id: s })));
+  // The command that Open in terminal runs: the one of the loop, or the one of Settings (open-in-terminal spec D4); the factory one
+  // until the settings are read, and when they cannot be, so Copy command always works. Only a UUID is a session of Claude Code.
+  const ownCommand = loop.executor.kind === 'claude' ? (loop.executor.config as { resumeCommand?: string | null }).resumeCommand : null;
+  const openable = sid !== null && isSessionId(sid);
+  const command = (s: string) => (openable ? resolveResumeCommand(ownCommand ?? terminal?.command ?? DEFAULT_RESUME_COMMAND, s) : `claude --resume ${s}`);
+  const copyCommand = (s: string) => void copyText(command(s)).then((ok) => ok && toast.show(t('run.copiedResume', { cmd: command(s) })));
+  const onOpenTerminal = () =>
+    openTerminal.mutate(r.id, {
+      onSuccess: ({ label, host }) => toast.show(t('toast.openedTerminal', { app: label, host })),
+      onError: (err) => toast.show(openTerminalFailure(t, err), 'err'),
+    });
+  const copyButton = (s: string) => (
+    <Button variant="plain" onClick={() => copyCommand(s)} data-testid="run-resume-copy">
+      {t('run.copyCommand')}
+    </Button>
+  );
   const facts = (
     <Group testId="run-facts">
       <Cell plain title={t('run.startedBy')} value={t(STARTED_BY[r.trigger])} />
@@ -212,9 +232,16 @@ function RunBody({ run: r, loop, period }: { run: RunDto; loop: LoopDetailDto; p
         <p className="group-cap">{t('run.reopen')}</p>
         <div className="cmd is-wrap" data-testid="run-resume">
           <code data-testid="run-resume-cmd">{command(sid)}</code>
-          <Button variant="plain" onClick={() => copyCommand(sid)} data-testid="run-resume-copy">
-            {t('run.copyCommand')}
-          </Button>
+          {openable ? (
+            <span className="cmd-actions">
+              <Button variant="primary" onClick={onOpenTerminal} disabled={openTerminal.isPending} data-testid="run-open-terminal">
+                {t('run.openTerminal')}
+              </Button>
+              {copyButton(sid)}
+            </span>
+          ) : (
+            copyButton(sid)
+          )}
         </div>
       </>
     ) : null;

@@ -3,7 +3,8 @@
 // (really killed for the lost connection) with a temporary CLAUDE_CONFIG_DIR, the world of the new preview with its history seeded
 // into the test database (tests/support/preview-world.ts with DS_DATA_JS), the transcripts of the new preview's data.js written
 // as Claude Code JSONL files (tests/support/preview-transcripts.ts), the server and browser clocks at PREVIEW_NOW. The regions
-// are the whole page (plus the navigation bar on the phone), and the toast of `run-resume-copied`. No mask.
+// are the whole page (plus the navigation bar on the phone), and the toasts of `run-resume-copied` and of Open in terminal (the
+// states `run-open-terminal*` of open-in-terminal plan OT7). No mask.
 import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -131,6 +132,33 @@ test.describe('desktop run page against the preview', () => {
     await away(page);
     await snap(page, 'run-resume-copied', 'Toast after Copy command', [regions.page(), regions.toast()]);
 
+    // Open in terminal (open-in-terminal plan OT7). The answer of the server names its own computer and apps and would start a
+    // program, so the test gives the page the answer of the preview world.
+    const terminal = { app: 'Windows Terminal', host: 'DESKTOP-1' };
+    const openTerminal = `**/api/runs/${RUN.pilot68}/terminal`;
+    await openRun(page, base, RUN.pilot68, { status: 'succeeded', logLines: 2, entries: tx('pilot68') });
+    await expect(page.getByTestId('run-open-terminal')).toBeVisible();
+    await snap(page, 'run-open-terminal', 'An ended run: the resume command with Open in terminal and Copy command', [regions.page()]);
+
+    await page.route(openTerminal, (route) => route.fulfill({ json: { app: 'wt', label: terminal.app, host: terminal.host, command: `claude --resume ${sid('pilot', 68)}` } }));
+    await page.getByTestId('run-open-terminal').click();
+    await expect(page.locator('.toast')).toHaveText(tEn('toast.openedTerminal', terminal));
+    await scrollTxTop(page);
+    await away(page);
+    await snap(page, 'run-open-terminal-opened', 'Toast after Open in terminal', [regions.page(), regions.toast()]);
+    await page.unroute(openTerminal);
+
+    await page.route(openTerminal, (route) =>
+      route.fulfill({ status: 502, json: { error: { code: 'TERMINAL_FAILED', message: 'x', details: { reason: 'notFound', ...terminal } } } }),
+    );
+    await openRun(page, base, RUN.pilot68, { status: 'succeeded', logLines: 2, entries: tx('pilot68') });
+    await page.getByTestId('run-open-terminal').click();
+    await expect(page.locator('.toast')).toHaveText(tEn('toast.openTerminalFailed.notFound', terminal));
+    await scrollTxTop(page);
+    await away(page);
+    await snap(page, 'run-open-terminal-failed', 'Error toast when the terminal did not start', [regions.page(), regions.toast()]);
+    await page.unroute(openTerminal);
+
     // Run 104 ended with 52 entries, more than a page of 50: the last page, the older page held, so "Loading older entries".
     await page.route('**/transcript?before=*', () => undefined); // never answers
     await openRun(page, base, RUN.debt104, { status: 'failed', logLines: 2, entries: 50 });
@@ -249,5 +277,7 @@ test.describe('phone run page against the preview', () => {
     await openRun(page, base, RUN.pilot68, { status: 'succeeded', logLines: 2, entries: tx('pilot68') });
     await expect(page.getByTestId('run-prompt')).toBeVisible();
     await snap(page, 'phone-run-succeeded', 'Succeeded on the phone', phone());
+    await expect(page.getByTestId('run-open-terminal')).toBeVisible();
+    await snap(page, 'phone-run-open-terminal', 'The two buttons of the resume command on the phone', phone());
   });
 });

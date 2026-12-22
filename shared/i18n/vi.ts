@@ -112,6 +112,8 @@ export const vi: Record<MessageKey, string> = {
   'error.LOOP_IS_ACTIVE': 'Loop đang chạy — Stop trước',
   'error.EXECUTION_NOT_FOUND': 'Không tìm thấy lần chạy',
   'error.RUN_NOT_FOUND': 'Không tìm thấy lượt',
+  'error.RUN_NOT_ENDED': 'Lượt chưa kết thúc',
+  'error.RUN_HAS_NO_SESSION': 'Lượt này không có phiên Claude',
   'error.INVALID_CRON': 'Cron không hợp lệ',
   'error.NETWORK': 'Không gọi được server',
 
