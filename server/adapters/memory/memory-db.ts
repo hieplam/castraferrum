@@ -12,6 +12,7 @@ import type { NoticeRecord } from '../../ports/notice-repository';
 import type { RepoRecord } from '../../ports/repo-repository';
 import type { LogLine } from '../../ports/run-log-repository';
 import type { RunRecord } from '../../ports/run-repository';
+import type { SettingRecord } from '../../ports/settings-repository';
 
 // In-RAM "tables" for the fake repositories (test service). Each table enforces the same constraints Postgres does
 // (PRIMARY KEY, FK, UNIQUE, CHECK, partial unique index, trigger — ARCHITECTURE.md § Data) so the memory/ repositories can rely on
@@ -65,6 +66,7 @@ export class MemoryDb {
   readonly standingSchedules = new Map<string, StandingScheduleRecord>();
   readonly goalRuns = new Map<string, GoalRunRecord>();
   readonly goalCards = new Map<string, GoalCardRecord>();
+  readonly settings = new Map<string, SettingRecord>();
 
   /** Wipe everything (like TRUNCATE in tests). */
   reset(): void {
@@ -86,6 +88,7 @@ export class MemoryDb {
     this.standingSchedules.clear();
     this.goalRuns.clear();
     this.goalCards.clear();
+    this.settings.clear();
   }
 
   /** Run `fn` atomically: an error midway → every table returns to its previous state (ROLLBACK). `fn` must be synchronous. */
@@ -109,6 +112,7 @@ export class MemoryDb {
       standingSchedules: clone(this.standingSchedules),
       goalRuns: clone(this.goalRuns),
       goalCards: clone(this.goalCards),
+      settings: clone(this.settings),
     };
     try {
       return fn();
@@ -131,6 +135,7 @@ export class MemoryDb {
       restore(this.standingSchedules, before.standingSchedules);
       restore(this.goalRuns, before.goalRuns);
       restore(this.goalCards, before.goalCards);
+      restore(this.settings, before.settings);
       throw err;
     }
   }

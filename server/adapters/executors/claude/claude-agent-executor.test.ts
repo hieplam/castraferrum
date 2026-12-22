@@ -58,7 +58,7 @@ function start(q: FakeQuery, over: Partial<ClaudeAgentExecutorOptions> = {}, inp
 
 describe('ClaudeAgentExecutor', () => {
   it('default config is opus / medium; a model or effort outside the list is rejected', () => {
-    expect(claudeConfigSchema.parse({})).toEqual({ model: 'opus', effort: 'medium' });
+    expect(claudeConfigSchema.parse({})).toEqual({ model: 'opus', effort: 'medium', resumeCommand: null });
     expect(claudeConfigSchema.safeParse({ model: 'haiku', effort: 'xhigh' }).success).toBe(true);
     expect(claudeConfigSchema.safeParse({ model: 'claude-opus-4' }).success).toBe(false);
     expect(claudeConfigSchema.safeParse({ effort: 'ultra' }).success).toBe(false);

@@ -64,7 +64,8 @@ void _everyDomainCodeListed;
 
 /**
  * An error at one field (`VALIDATION_FAILED` -> `details.issues`). `field` is the path of the field (`name`, `executor.config.durationSec`,
- * `version`, `cursor`...); `code`: `required` · `tooLong` · `outOfRange` · `invalid` · `unknownExecutor` · `unknownRepo` (the loop points at a repo that does not exist) · `notDirectory` (repo registration: the path is not an existing directory).
+ * `version`, `cursor`...); `code`: `required` · `tooLong` · `outOfRange` · `invalid` · `unknownExecutor` · `unknownRepo` (the loop points at a repo that does not exist) · `notDirectory` (repo registration: the path is not an existing directory) · `multiLine`,
+ * `unknownPlaceholder`, `missingSessionId`, `missingCommand`, `unclosedQuote` (a resume command or a launcher, `shared/domain/resume-command.ts`).
  */
 export const validationIssue = z.object({
   field: z.string(),
@@ -80,6 +81,11 @@ export const validationIssue = z.object({
     'missingReason',
     'missingBasePort',
     'reserved',
+    'multiLine',
+    'unknownPlaceholder',
+    'missingSessionId',
+    'missingCommand',
+    'unclosedQuote',
   ]),
   message: z.string(),
 });

@@ -79,7 +79,9 @@ export function cleanLoopInput(input: LoopInput, executors: ExecutorRegistry, re
     else {
       for (const issue of parsed.error.issues) {
         const path = issue.path.map(String).join('.');
-        add(`executor.config${path ? `.${path}` : ''}`, 'invalid', issue.message);
+        // A rule of the executor can name its own code (`params.code`), so the form shows the reason and not only "invalid".
+        const code = issue.code === 'custom' ? (issue.params?.code as ValidationIssue['code'] | undefined) : undefined;
+        add(`executor.config${path ? `.${path}` : ''}`, code ?? 'invalid', issue.message);
       }
     }
   }
