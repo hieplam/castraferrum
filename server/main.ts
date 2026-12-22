@@ -30,6 +30,7 @@ const server: ComposedServer = await composeServer({
   transcriptPage: cfg.transcriptPage,
   notifyWebhook: cfg.notifyWebhook,
   ghBin: cfg.ghBin,
+  terminalLauncher: cfg.terminalLauncher,
   epicScript: cfg.epicScript,
   ...(cfg.auth ? { auth: cfg.auth } : {}),
   ...(cfg.tunnel ? { tunnel: cfg.tunnel } : {}),

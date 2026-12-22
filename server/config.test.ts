@@ -33,6 +33,14 @@ describe('config', () => {
     );
   });
 
+  // source: open-in-terminal spec D11
+  it('LOOPS_TERMINAL_LAUNCHER replaces the terminal, and is refused unless the DB is named *_test', () => {
+    expect(loadConfig({}).terminalLauncher).toBeUndefined();
+    const script = 'tests/support/fake-terminal.mjs';
+    expect(loadConfig({ LOOPS_TERMINAL_LAUNCHER: script, DATABASE_URL: 'postgres://u:p@127.0.0.1:55432/loops_x_test' }).terminalLauncher).toBe(script);
+    expect(() => loadConfig({ LOOPS_TERMINAL_LAUNCHER: script })).toThrow(/LOOPS_TERMINAL_LAUNCHER may only run against a DB named \*_test/);
+  });
+
   it('LOOPS_TRANSCRIPT_PAGE only takes effect in test mode and must be an integer ≥ 1', () => {
     expect(loadConfig({ LOOPS_TEST_MODE: '1', LOOPS_TRANSCRIPT_PAGE: '3' }).transcriptPage).toEqual({ minEntries: 3, maxBytes: 4 * 1024 * 1024 });
     expect(loadConfig({ LOOPS_TEST_MODE: '1' }).transcriptPage).toBeUndefined();

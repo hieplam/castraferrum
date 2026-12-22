@@ -166,6 +166,7 @@ network. Component tests plug `FakeLoopsApi` and `FakeLiveEvents` into the same 
   (`page`, `follow`).
 - `AuthService` (sign-in, remote-access spec D3 to D6): `login` (under the attempt limit), `session(token)`, `status`,
   `logout`, `clientKey`. `required` is false when the console starts without credentials.
+- `TerminalService.open(runId)` opens the session of an ended run in the terminal app of the settings, on the machine of the console.
 - Further services cover repos and the folder browser.
 
 ### Ports (what services call, `server/ports/`)
@@ -176,7 +177,8 @@ Repositories (`LoopRepository`, `ExecutionRepository`, `RunRepository`, `RunLogR
 `SessionStore` (the signed-in sessions; `adapters/memory/session-store.ts`), `Secrets` (random session tokens and the
 constant-time compare; `adapters/crypto/`), `CommandRunner` (runs a command with no shell, and kills a hung command with its whole process tree),
 `ClaimGateway` (runs the claim and release commands of a probe row, `adapters/claims/`), `TunnelRunner` and
-`TunnelStatus` (the `cloudflared` child process and its state; `adapters/tunnel/cloudflared-runner.ts`), and `LoopExecutor`.
+`TunnelStatus` (the `cloudflared` child process and its state; `adapters/tunnel/cloudflared-runner.ts`), `TerminalLauncher`
+(finds the terminal apps of the machine and starts one; `adapters/terminal/`), and `LoopExecutor`.
 
 Rules every repository follows (held by the contract tests):
 
@@ -748,7 +750,9 @@ code 1 and the `winget install --id Cloudflare.cloudflared` message.
 plus an offset moved through `POST /api/__test/clock`), `POST /api/__test/reset` empties the tables between
 tests. E2E winds the clock so a tick arrives at once instead of after a real minute; real time still passes, so
 durations stay honest. A fake Claude (`lc-fake-claude-*` directories with a `[soak:N]` prompt) goes through the
-real `ClaudeAgentExecutor` for the parallel-run use case.
+real `ClaudeAgentExecutor` for the parallel-run use case. Test mode opens no terminal window: `LOOPS_TERMINAL_LAUNCHER=<script>`
+(only with a `*_test` database) names a script that runs in place of the terminal app with the JSON `{ app, argv, cwd }`
+(`tests/support/fake-terminal.mjs`), and without the variable `POST /runs/:id/terminal` fails.
 
 **Ratchet.** `npm run uc-coverage` reads the `UC-NN` IDs from [USE-CASES.md](USE-CASES.md) and counts those with
 at least one green e2e test (skipped, red or flaky do not count) from `reports/e2e.json`; `--min k` exits 1 when

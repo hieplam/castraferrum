@@ -8,8 +8,10 @@ import { loopBody, resetApi, startApi, testPool, type ApiServer } from '../suppo
 
 let server: ApiServer;
 let pool: pg.Pool;
+/** A machine that has every app of its platform. */
+const start = () => startApi({ terminalExists: () => true }, { ticker: false });
 beforeAll(async () => {
-  server = await startApi({}, { ticker: false });
+  server = await start();
   pool = testPool();
 });
 afterAll(async () => {
@@ -70,7 +72,7 @@ describe('PUT /api/settings/terminal', () => {
   it('the values survive a restart of the composed server on the same database', async () => {
     expect((await call('PUT', SETTINGS, good)).status).toBe(200);
     await server.shutdown();
-    server = await startApi({}, { ticker: false });
+    server = await start();
     expect((await call('GET', SETTINGS)).body).toMatchObject(good);
   });
 

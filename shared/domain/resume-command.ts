@@ -29,11 +29,16 @@ export function checkResumeCommand(template: string): ResumeCommandIssue | null 
   return words.length === 0 ? 'missingSessionId' : null;
 }
 
+/** Claude Code names a session with a UUID. */
+export function isSessionId(id: string): boolean {
+  return UUID.test(id);
+}
+
 /** The command of one session. Throws for a bad template, and for an id that is not a UUID: a UUID cannot carry shell syntax. */
 export function resolveResumeCommand(template: string, sessionId: string): string {
   const issue = checkResumeCommand(template);
   if (issue) throw new Error(`Bad resume command: ${issue}`);
-  if (!UUID.test(sessionId)) throw new Error('The session id is not a UUID');
+  if (!isSessionId(sessionId)) throw new Error('The session id is not a UUID');
   return template.replaceAll('{sessionId}', sessionId);
 }
 

@@ -38,6 +38,11 @@ export const API_ERROR_CODES = [
   'GATE_JOB_NOT_RATIFIABLE',
   'GOAL_CARD_NOT_FOUND',
   'GOAL_CARD_NOT_OPEN',
+  'RUN_NOT_ENDED',
+  'RUN_HAS_NO_SESSION',
+  'REPO_DIR_MISSING',
+  'TERMINAL_NOT_AVAILABLE',
+  'TERMINAL_FAILED',
   /** Sign-in (remote-access spec D5): a protected route was called without a valid session. */
   'UNAUTHENTICATED',
   /** `POST /auth/login`: the username or the password is wrong. */

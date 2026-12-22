@@ -14,6 +14,7 @@ import type {
   ProcessService,
   ScoreboardService,
   SettingsService,
+  TerminalService,
   GateService, GoalCardService, GoalViewService, ProbeService,
   RepoService,
   RunService,
@@ -36,6 +37,7 @@ import { probeRoutes } from './probe-routes';
 import { repoRoutes } from './repo-routes';
 import { scheduleRoutes } from './schedule-routes';
 import { settingsRoutes } from './settings-routes';
+import { terminalRoutes } from './terminal-routes';
 import { testRoutes, type TestHooks } from './test-routes';
 import { transcriptRoutes } from './transcript-routes';
 
@@ -69,6 +71,8 @@ export type ApiServices = {
   holds: HoldService;
   /** The console-wide settings (open-in-terminal spec D10). */
   settings: SettingsService;
+  /** Opens the session of a run in a terminal (open-in-terminal spec D10). */
+  terminal: TerminalService;
   /** Sign-in (remote-access spec D3 to D6). With `required`, the guard asks every protected route for a session. */
   auth: AuthService;
 };
@@ -112,7 +116,7 @@ export async function buildHttpApp(deps: HttpDeps) {
   await app.register(healthRoutes, { health: deps.health });
   if (deps.api) {
     await app.register(authRoutes, { auth: deps.api.auth });
-    const { loops, repos, folders, runs, live, transcripts, now, probes, notices, processEvents, scoreboard, gate, goalCards, goalView, holds, settings } = deps.api;
+    const { loops, repos, folders, runs, live, transcripts, now, probes, notices, processEvents, scoreboard, gate, goalCards, goalView, holds, settings, terminal } = deps.api;
     const sse = { heartbeatMs: deps.sseHeartbeatMs ?? 15_000, shutdown: shutdown.signal };
     await app.register(loopRoutes, { loops, runs });
     await app.register(probeRoutes, { probes });
@@ -129,6 +133,7 @@ export async function buildHttpApp(deps: HttpDeps) {
     await app.register(processRoutes, { processEvents });
     await app.register(scoreboardRoutes, { scoreboard });
     await app.register(settingsRoutes, { settings });
+    await app.register(terminalRoutes, { terminal });
   }
   if (deps.testHooks) await app.register(testRoutes, { hooks: deps.testHooks });
 
