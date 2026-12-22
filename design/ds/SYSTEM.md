@@ -672,7 +672,8 @@ the gap slip.
 
 1. Open an issue labelled `design-system` (template "Design system gap") naming the gap and the feature that needs it.
 2. Draw the new component or state in `design/ds/index.html` and the preview.
-3. Get the owner's approval in [`design/APPROVED.md`](../APPROVED.md).
+3. Get the owner's approval in [`design/APPROVED.md`](../APPROVED.md), with the new hash of the preview sources (see "The reference of the
+   visual tests" in [`design/README.md`](../README.md)).
 4. Only then build it in the app.
 
 Until the gap is closed, the feature that needs it is blocked on that issue. A new colour is never added; a new

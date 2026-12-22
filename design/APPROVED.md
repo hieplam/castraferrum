@@ -499,3 +499,13 @@ On `main` the visual test `tests/visual/ds/signin.visual.ts` failed on the owner
 
 - **What changed:** the 20 images of `signin`, `signin-error`, `signin-locked`, `signin-topbar`, `vi-signin` and their phone twins, light and dark, in [`ds/preview/shots/`](ds/preview/shots/), re-shot on the owner's machine with `npm run design:shots -- --design design/ds --compress --only signin,signin-error,signin-locked,signin-topbar,vi-signin,phone-signin,phone-signin-error,phone-signin-locked,phone-signin-topbar,phone-vi-signin`.
 - **What did not change:** the preview code, the sample data, the texts, every class and token of the system, the threshold and the regions of the test, and every other approved shot.
+
+## the reference of the visual tests is the live preview (issue 546), 2026-12-22
+
+The approved shots in [`ds/preview/shots/`](ds/preview/shots/) hold the text rasteriser of Windows. On Linux the browser draws the edges of each glyph in another way, so 36 of the 88 visual tests failed there at the limit of 0.1 %, while the app was the same as the preview: with the preview drawn on the same machine, all 88 passed (measured in issue 546).
+
+- **The owner's decision:** the owner chose "A: live preview" for castraferrum#546 on 2026-12-22. It is recorded in a comment on that issue.
+- **What changed:** the visual tests draw the approved preview in the browser that shoots the app, in the same run, and compare the two (`tests/visual/ds/kit.ts`). A hash of the sources of the preview guards this reference: `npm run design:states` and each visual test fail when the sources do not have the hash of the last "Preview sources" line of this file.
+- **What did not change:** the 304 approved PNG files, which stay as the record of what the owner approved; the preview, its data and its texts; every token and class; the limit of 0.1 %, the regions, the masks and the list of tests. The sources below are those of the last run that was green against the PNG files (pull request 484). The hash counts one more text, `form.executor.command`, which no state draws.
+- **How to change a source of the preview from now on:** see "The reference of the visual tests" in [`README.md`](README.md).
+- **Preview sources:** `sha256:fe5cc887f54f27131703c726486025a9838c0c52966b22bdc901e339aa65ad2d`

@@ -6,18 +6,22 @@
 //   await snap(page, 'loops-list', 'description', [regions.topbar(), regions.page()]);   // light + dark, compare + assert
 //   test.afterAll(() => writeReport('loops'));               // merge every file → index.html
 //
-// The reference is design/ds/preview/shots/<id>-<theme>.png. Output in `<LOOPS_COMPARE_OUT>/ds/` (default reports/compare/ds;
-// `npm run design:compare` writes design/compare/ds/): shots/, diff/, results/<file>.json, report.json + index.html.
+// The reference is the approved preview itself: `snap` draws state <id> of design/ds/preview/app.html in the browser that shoots the app and
+// compares the two pictures (issue 546, choice A of the owner), so the text rasteriser of the system is the same on both sides. The PNG files
+// of design/ds/preview/shots/ are the record of what the owner approved, and no test reads their pixels. A change of a preview source
+// would move the reference, so every `snap` fails until design/APPROVED.md has the new hash (scripts/design-states.mjs, previewGuard).
+// Output in `<LOOPS_COMPARE_OUT>/ds/` (default reports/compare/ds;
+// `npm run design:compare` writes design/compare/ds/): reference/, shots/, diff/, results/<file>.json, report.json + index.html.
 // Masks are test ids, and only the three of `MASKABLE` are allowed: a difference anywhere else is fixed, never hidden.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expect, type Page } from '@playwright/test';
 import { PNG } from 'pngjs';
+import { drawState, midPageBars } from '../../../scripts/design-draw.mjs';
+import { DEFAULT_DESIGN, generatedFiles, previewGuard, readPreviewStates } from '../../../scripts/design-states.mjs';
 import { compareRegions, MAX_RATIO, type Rect, type Region, type RegionResult } from '../pixel-diff';
 
 export const OUT = join(resolve(import.meta.dirname, '..', '..', '..', process.env.LOOPS_COMPARE_OUT ?? 'reports/compare'), 'ds');
-/** The reference = the approved shots of the new preview. */
-export const DS_SHOTS = join(import.meta.dirname, '..', '..', '..', 'design', 'ds', 'preview', 'shots');
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 
@@ -82,27 +86,47 @@ async function resolveRegions(page: Page, specs: RegionSpec[]): Promise<Region[]
   return out;
 }
 
-/** The visible fixed elements of a page taller than the viewport (a full-page shot paints them mid-page), as "tag.class". */
-function midPageBars(): string[] {
-  const tall = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-  if (tall <= window.innerHeight) return [];
-  return [...document.querySelectorAll('body *')]
-    .filter((el) => getComputedStyle(el).position === 'fixed' && el.getBoundingClientRect().height > 0)
-    .map((el) => `${el.tagName.toLowerCase()}${[...el.classList].map((c) => `.${c}`).join('')} (page ${tall}px, viewport ${window.innerHeight}px)`);
+type PreviewState = { id: string; vp?: number[]; fixed?: boolean };
+let preview: Promise<{ generated: Record<string, string>; states: PreviewState[] }> | undefined;
+/** The approved preview, read once per worker. Throws when its sources are not the approved ones. */
+function approvedPreview() {
+  preview ??= (async () => {
+    const generated = await generatedFiles();
+    const problem = previewGuard({ generated });
+    if (problem) throw new Error(problem);
+    return { generated, states: readPreviewStates(readFileSync(join(DEFAULT_DESIGN, 'preview', 'states.js'), 'utf8')) as PreviewState[] };
+  })();
+  return preview;
+}
+
+/** Draws state `id` of the approved preview in the browser of `page` and writes the picture to `path`. */
+async function drawReference(page: Page, id: string, theme: Theme, path: string): Promise<void> {
+  const { generated, states } = await approvedPreview();
+  const state = states.find((s) => s.id === id);
+  if (!state) throw new Error(`${id} is no state of design/ds/preview/states.js`);
+  const browser = page.context().browser();
+  if (!browser) throw new Error('the page has no browser to draw the reference in');
+  const drawn = await drawState(browser, state, theme, { generated });
+  try {
+    if (drawn.problems.length) throw new Error(`the preview cannot draw ${id} ${theme}: ${drawn.problems.join(' · ')}`);
+    await drawn.shoot(path);
+  } finally {
+    await drawn.close();
+  }
 }
 
 type Shot = { id: string; theme: Theme; title: string; regions: RegionResult[] };
 const shots: Shot[] = [];
 
-/** Shoots state `id` in light then dark, compares each region with `design/ds/preview/shots/<id>-<theme>.png`, asserts the threshold. */
+/** Shoots state `id` in light then dark, compares each region with the same state of the approved preview, asserts the threshold. */
 export async function snap(page: Page, id: string, title: string, specs: RegionSpec[]): Promise<void> {
   specs.forEach(checkMasks);
-  mkdirSync(join(OUT, 'shots'), { recursive: true });
-  mkdirSync(join(OUT, 'diff'), { recursive: true });
+  for (const dir of ['reference', 'shots', 'diff']) mkdirSync(join(OUT, dir), { recursive: true });
   for (const theme of THEMES) {
     await setTheme(page, theme);
     await page.evaluate(() => document.fonts.ready);
-    const expected = join(DS_SHOTS, `${id}-${theme}.png`);
+    const expected = join(OUT, 'reference', `${id}-${theme}.png`);
+    await drawReference(page, id, theme, expected);
     const { width, height } = PNG.sync.read(readFileSync(expected));
     // A reference exactly the size of the viewport = a viewport shot; otherwise stretch the page to the
     // reference's height and shoot the full page, so text is drawn the same way. A full-page capture paints the fixed bars
@@ -180,13 +204,12 @@ export function writeReport(file: string): void {
     shots: all.map((s) => ({ id: s.id, theme: s.theme, regions: s.regions.map((r) => ({ name: r.name, mismatched: r.mismatched, pixels: r.pixels, ratio: Number(r.ratio.toFixed(5)) })) })),
   };
   writeFileSync(join(OUT, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
-  const rel = (p: string) => relative(OUT, p).split('\\').join('/');
   const pct = (r: number) => `${(r * 100).toFixed(3)} %`;
   const rows = all
     .map((s) => {
       const nums = s.regions.map((r) => `<li class="${r.ratio > MAX_RATIO ? 'bad' : ''}">${r.name}: <b>${pct(r.ratio)}</b> <span>(${r.mismatched} / ${r.pixels} px)</span></li>`).join('');
       return `<section><h2>${s.id} · ${s.theme}</h2><p>${s.title}</p><ul>${nums}</ul><div class="row">
-<figure><figcaption>approved preview</figcaption><img src="${rel(join(DS_SHOTS, `${s.id}-${s.theme}.png`))}" loading="lazy"></figure>
+<figure><figcaption>approved preview</figcaption><img src="reference/${s.id}-${s.theme}.png" loading="lazy"></figure>
 <figure><figcaption>new UI</figcaption><img src="shots/${s.id}-${s.theme}.png" loading="lazy"></figure>
 <figure><figcaption>diff (red = off, grey = masked, faded = not compared)</figcaption><img src="diff/${s.id}-${s.theme}.png" loading="lazy"></figure></div></section>`;
     })

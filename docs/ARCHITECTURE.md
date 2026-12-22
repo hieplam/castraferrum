@@ -741,7 +741,7 @@ code 1 and the `winget install --id Cloudflare.cloudflared` message.
 | Component and pure UI logic | Vitest | `FakeLoopsApi` | form logic is split into pure functions tested in Node; browser behaviour is covered by e2e and screenshots |
 | i18n | Vitest | pure | `en` and `vi` have the same keys, no empty strings |
 | End to end | Playwright | everything real: browser, build, Fastify, Postgres; a mock executor and a windable clock; one test opens real Claude (haiku, low effort) in a `lc-real-claude-*` directory | every use case, tests tagged `@UC-NN` |
-| Visual | Playwright project `visual` + pixelmatch per region | real, with a fixed clock | each approved reference state against the real screen, per-region pixel ratio under a threshold |
+| Visual | Playwright project `visual` + pixelmatch per region | real, with a fixed clock | each state of the approved preview, drawn in the same browser and run, against the real screen, per-region pixel ratio under a threshold; a hash in [APPROVED.md](../design/APPROVED.md) guards the preview |
 | Architecture | dependency-cruiser + `tests/arch-fixtures/` | - | the one-way layering and the interface rules |
 
 **Test mode** (`LOOPS_TEST_MODE=1`, only with a database whose name ends in `_test`): `OffsetClock` (real time

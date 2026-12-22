@@ -22,9 +22,9 @@
 // the bytes before and after.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { chromium } from '@playwright/test';
+import { drawState } from './design-draw.mjs';
 import { cssClasses } from './design-lint.mjs';
 import { DEFAULT_DESIGN, THEMES, checkDrawn, compressPng, generatedFiles, readPreviewStates } from './design-states.mjs';
 
@@ -36,7 +36,8 @@ const preview = join(designDir, 'preview');
 const shots = join(preview, 'shots');
 if (!values.dry) mkdirSync(shots, { recursive: true });
 
-for (const [name, content] of Object.entries(await generatedFiles({ designDir }))) {
+const generated = await generatedFiles({ designDir });
+for (const [name, content] of Object.entries(generated)) {
   writeFileSync(join(preview, name), content);
   console.log(`${name}: written (${name === 'messages.js' ? 'en + vi keys of shared/i18n' : 'schedule sentences + next runs from shared/domain/schedule.ts'})`);
 }
@@ -58,49 +59,20 @@ const snapshot = () => {
   return { ids, classes, styles };
 };
 
-/** The visible fixed elements of a page taller than the viewport (a full-page shot paints them mid-page), as "tag.class". */
-const midPageBars = () => {
-  const tall = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-  if (tall <= window.innerHeight) return [];
-  return [...document.querySelectorAll('body *')]
-    .filter((el) => getComputedStyle(el).position === 'fixed' && el.getBoundingClientRect().height > 0)
-    .map((el) => `${el.tagName.toLowerCase()}${[...el.classList].map((c) => `.${c}`).join('')} (page ${tall}px, viewport ${window.innerHeight}px)`);
-};
-
-/** Makes the viewport as tall as the page (a few rounds: a page may grow with its viewport), so fixed bars sit at its real bottom. */
-async function growToPage(page, width) {
-  for (let i = 0; i < 3; i++) {
-    const { tall, inner } = await page.evaluate(() => ({ tall: Math.max(document.documentElement.scrollHeight, document.body.scrollHeight), inner: window.innerHeight }));
-    if (tall <= inner) return;
-    await page.setViewportSize({ width, height: tall });
-  }
-}
-
 // The same text layout on Linux as on Windows; the project `visual` of playwright.config.ts has the same flag, and says why.
 const browser = await chromium.launch({ args: ['--font-render-hinting=slight'] });
 let bad = 0, n = 0, problemCount = 0, same = 0, before = 0, after = 0;
 for (const s of states) {
-  const [width, height] = s.vp ?? [1440, 900];
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1 });
   for (const theme of themes) {
-    const page = await ctx.newPage();
-    const errs = [];
-    page.on('pageerror', (e) => errs.push(e.message));
-    const url = `${pathToFileURL(join(preview, 'app.html')).href}?state=${s.id}&theme=${theme}`;
-    await page.goto(url, { waitUntil: 'networkidle' });
-    await page.evaluate(() => document.fonts.ready);
-    const pv = await page.evaluate(() => window.__PV);
-    const problems = [...errs, ...(pv?.problems ?? (pv ? [] : ['the page did not run preview.js']))];
+    const { page, problems, shoot, close } = await drawState(browser, s, theme, { designDir, generated });
     if (values.dry) problems.push(...checkDrawn(await page.evaluate(snapshot), { requires: s.requires, known }));
-    if (!s.fixed) await growToPage(page, width);
-    if (!s.fixed) problems.push(...(await page.evaluate(midPageBars)).map((b) => `fixed bar mid-page: ${b}`));
     if (problems.length) {
       bad++;
       problemCount += problems.length;
       console.log(`  ✗ ${s.id} ${theme}: ${problems.join(' · ')}`);
     } else if (!values.dry) {
       const file = join(shots, `${s.id}-${theme}.png`);
-      await page.screenshot({ path: file, fullPage: !s.fixed, animations: 'disabled', caret: 'hide' });
+      await shoot(file);
       n++;
       if (values.compress) {
         const c = compressPng(readFileSync(file));
@@ -109,9 +81,8 @@ for (const s of states) {
         if (c.identical) { same++; writeFileSync(file, c.buf); } else { bad++; console.log(`  ✗ ${s.id} ${theme}: the re-encoded PNG has other pixels`); }
       }
     }
-    await page.close();
+    await close();
   }
-  await ctx.close();
 }
 await browser.close();
 if (values.dry) console.log(`drawn ${states.length} states x ${themes.length} themes, ${problemCount} problems`);

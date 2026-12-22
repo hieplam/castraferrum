@@ -22,7 +22,9 @@ Every UI change, however small, is designed from the design system first: the sy
 tokens and components only. A
 missing component, state, token or rule is an issue labelled `design-system` (template "Design system gap"), opened
 before the feature is built; the system is extended first, with the owner's approval in `design/APPROVED.md`, or the
-feature waits for that issue. From task U0 of epic #63 on, `npm run ratchets` runs in `verify` and CI: it fails on empty or missing tokens, on
+feature waits for that issue. The visual tests draw the approved preview and compare the app with it, so a change of a preview source
+(`tokens.css`, `components.css`, a file of `design/ds/preview/`, a text that it shows) fails `npm run design:states` until
+`design/APPROVED.md` has an entry with the new hash; [design/README.md](design/README.md) has the steps. From task U0 of epic #63 on, `npm run ratchets` runs in `verify` and CI: it fails on empty or missing tokens, on
 contrast below the minimum, on literal values in the design-system CSS, on classes the system does not define, on
 native `title` tooltips and on a drop in the number of e2e assertions. The limits live in `scripts/ratchets.json` and
 may only move in the good direction. The pull request template asks which components a UI change used.
