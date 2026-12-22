@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { en } from '../../../shared/i18n/en';
-import { DS_DATA_JS, PREVIEW_NOW, previewDirs, seedPreviewWorld } from '../../support/preview-world';
+import { DS_DATA_JS, PREVIEW_NOW, previewData, previewDirs, previewTerminal, seedPreviewWorld } from '../../support/preview-world';
 import { liveDbUrl, ServerProcess } from '../../support/server-process';
 import { PHONE_VIEW, PREVIEW_VIEW, regions, setLang, snap, writeReport } from './kit';
 
@@ -17,6 +17,18 @@ const tEn = (key: keyof typeof en, params: Record<string, string | number> = {})
   en[key].replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
 
 test.afterAll(() => writeReport('frame'));
+
+/** Settings with the Terminal group drawn: its values arrive after the page. */
+async function openSettings(page: Page, baseUrl: string) {
+  await page.goto(`${baseUrl}/settings`);
+  await settled(page);
+  await expect(page.getByTestId('settings-terminal-app')).toBeVisible();
+}
+
+/** Leaves the field that was typed in, as the preview draws the state: no focus ring. */
+const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+const settingsRegions = () => [regions.topbar(), regions.page(['settings-address', 'settings-version'])];
 
 /** One server for a describe block; `world()` = a clean DB with the new preview's world and the clocks at PREVIEW_NOW. */
 function useServer() {
@@ -31,6 +43,7 @@ function useServer() {
       expect((await ctx.sp.api('POST', '/api/__test/dirs', { paths: previewDirs(DS_DATA_JS) })).status).toBe(204);
       await seedPreviewWorld(ctx.db, {}, DS_DATA_JS);
       await page.clock.setFixedTime(PREVIEW_NOW);
+      await previewTerminal(page, DS_DATA_JS);
     };
   });
   test.afterAll(async () => {
@@ -62,8 +75,7 @@ test.describe('desktop frame, Settings and Not found against the preview', () =>
   test('settings and not found', async ({ page }) => {
     test.setTimeout(120_000);
     await ctx.world(page);
-    await page.goto(`${ctx.sp.baseUrl}/settings`);
-    await settled(page);
+    await openSettings(page, ctx.sp.baseUrl);
     await expect(page.getByTestId('settings-theme-auto')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('settings-db')).toContainText(tEn('settings.answering'));
     await snap(page, 'settings', 'Settings, everything connected', [regions.topbar(), regions.page(['settings-address', 'settings-version'])]);
@@ -72,6 +84,25 @@ test.describe('desktop frame, Settings and Not found against the preview', () =>
     await settled(page);
     await expect(page.getByText(tEn('missing.title'))).toBeVisible();
     await snap(page, 'not-found', 'Unknown URL: empty state with a link to Loops', [regions.topbar(), regions.page()]);
+  });
+
+  test('the Terminal group: the app found, Custom, a refused command', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ctx.world(page);
+    const w = previewData(DS_DATA_JS).terminal;
+    await openSettings(page, ctx.sp.baseUrl);
+    await snap(page, 'settings-terminal', 'The Terminal group of Settings', settingsRegions());
+
+    await page.getByTestId('settings-terminal-app').selectOption(w.custom.app);
+    await page.getByTestId('settings-terminal-launcher').fill(w.custom.launcher);
+    await blur(page);
+    await snap(page, 'settings-terminal-custom', 'The app is Custom: the Launcher field', settingsRegions());
+
+    await openSettings(page, ctx.sp.baseUrl);
+    await page.getByTestId('settings-terminal-command').fill(w.bad.command);
+    await blur(page);
+    await expect(page.getByTestId('settings-terminal-save')).toBeDisabled();
+    await snap(page, 'settings-terminal-err', 'A command without {sessionId}: the error, Save disabled', settingsRegions());
   });
 
   test('loading', async ({ page }) => {
@@ -114,6 +145,11 @@ test.describe('desktop frame, Settings and Not found against the preview', () =>
     // The state the preview draws: the console is open with the Loops list loaded when the database stops answering.
     await page.goto(`${ctx.sp.baseUrl}/`);
     await settled(page);
+    await expect(page.getByTestId('loop-row')).toHaveCount(7);
+    // Settings was opened once before: the Terminal group is on the server, so the page shows the values that it read then.
+    await page.getByTestId('nav-settings').click();
+    await expect(page.getByTestId('settings-terminal-app')).toBeVisible();
+    await page.getByTestId('nav-loops').click();
     await expect(page.getByTestId('loop-row')).toHaveCount(7);
     await page.getByTestId('nav-settings').click();
     await expect(page.getByTestId('nav-settings')).toHaveAttribute('aria-current', 'page');
@@ -161,10 +197,10 @@ test.describe('phone frame, Settings and Not found against the preview', () => {
   test('settings, Vietnamese settings and not found', async ({ page }) => {
     test.setTimeout(120_000);
     await ctx.world(page);
-    await page.goto(`${ctx.sp.baseUrl}/settings`);
-    await settled(page);
+    await openSettings(page, ctx.sp.baseUrl);
     await expect(page.getByTestId('tab-settings')).toHaveAttribute('aria-current', 'page');
     await snap(page, 'phone-settings', 'Settings on the phone', [regions.page(['settings-address', 'settings-version']), regions.tabbar()]);
+    await snap(page, 'phone-settings-terminal', 'The Terminal group on the phone', [regions.page(['settings-address', 'settings-version']), regions.tabbar()]);
 
     await setLang(page, 'vi');
     await expect(page.getByTestId('settings-lang-vi')).toHaveAttribute('aria-checked', 'true');

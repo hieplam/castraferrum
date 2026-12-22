@@ -26,6 +26,7 @@ import type { RepoDto, RepoInputBody, RepoListItemDto } from '../../shared/contr
 import type { GateJobDetailDto, GateViewDto } from '../../shared/contracts/gate';
 import type { GoalCardDto, GoalCardListDto } from '../../shared/contracts/goal-cards';
 import type { ScoreboardDto } from '../../shared/contracts/scoreboard';
+import type { TerminalSettingsBody, TerminalSettingsDto } from '../../shared/contracts/settings';
 import type { TranscriptPageDto } from '../../shared/contracts/transcript';
 
 export type LoopListFilter = {
@@ -41,6 +42,9 @@ export type PageRequest = { cursor?: string; limit?: number };
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
 export interface LoopsApi {
+  /** The terminal setting of the console: the apps of its computer and the saved values. */
+  terminalSettings(): Promise<TerminalSettingsDto>;
+  saveTerminalSettings(body: TerminalSettingsBody): Promise<TerminalSettingsDto>;
   listLoops(filter?: LoopListFilter): Promise<LoopDto[]>;
   createLoop(body: LoopInputBody): Promise<LoopDto>;
   getLoop(id: string): Promise<LoopDetailDto>;

@@ -28,6 +28,7 @@ import { repoDto, repoListDto, type RepoInputBody } from '../../shared/contracts
 import { gateJobDetailDto, gateViewDto } from '../../shared/contracts/gate';
 import { goalCardDto, goalCardListDto } from '../../shared/contracts/goal-cards';
 import { scoreboardDto } from '../../shared/contracts/scoreboard';
+import { terminalSettingsDto, type TerminalSettingsBody } from '../../shared/contracts/settings';
 import { transcriptPageDto } from '../../shared/contracts/transcript';
 import { ApiError, type LoopListFilter, type LoopsApi, type PageRequest } from './loops-api';
 
@@ -43,6 +44,12 @@ export class HttpLoopsApi implements LoopsApi {
     this.#fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
+  terminalSettings() {
+    return this.#call('GET', '/settings/terminal', {}, terminalSettingsDto);
+  }
+  saveTerminalSettings(body: TerminalSettingsBody) {
+    return this.#call('PUT', '/settings/terminal', { body }, terminalSettingsDto);
+  }
   listLoops(filter: LoopListFilter = {}) {
     return this.#call('GET', '/loops', { query: filter }, loopListDto).then((r) => r.items);
   }
