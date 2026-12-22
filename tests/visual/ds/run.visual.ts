@@ -127,7 +127,7 @@ test.describe('desktop run page against the preview', () => {
     await snap(page, 'run-succeeded', 'Succeeded: summary, cost, session, resume command; the prompt used differs from the current prompt', [regions.page()]);
 
     await page.getByTestId('run-resume-copy').click();
-    await expect(page.locator('.toast')).toHaveText(tEn('run.copiedCommand', { id: sid('pilot', 68) }));
+    await expect(page.locator('.toast')).toHaveText(tEn('run.copiedResume', { cmd: `claude --resume ${sid('pilot', 68)}` }));
     await scrollTxTop(page);
     await away(page);
     await snap(page, 'run-resume-copied', 'Toast after Copy command', [regions.page(), regions.toast()]);

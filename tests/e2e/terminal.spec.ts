@@ -441,9 +441,7 @@ test.describe('open a run in a terminal', () => {
         await sp.start();
         await page.reload();
         await open.click();
-        const failed = toast(t('toast.openTerminalFailed.notFound', { app: 'Custom', host: hostname() }));
-        await expect(failed).toBeVisible();
-        await expect(failed).toHaveClass(/(^| )is-err( |$)/);
+        await expect(page.locator('.toast.is-err')).toHaveText(t('toast.openTerminalFailed.notFound', { app: 'Custom', host: hostname() }));
         expect(windows()).toHaveLength(2);
         await page.evaluate(() => navigator.clipboard.writeText(''));
         await page.getByTestId('run-resume-copy').click();

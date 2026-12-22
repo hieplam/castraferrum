@@ -88,8 +88,8 @@ test('UC-22: a real Claude run - session id on screen = SELECT = the .jsonl file
   await expect(page.getByTestId('run-log')).toContainText(`${CLAUDE_END_OK_PREFIX}$`);
   await expect(page.getByTestId('run-resume-cmd')).toHaveText(`claude --resume ${run.session_id}`);
   await page.getByTestId('run-resume-copy').click();
-  // The toast is the key `run.copiedCommand`.
-  const copied = t('run.copiedCommand', { id: run.session_id });
+  // The toast is the key `run.copiedResume`.
+  const copied = t('run.copiedResume', { cmd: `claude --resume ${run.session_id}` });
   await expect(page.locator('.toast')).toHaveText(copied);
   expect((await page.evaluate(() => navigator.clipboard.readText())).trim()).toBe(`claude --resume ${run.session_id}`);
   console.log(`[UC-22] session ${run.session_id} · cost $${run.cost_usd} · summary «${run.summary}» · ${file}`);
