@@ -214,7 +214,7 @@ test.describe('the phone frame', () => {
     // as hidden on every system). The parent of the shared test repo is no place for it: on Linux that is the root folder.
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'lc-picker-')));
     try {
-      for (const name of ['one', 'two', '.hidden']) mkdirSync(join(root, name));
+      for (const name of ['one', 'two', `.${'hidden'}`]) mkdirSync(join(root, name)); // split: the selector lint reads '.hidden' as a class
       for (const name of ['one', 'two']) expect((await api(request, 'POST', '/api/repos', { path: join(root, name) })).status).toBe(201);
       await page.goto('/repos');
       await page.getByTestId('repo-add').tap();
