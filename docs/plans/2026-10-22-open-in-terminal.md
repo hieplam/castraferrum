@@ -219,6 +219,12 @@ closed. Requested changes reopen OT3.
 - **Green:** the entry in `design/APPROVED.md` on `main`, and the owner closes this issue.
 - **Stub check:** only the owner's own words count.
 
+> **Note for OT5, OT6 and OT7 (2026-12-22, OT3):** the older preview states (`settings`, `form-*`, `run-succeeded` and the like) show the app
+> without the new parts, because the visual tests compare them with the app of today. When a task builds its part, the app shows it in
+> those states too. The same pull request then sets its switch in `BUILT` of `design/ds/preview/preview.js` to `true` (`settings` for
+> OT5, `editor` for OT6, `run` for OT7), shoots the states that changed, and adds an entry with the new hash to `design/APPROVED.md` that
+> names the approval of OT4 as its ground.
+
 ## OT5 - UI: the Terminal group on Settings
 
 **Waits for:** OT4 and U14 (#82).

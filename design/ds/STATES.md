@@ -82,6 +82,7 @@ separate id `phone-<id>` that draws its base state at 390 by 844. Open a state l
 | `phone-loop-runs` | `loop-runs` on the phone | - |
 | `loop-settings` | Settings and prompt: repo with path, schedule, agent, runs at the same time, time limit, the full prompt, Edit settings | - |
 | `phone-loop-settings` | `loop-settings` on the phone | - |
+| `loop-settings-resume-command` | `loop-settings` of a loop with its own resume command: the row Resume command, shown only when it is set | - |
 | `probe-waiting` | A probe loop waits for a person (action `wait`): Waiting for you, the reason, the last probe line | - |
 | `phone-probe-waiting` | `probe-waiting` on the phone | - |
 | `probe-held` | A probe loop on a hold (action `hold`, usage limit): Held, the hold, the last probe line, a held run in Recent runs | - |
@@ -128,6 +129,10 @@ separate id `phone-<id>` that draws its base state at 390 by 844. Open a state l
 | `vi-run-transcript` | The transcript in Vietnamese | - |
 | `run-held` | A run held by the usage limit: Held, the same session resumes after the reset, no resume command | - |
 | `phone-run-held` | `run-held` on the phone | - |
+| `run-open-terminal` | An ended run: the resume command with Open in terminal and Copy command | - |
+| `phone-run-open-terminal` | `run-open-terminal` on the phone: the two buttons one under the other, full width | - |
+| `run-open-terminal-opened` | Toast after Open in terminal: the app and the computer it opened on | - |
+| `run-open-terminal-failed` | Error toast when the terminal did not start (`notFound`): the reason and the fix. The design-system page shows the toast of every reason | - |
 
 ## Editor (`form`, routes `/loops/new`, `/loops/:id/edit`)
 
@@ -157,6 +162,7 @@ separate id `phone-<id>` that draws its base state at 390 by 844. Open a state l
 | `phone-form-repo-pick` | `form-repo-pick` on the phone | - |
 | `form-edit-claude` | Haiku, low, 600 seconds | - |
 | `form-exec-mock` | Test mode: the Mock executor | - |
+| `editor-resume-command` | The Agent group with the optional Resume command: empty, the default of Settings as its placeholder | - |
 | `vi-form-errors` | `form-errors` in Vietnamese | - |
 
 ## Repos page (`repos`, route `/repos`)
@@ -189,6 +195,10 @@ separate id `phone-<id>` that draws its base state at 390 by 844. Open a state l
 | `phone-settings` | `settings` on the phone | `m-settings-light` |
 | `settings-db-down` | The database not answering | - |
 | `phone-vi-settings` | Settings in Vietnamese (phone only) | - |
+| `settings-terminal` | The Terminal group between Appearance and Connection: the app, the command with its line for a sample session id, the computer it opens on, Save | - |
+| `phone-settings-terminal` | `settings-terminal` on the phone | - |
+| `settings-terminal-custom` | The app is Custom: the Launcher field with `{cwd}` and `{command}` | - |
+| `settings-terminal-err` | A command without `{sessionId}`: the error under the field in place of the sample line, Save disabled | - |
 
 ## Gate page (`gate`, route `/repos/:id/gate`)
 
