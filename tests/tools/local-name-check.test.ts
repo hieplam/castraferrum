@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import tls from 'node:tls';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CHECK_IDS, nameFromUrl, pcIpFrom, peerCert, runChecks, serverAddress, tlsVerify } from '../../scripts/local-name-check.mjs';
 
 const IP = '192.168.1.50';
@@ -404,6 +404,23 @@ describe.skipIf(!OPENSSL)('the real TLS functions against a self-signed certific
   afterAll(async () => {
     await new Promise<void>((r) => server.close(() => r()));
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  // SNI carries a name, never an IP address: Node 26 throws for one, and a server picks its certificate by the name.
+  it.each([
+    ['localhost', 'localhost'],
+    ['127.0.0.1', false],
+  ])('tlsVerify and peerCert to %s send the server name %s', async (host, sni) => {
+    const seen: unknown[] = [];
+    const record = (s: tls.TLSSocket) => seen.push((s as tls.TLSSocket & { servername: string | false }).servername);
+    server.on('secureConnection', record);
+    try {
+      await tlsVerify(host, port);
+      await peerCert(host, port);
+      await vi.waitFor(() => expect(seen).toEqual([sni, sni]));
+    } finally {
+      server.off('secureConnection', record);
+    }
   });
 
   it('tlsVerify gives authorized false with the error code of an untrusted certificate', async () => {
