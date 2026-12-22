@@ -320,10 +320,13 @@ async function dnsServers(ip) {
   return [...new Set(r.stdout.split(/\r?\n/).map((s) => s.trim().replace(/%.*$/, '')).filter(Boolean))];
 }
 
+// SNI holds a host name only (RFC 6066); Node 26 throws for an IP address. Without it the certificate is checked against `host`.
+const sniOf = (host) => (net.isIP(host) ? {} : { servername: host });
+
 /** Opens TLS with the default trusted roots of Node (no `ca` option). The outcome is `authorized` or the error code. */
 export function tlsVerify(host, port) {
   return new Promise((res) => {
-    const s = tls.connect({ host, port, servername: host, rejectUnauthorized: false }, () => {
+    const s = tls.connect({ host, port, ...sniOf(host), rejectUnauthorized: false }, () => {
       s.end();
       res({ authorized: s.authorized, error: s.authorizationError ? String(s.authorizationError) : undefined });
     });
@@ -334,7 +337,7 @@ export function tlsVerify(host, port) {
 /** Opens its own TLS connection and reads the certificate. It accepts an untrusted certificate, so it can name its issuer. */
 export function peerCert(host, port) {
   return new Promise((res, reject) => {
-    const s = tls.connect({ host, port, servername: host, rejectUnauthorized: false }, () => {
+    const s = tls.connect({ host, port, ...sniOf(host), rejectUnauthorized: false }, () => {
       const cert = s.getPeerCertificate();
       s.end();
       if (!cert || !cert.valid_from) reject(new Error('the server sent no certificate'));
