@@ -12,12 +12,12 @@
 // never touches the DB disagrees with the SELECT, so exit 1.
 //
 // DB: LOOPS_SMOKE_DATABASE_URL, by default the test DB (LOOPS_TEST_DATABASE_URL / loops_test); the real `loops` DB is never
-// touched. Nothing is deleted: the loop has its own name and every count is filtered by its id. Port: a free one is picked.
+// touched. Nothing is deleted: the loop has its own name and every count is filtered by its id. Port: the system picks it as the
+// server binds it (LOOPS_PORT=0) and the server reports it over IPC; the restart uses the same one.
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { createServer } from 'node:net';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -35,19 +35,10 @@ const check = (cond, msg) => {
   if (!cond) throw new SmokeError(msg);
 };
 
-/** A free port on 127.0.0.1. */
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const { port } = s.address();
-      s.close(() => resolve(port));
-    });
-  });
-}
-
-/** Starts the real server and waits for `/api/health` to answer 200. The server log is kept to print on failure. */
+/**
+ * Starts the real server on `port` (0 = the system picks one) and waits for `/api/health` to answer 200. The result has the port
+ * that listens. The server log is kept to print on failure.
+ */
 async function startServer(port, logs) {
   // The normal build (no test mode) but with the Mock executor: the real console only offers Claude, Mock is for tests, on a *_test DB.
   // LOOPS_CLOUDFLARE is empty: a tunnel token in the developer's .env must never start the real tunnel from this check.
@@ -60,14 +51,17 @@ async function startServer(port, logs) {
   });
   child.stdout.on('data', (b) => logs.push(String(b)));
   child.stderr.on('data', (b) => logs.push(String(b)));
+  let listening = port;
+  child.on('message', (msg) => {
+    if (msg.type === 'listening') listening = msg.port;
+  });
   const exited = new Promise((resolve) => child.once('exit', (code) => resolve(code)));
   const deadline = Date.now() + 30_000;
   for (;;) {
     const alive = await Promise.race([exited.then(() => false), new Promise((r) => setTimeout(() => r(true), 200))]);
     check(alive, `the server exited early while starting`);
     try {
-      const res = await fetch(`http://127.0.0.1:${port}/api/health`);
-      if (res.status === 200) return { child, exited };
+      if (listening !== 0 && (await fetch(`http://127.0.0.1:${listening}/api/health`)).status === 200) return { child, exited, port: listening };
     } catch {
       // the port is not listening yet
     }
@@ -133,8 +127,8 @@ async function main() {
   const logs = [];
   let server = null;
   try {
-    const port = await freePort();
-    server = await startServer(port, logs);
+    server = await startServer(0, logs);
+    const { port } = server;
     const { base, call } = client(port);
 
     // The normal build has no test-mode route.

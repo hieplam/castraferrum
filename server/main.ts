@@ -1,5 +1,6 @@
 // Entry point of the server process: read the config, wire everything (compose.ts — the composition root), listen on the port, shut down gracefully.
 // Startup order (ARCHITECTURE.md § Composition root): open DB + migration → single-server lock → recovery → ticker → HTTP.
+import type { AddressInfo } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { composeServer, type ComposedServer } from './compose';
 import { loadConfig, loadDotEnv, networkLines, redactUrl, signInLines, UsageError, USAGE } from './config';
@@ -55,8 +56,16 @@ try {
   await server.shutdown();
   process.exit(1);
 }
-log(`Castraferrum: http://127.0.0.1:${cfg.port}  (DB ${redactUrl(cfg.databaseUrl)}${cfg.testMode ? ', test mode' : ''})`);
-for (const line of networkLines(cfg.host, cfg.port, networkInterfaces())) log(line);
+// The port that really listens: with LOOPS_PORT=0 (tests) the system picked it just now.
+const { port } = server.app.server.address() as AddressInfo;
+if (cfg.port === 0) {
+  // A child of the console (the fake tunnel connector of the tests) finds the console through this variable.
+  process.env.LOOPS_PORT = String(port);
+  // A parent with an IPC channel (tests/support/server-process.ts, scripts/api-smoke.mjs) learns the port here.
+  process.send?.({ type: 'listening', port });
+}
+log(`Castraferrum: http://127.0.0.1:${port}  (DB ${redactUrl(cfg.databaseUrl)}${cfg.testMode ? ', test mode' : ''})`);
+for (const line of networkLines(cfg.host, port, networkInterfaces())) log(line);
 for (const line of signInLines(cfg.host, cfg.auth)) log(line);
 if (cfg.publicUrl) log(`Open: ${cfg.publicUrl}`);
 if (cfg.tunnel) {

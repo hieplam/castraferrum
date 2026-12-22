@@ -99,6 +99,12 @@ describe('config', () => {
       expect(loadConfig({ LOOPS_PORT: '7173' }, []).port).toBe(7173);
     });
 
+    it('LOOPS_PORT=0 (the system picks the port) only with a DB named *_test (issue 555)', () => {
+      expect(loadConfig({ LOOPS_PORT: '0', DATABASE_URL: 'postgres://u:p@127.0.0.1:1/x_test' }, []).port).toBe(0);
+      expect(() => loadConfig({ LOOPS_PORT: '0' }, [])).toThrow(/LOOPS_PORT=0 may only run against a DB named \*_test/);
+      expect(() => loadConfig({ DATABASE_URL: 'postgres://u:p@127.0.0.1:1/x_test' }, ['--port=0'])).toThrow(/--port=0 is not a valid port/);
+    });
+
     it('--port out of range throws the readPort message', () => {
       expect(() => loadConfig({}, ['--port=70000'])).toThrow(/--port=70000 is not a valid port \(1–65535\)/);
       expect(() => loadConfig({ npm_config_port: 'abc' }, [])).toThrow(/npm_config_port=abc is not a valid port/);

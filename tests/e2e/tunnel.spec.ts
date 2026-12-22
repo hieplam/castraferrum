@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // E2E UC-41, the console through a Cloudflare tunnel (remote-access spec G5, D7 to D10; task R6a). A real `server/main.ts` with
 // credentials and `--cloudflare` starts `--cloudflared=tests/support/fake-cloudflared.mjs` as its child. The fake runs a reverse
-// proxy on a free port that adds `X-Forwarded-Proto: https` and `CF-Connecting-IP`, as the Cloudflare edge does. The tunnel
+// proxy on a port that the system picks, which adds `X-Forwarded-Proto: https` and `CF-Connecting-IP`, as the Cloudflare edge does. The tunnel
 // address is `http://localhost:<proxy port>`, because Chromium treats `localhost` as a secure context and keeps the `Secure`
 // cookie there. A phone (390x844, touch) opens it, is sent to sign-in, signs in, starts a loop, and sees Running and live log
 // lines in 2 seconds. After a graceful shutdown the fake has exited.
@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { freePort, ServerProcess } from '../support/server-process';
+import { ServerProcess } from '../support/server-process';
 import { ensureTestRepo } from '../support/test-repo';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -43,22 +43,21 @@ test('@UC-41 through the tunnel: a phone signs in, starts a loop and sees it liv
   test.setTimeout(120_000);
   const dir = mkdtempSync(join(tmpdir(), 'e2e-tunnel-'));
   const report = join(dir, 'fake-cloudflared.json');
-  const proxyPort = await freePort();
-  const tunnelUrl = `http://localhost:${proxyPort}`;
   const sp = await ServerProcess.launch({
     env: {
       LOOPS_USERNAME: USER,
       LOOPS_PASSWORD: PASS,
       LOOPS_CLOUDFLARE: TOKEN,
       LOOPS_CLOUDFLARED: FAKE,
-      FAKE_TUNNEL_PORT: String(proxyPort),
+      FAKE_TUNNEL_PORT: '0',
       FAKE_CLOUDFLARED_REPORT: report,
     },
   });
   const context = await browser.newContext(PHONE);
   try {
     await expect.poll(() => tunnelState(sp.baseUrl), { timeout: 15_000 }).toBe('connected');
-    const fake = JSON.parse(readFileSync(report, 'utf8')) as { pid: number; argv: string[]; token: string };
+    const fake = JSON.parse(readFileSync(report, 'utf8')) as { pid: number; argv: string[]; token: string; proxyPort: number };
+    const tunnelUrl = `http://localhost:${fake.proxyPort}`;
     expect(fake.token).toBe(TOKEN);
     expect(fake.argv.join(' ')).not.toContain(TOKEN);
     expect(sp.logs.join('')).not.toContain(TOKEN);

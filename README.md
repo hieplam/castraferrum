@@ -315,7 +315,7 @@ and Playwright all read it.
 
 | Variable | Flag | Default | Meaning |
 |---|---|---|---|
-| `LOOPS_PORT` | `--port` | 7070 | API and UI port |
+| `LOOPS_PORT` | `--port` | 7070 | API and UI port. Tests only (a `*_test` database): `LOOPS_PORT=0` lets the system pick the port. |
 | `LOOPS_HOST` | `--host` | `127.0.0.1` | Interface to listen on (`0.0.0.0` = every IPv4 interface). |
 | `LOOPS_REMOTE` | `--remote` | off | `1` = same as `--host=0.0.0.0`. |
 | `LOOPS_USERNAME` | `--username` | unset | Turns sign-in on; needs `LOOPS_PASSWORD`. |
