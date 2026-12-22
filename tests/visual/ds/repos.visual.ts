@@ -46,8 +46,9 @@ function useServer() {
       expect((await ctx.sp.api('POST', '/api/__test/clock', { at: PREVIEW_NOW.toISOString() })).status).toBe(200);
       if (kind === 'overview') await seedPreviewWorld(ctx.db, {}, DS_DATA_JS);
       const mac = kind === 'mac' ? await seedMacRepos(ctx.db, DS_DATA_JS) : {};
-      // Registering checks the real disk: the folder that `repos-err-dup-name` registers is forced present.
-      const extra = { [`${W.at}\\acme-api-hotfix`]: true };
+      // Registering checks the real disk: the folder that `repos-err-dup-name` registers is forced present, and the one that
+      // `repos-err-missing` registers is forced missing (off Windows, a path with a drive letter is not an absolute path).
+      const extra = { [`${W.at}\\acme-api-hotfix`]: true, [W.typo!]: false };
       expect((await ctx.sp.api('POST', '/api/__test/dirs', { paths: { ...previewDirs(DS_DATA_JS), ...mac, ...extra } })).status).toBe(204);
       const folders = previewFolderWorld(kind === 'mac' ? 'mac' : 'win', DS_DATA_JS);
       expect((await ctx.sp.api('POST', '/api/__test/folders', { world: folders })).status).toBe(204);
