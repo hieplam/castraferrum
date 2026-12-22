@@ -16,7 +16,7 @@ the approved reference it was built from. Every UI change starts here (CLAUDE.md
 | [`ds/STATES.md`](ds/STATES.md) | The state list of the preview (one row = one state) | `npm run design:states` |
 | [`ds/preview/index.html`](ds/preview/index.html) | Index of every state with its approved light and dark shots | side-by-side review |
 | [`ds/preview/app.html`](ds/preview/app.html) | Draws one state: `app.html?state=<id>&theme=light\|dark[&lang=vi]` | live view, shooting |
-| `ds/preview/shots/` | `<id>-light.png` and `<id>-dark.png`: the reference the app is compared with | pull request bodies, the visual tests |
+| `ds/preview/shots/` | `<id>-light.png` and `<id>-dark.png`: the record of what the owner approved | pull request bodies, side-by-side review; no test compares pixels with them |
 | [`APPROVED.md`](APPROVED.md) | The project owner's approvals, and the decisions agents made under the owner's rules | every UI pull request |
 
 ## The preview
@@ -26,16 +26,35 @@ the approved reference it was built from. Every UI change starts here (CLAUDE.md
 | `ds/preview/states.js` | State catalogue (id, screen, description, viewport); the index page and the shooting script both read it |
 | `ds/preview/preview.js` | Draw functions per screen and state, using only the classes of `ds/components.css`; all UI text goes through `t()` |
 | `ds/preview/data.js` | Consistent sample data; the visual tests seed the same world into the test database (`tests/support/preview-world.ts`) |
-| `ds/preview/messages.js` | Generated from `shared/i18n/*.ts`; do not edit by hand (gitignored) |
+| `ds/preview/messages.js` | Generated from `shared/i18n/*.ts`, only the texts that the preview shows; do not edit by hand (gitignored) |
 | `ds/preview/schedule.js` | Generated from `shared/domain/schedule.ts`: schedule sentences, warnings, cron errors and the next runs; the preview never writes a schedule sentence itself (gitignored) |
 
 UI text lives in `shared/i18n/en.ts` and `vi.ts`. Commands (run in the repository root): `npm run design:shots` generates
 `messages.js` and `schedule.js` and re-shoots everything (`-- --only a,b` shoots a few states, `-- --dry` draws every state
 and checks it without writing images); `npm run design:states` prints `states with shots: N/N` and exits 1 on a missing light
-or dark shot, a state the preview cannot draw, or a generated file that drifted from its source. To add a state: a row in
+or dark shot, a state the preview cannot draw, a generated file that drifted from its source, or a source of the preview without
+an approval (next section). To add a state: a row in
 `ds/STATES.md`, an entry in `states.js`, a draw function in `preview.js`, then shoot.
 
-The comparison of the real app with the preview (approved shot, real app, diff, mismatch ratio per region) is generated,
+## The reference of the visual tests
+
+The visual tests (`npx playwright test --project=visual`, `tests/visual/ds/`) compare the real app with the approved preview itself, not with
+the PNG files. For each state, the test opens `ds/preview/app.html?state=<id>&theme=<theme>` in the browser that shoots the app, shoots both
+and compares them region by region. The limit is 0.1 % of the pixels of a region. Both pictures come from one text rasteriser, so the tests give
+the same answer on Windows and on Linux (issue 546).
+
+The sources of the preview are the reference, so a change of one of them needs an approval. [`APPROVED.md`](APPROVED.md) holds the hash of the
+approved sources in the last line that starts with `- **Preview sources:**`. It covers `ds/tokens.css`, `ds/components.css`, `ds/fonts.css`, the
+four files of `ds/preview/` that draw a state (`app.html`, `data.js`, `states.js`, `preview.js`), the texts and the schedule sentences that the
+preview shows, and the versions of the font packages. When the sources have another hash, `npm run design:states` and each visual test fail and
+print the new hash. To change a source:
+
+1. Make the change, and look at the changed states in `ds/preview/app.html`.
+2. Shoot the changed states again: `npm run design:shots -- --only <id>,<id> --compress`. Do not shoot the others.
+3. Add an entry at the end of `APPROVED.md`: what changed, what did not change, and who approved it (the owner, or the standing rule that lets
+   an agent do it). Its last line is the new hash, as `npm run design:states` prints it. Never edit the hash of an older entry.
+
+The comparison of the real app with the preview (approved preview, real app, diff, mismatch ratio per region) is generated,
 never committed: `npm run verify` writes it to `reports/compare/ds/`, and `npm run design:compare` writes it to
 `design/compare/ds/` (gitignored).
 

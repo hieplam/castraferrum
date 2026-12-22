@@ -10,8 +10,13 @@
 // Prints "states with shots: k/N" + what is missing; anything missing → exit 1.
 // Options: --design <folder> (default design/ds/), --i18n <folder> (default shared/i18n/), --no-shots (only the state
 // list both ways and the build output; prints "states: k/N (shots not checked)").
+// The guard of the live reference (issue 546): the visual tests draw the approved preview in the same run and compare the app with
+// it, so the sources of the preview are the reference. Their hash (previewHash) must be the one of the last line
+// "- **Preview sources:** `sha256:<hash>`" of design/APPROVED.md. When they differ, this script exits 1, and so does each visual test.
+// To change a source: add an entry to design/APPROVED.md (what changed, who approved it) with a new line; never edit an old line.
 // checkDrawn() is the dry-run check of `npm run design:shots -- --dry`: required test ids, unknown classes, inline styles.
 // compressPng() is the lossless re-encode of `npm run design:shots -- --compress`.
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,11 +27,15 @@ import { hasColourLiteral } from './design-tokens.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const DEFAULT_DESIGN = join(ROOT, 'design', 'ds');
 export const DEFAULT_I18N = join(ROOT, 'shared', 'i18n');
+export const APPROVED = join(ROOT, 'design', 'APPROVED.md');
 export const THEMES = ['light', 'dark'];
+/** The files of design/ds/ that decide how a state of the preview looks. The two generated files count too (previewHash). */
+export const PREVIEW_SOURCES = ['tokens.css', 'components.css', 'fonts.css', 'preview/app.html', 'preview/data.js', 'preview/states.js', 'preview/preview.js'];
 export const GENERATED = ['messages.js', 'schedule.js'];
 const MIN_PNG_BYTES = 10 * 1024;
 const LENGTH = /(^|[^\w.-])-?(\d+\.?\d*|\.\d+)(px|rem|em)\b/;
 const PNG_SIG = '89504e470d0a1a0a';
+const readText = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
 
 /** State ids = first cell of every table row of STATES.md shaped `| \`list-empty\` | …`. */
 export function readStateIds(md) {
@@ -40,7 +49,7 @@ export function readPreviewStates(statesJs) {
   return window.PV_STATES ?? [];
 }
 
-/** Content of design/ds/preview/messages.js, built from the i18n key sets (en = default + vi). */
+/** Content of design/ds/preview/messages.js, built from the texts that the preview shows (en = default + vi). */
 export function messagesJs(en, vi) {
   return '// GENERATED from shared/i18n/en.ts + vi.ts by `npm run design:shots` — do not edit.\n' +
     `window.MESSAGES = ${JSON.stringify({ en, vi }, null, 2)};\n`;
@@ -100,11 +109,57 @@ export async function loadMessages(i18nDir = DEFAULT_I18N) {
   return { en, vi };
 }
 
+/**
+ * The messages that the preview can show: a key that `source` (preview.js and data.js) names in quotes, a plural form of such a name,
+ * or a key under a name that the source builds (`howto.${i}.title`, 'day.short.' + d). A key that this misses is a problem of the drawn page ("missing
+ * i18n key"), so nothing is lost in silence. The others stay out, so a new text of the app is no change of the preview.
+ * @param {Record<string, string>} messages
+ * @param {string} source
+ */
+export function usedMessages(messages, source) {
+  const named = new Set([...source.matchAll(/['"`]([A-Za-z]\w*(?:\.\w+)+)['"`]/g)].map((m) => m[1]));
+  const built = [...source.matchAll(/`([A-Za-z]\w*(?:\.\w+)*\.)\$\{|['"]([A-Za-z]\w*(?:\.\w+)*\.)['"] *\+/g)].map((m) => m[1] ?? m[2]);
+  return Object.fromEntries(Object.entries(messages).filter(([key]) =>
+    named.has(key) || named.has(key.replace(/\.(zero|one|other)$/, '')) || built.some((prefix) => key.startsWith(prefix))));
+}
+
+/** The hash of the sources of the preview: PREVIEW_SOURCES, the two generated files, and the versions of the font packages. */
+export function previewHash({ designDir = DEFAULT_DESIGN, generated }) {
+  const { dependencies } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  const fonts = Object.entries(dependencies).filter(([name]) => name.startsWith('@fontsource/')).sort();
+  const parts = [
+    ...PREVIEW_SOURCES.map((name) => [name, readText(join(designDir, name))?.replaceAll('\r\n', '\n') ?? null]),
+    ...GENERATED.map((name) => [name, generated[name]]),
+    ['fonts', JSON.stringify(fonts)],
+  ];
+  return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
+}
+
+/** The hash of the last "Preview sources" line of design/APPROVED.md, or null. */
+export function approvedHash(approvedMd) {
+  return [...approvedMd.matchAll(/^- \*\*Preview sources:\*\* `sha256:([0-9a-f]{64})`/gm)].at(-1)?.[1] ?? null;
+}
+
+/**
+ * Why the preview is not the approved one, or null.
+ * @param {{ designDir?: string, approvedFile?: string, generated: Record<string, string> }} opts
+ */
+export function previewGuard({ designDir = DEFAULT_DESIGN, approvedFile = APPROVED, generated }) {
+  const now = previewHash({ designDir, generated });
+  const approved = approvedHash(readText(approvedFile) ?? '');
+  if (approved === now) return null;
+  return `the preview sources are not the approved ones: design/APPROVED.md has ${approved ? `sha256:${approved}` : 'no hash'}, the sources have sha256:${now}. ` +
+    'The visual tests compare the app with this preview, so a change of it needs an approval: add an entry to design/APPROVED.md that says what ' +
+    `changed and who approved it, with the line "- **Preview sources:** \`sha256:${now}\`". Do not edit an older entry.`;
+}
+
 /** Both build-output files of the preview, from their sources: { 'messages.js': …, 'schedule.js': … }. */
 export async function generatedFiles({ designDir = DEFAULT_DESIGN, i18nDir = DEFAULT_I18N } = {}) {
   const { en, vi } = await loadMessages(i18nDir);
-  const pv = readPreviewData(readFileSync(join(designDir, 'preview', 'data.js'), 'utf8'));
-  return { 'messages.js': messagesJs(en, vi), 'schedule.js': scheduleJs(pv, await loadDomain()) };
+  const data = readFileSync(join(designDir, 'preview', 'data.js'), 'utf8');
+  const pv = readPreviewData(data);
+  const source = data + (readText(join(designDir, 'preview', 'preview.js')) ?? '');
+  return { 'messages.js': messagesJs(usedMessages(en, source), usedMessages(vi, source)), 'schedule.js': scheduleJs(pv, await loadDomain()) };
 }
 
 function shotOk(file) {
@@ -137,8 +192,8 @@ export function checkStates({ designDir = DEFAULT_DESIGN, generated = {}, shots 
     const file = join(designDir, 'preview', name);
     const source = name === 'schedule.js' ? 'shared/domain/schedule.ts' : 'shared/i18n';
     const shown = relative(ROOT, file).split('\\').join('/');
-    if (!existsSync(file)) notes.push(`${shown} is missing (build output of ${source}) — run npm run design:shots`);
-    else if (readFileSync(file, 'utf8') !== want) errors.push(`${shown} is out of date with ${source} — run npm run design:shots`);
+    if (!existsSync(file)) notes.push(`${shown} is missing (build output of ${source}) — run npm run design:shots -- --dry`);
+    else if (readFileSync(file, 'utf8') !== want) errors.push(`${shown} is out of date with ${source} — run npm run design:shots -- --dry`);
   }
   const missing = [];
   let ok = 0;
@@ -205,6 +260,8 @@ export async function main(argv = process.argv.slice(2)) {
   const shots = !values['no-shots'];
   const generated = await generatedFiles({ designDir, i18nDir: values.i18n ?? DEFAULT_I18N });
   const r = checkStates({ designDir, generated, shots });
+  const guard = shots ? previewGuard({ designDir, approvedFile: join(designDir, '..', 'APPROVED.md'), generated }) : null;
+  if (guard) r.errors.push(guard);
   for (const m of r.missing) console.log(`  missing: ${m.id} — ${m.why}`);
   for (const e of r.errors) console.log(`  error: ${e}`);
   for (const n of r.notes) console.log(`  note: ${n}`);
