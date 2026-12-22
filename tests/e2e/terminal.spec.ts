@@ -68,6 +68,8 @@ test('settings: the Terminal group saves the app and the command, and both survi
   const save = page.getByTestId('settings-terminal-save');
 
   await expect(app).toHaveValue(before.app);
+  // The list is the apps that the server found on this machine, then Custom.
+  await expect(app.locator('option')).toHaveText(before.apps.filter((a) => a.found).map((a) => (a.id === 'custom' ? t('settings.terminal.custom') : a.label)));
   await expect(command).toHaveValue(DEFAULT_COMMAND);
   await expect(line).toHaveText(`claude --resume ${SAMPLE_ID}`);
   await expect(page.getByTestId('settings-terminal-host')).toHaveText(t('settings.terminal.where', { host: before.host }));
