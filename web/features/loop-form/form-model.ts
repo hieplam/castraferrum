@@ -202,6 +202,9 @@ export function errorsFromIssues(issues: readonly ValidationIssueDto[]): { error
 /** Two names counted as one (the server compares case-insensitively, trimming leading / trailing whitespace). */
 export const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
 
+/** A config field that is `null` says the same as a missing one: a config saved before the field existed does not have it. */
+const configText = (loop: LoopDto) => JSON.stringify(loop.executor.config, (_key, value: unknown) => (value === null ? undefined : value));
+
 /** The groups of information that differ between two versions of the same loop - the sentence "differs in: Prompt, Schedule" on a conflict. */
 export type ChangedPart = 'name' | 'repo' | 'description' | 'prompt' | 'schedule' | 'timezone' | 'timeoutSec' | 'maxConcurrent' | 'executor';
 export function changedParts(a: LoopDto, b: LoopDto): ChangedPart[] {
@@ -214,7 +217,7 @@ export function changedParts(a: LoopDto, b: LoopDto): ChangedPart[] {
   if (a.timezone !== b.timezone) out.push('timezone');
   if (a.timeoutSec !== b.timeoutSec) out.push('timeoutSec');
   if (a.maxConcurrent !== b.maxConcurrent) out.push('maxConcurrent');
-  if (a.executor.kind !== b.executor.kind || JSON.stringify(a.executor.config) !== JSON.stringify(b.executor.config)) out.push('executor');
+  if (a.executor.kind !== b.executor.kind || configText(a) !== configText(b)) out.push('executor');
   return out;
 }
 export const PART_LABEL: Record<ChangedPart, MessageKey> = {

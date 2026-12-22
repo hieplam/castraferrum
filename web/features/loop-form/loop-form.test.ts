@@ -189,6 +189,12 @@ describe('form model (UC-01, UC-09)', () => {
     expect(changedParts(LOOP, { ...LOOP, prompt: 'other', cron: '*/15 * * * *' })).toEqual(['prompt', 'schedule']);
     expect(changedParts(LOOP, { ...LOOP, executor: { kind: 'mock', config: { durationSec: 100, failRate: 6 } } })).toEqual(['executor']);
   });
+
+  it('conflict: a config saved before `resumeCommand` existed does not differ from the same config with `resumeCommand: null`', () => {
+    const claude = (config: Record<string, unknown>) => ({ ...LOOP, executor: { kind: 'claude', config: { model: 'opus', effort: 'high', ...config } } });
+    expect(changedParts(claude({}), claude({ resumeCommand: null }))).toEqual([]);
+    expect(changedParts(claude({}), claude({ resumeCommand: 'claude --resume {sessionId} --verbose' }))).toEqual(['executor']);
+  });
 });
 
 describe('time zone', () => {
