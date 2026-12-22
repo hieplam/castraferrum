@@ -9,7 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { en } from '../../../shared/i18n/en';
-import { DS_DATA_JS, PREVIEW_NOW, previewDirs, seedPreviewWorld } from '../../support/preview-world';
+import { DS_DATA_JS, PREVIEW_NOW, previewDirs, previewTerminal, seedPreviewWorld } from '../../support/preview-world';
 import { liveDbUrl, ServerProcess } from '../../support/server-process';
 import { PHONE_VIEW, PREVIEW_VIEW, regions, setLang, snap, writeReport, type RegionSpec } from './kit';
 
@@ -36,6 +36,7 @@ function useServer() {
       expect((await ctx.sp.api('POST', '/api/__test/dirs', { paths: previewDirs(DS_DATA_JS) })).status).toBe(204);
       if (seed) await seedPreviewWorld(ctx.db, {}, DS_DATA_JS);
       await page.clock.setFixedTime(PREVIEW_NOW);
+      await previewTerminal(page, DS_DATA_JS);
     };
   });
   test.afterAll(async () => {
@@ -134,6 +135,7 @@ test.describe('phone sign-in against the preview', () => {
     await expect(page.getByTestId('settings-account')).toContainText(en['signin.signedInAs'].replace('{name}', USER));
     await expect(page.getByTestId('conn')).toHaveAttribute('data-db', 'ok');
     await expect(page.getByTestId('settings-db')).toContainText(en['settings.answering']);
+    await expect(page.getByTestId('settings-terminal-app')).toBeVisible();
     await still(page);
     await snap(page, 'phone-signin-topbar', 'Settings on the phone: the Account group with the user and Sign out', [
       regions.page(['settings-address', 'settings-version']),

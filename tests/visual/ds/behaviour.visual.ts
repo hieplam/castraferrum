@@ -99,7 +99,8 @@ test.describe('phone', () => {
     await expect(page.getByTestId('topbar')).toBeHidden();
 
     // A segment of a segmented control is measured as the control it belongs to: the control is 44 tall, its segments are
-    // the options inside it.
+    // the options inside it. A borderless field of a field cell (`.fcell`, the Terminal group) is measured with its labels, as
+    // tests/e2e/phone.spec.ts measures every control: a tap on the label gives the field the focus.
     const sizes = await page.locator('button, a[href], input, select, textarea, [role="button"]').evaluateAll((els) =>
       els
         .filter((el) => {
@@ -109,7 +110,10 @@ test.describe('phone', () => {
         .map((el) => {
           const own = el.getBoundingClientRect();
           const seg = el.closest('.seg');
-          const height = seg ? seg.getBoundingClientRect().height : own.height;
+          const labels = el.closest('.fcell') ? Array.from((el as HTMLInputElement).labels ?? []) : [];
+          const boxes = [own, ...labels.map((l) => l.getBoundingClientRect())];
+          const joined = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top));
+          const height = seg ? seg.getBoundingClientRect().height : joined;
           return { name: (el.getAttribute('data-testid') ?? el.textContent ?? el.tagName).trim(), width: own.width, height };
         }),
     );

@@ -521,3 +521,12 @@ The owner approved the preview of "open in terminal" (epic castraferrum#138, tas
 - **What did not change:** the 152 older states, pixel for pixel (`identical 304/304` against main 8b7df90), and every token.
 - **What it unblocks:** tasks OT5, OT6 and OT7 build these parts in the app. Each sets its switch in `BUILT` of `ds/preview/preview.js`, so that the older states show the approved part too, and records the new hash here with this approval as its ground.
 - **Preview sources:** `sha256:4f23226aba14eeaf403b850fd561f11130f2b9105362b648785f06a002b15fa3`
+
+## the Terminal group in the older settings states (open-in-terminal task OT5), 2026-12-23
+
+The app now has the Terminal group of Settings (castraferrum#146), so the older states of the Settings page show it too.
+
+- **Ground:** the owner's approval of task OT4 (the entry above, 2026-12-22). It approves the group, and it says that task OT5 sets its switch in `BUILT` and records the new hash here with that approval as its ground. The owner was not asked again.
+- **What changed:** `BUILT.settings` is `true` in [`ds/preview/preview.js`](ds/preview/preview.js). Five states now show the group between Appearance and Connection, drawn as the approved `settings-terminal`: `settings`, `settings-db-down`, `phone-settings`, `phone-signin-topbar` and `phone-vi-settings`. Their 10 shots in [`ds/preview/shots/`](ds/preview/shots/) were shot again, on Linux.
+- **What did not change:** the other 314 of the 324 pictures of the preview, byte for byte against main f63745b on one machine; the 10 states of the OT4 approval; every token, class and text; the limit of 0.1 %, the regions and the masks of the visual tests.
+- **Preview sources:** `sha256:9769137f5347684466ca86496ccad37151a309bbf68906832dc6047b66fc3669`

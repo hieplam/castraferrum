@@ -23,6 +23,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
+import type { Page } from '@playwright/test';
 import type pg from 'pg';
 import { REPO_MISSING_PREFIX } from '../../shared/domain/cost';
 import { en } from '../../shared/i18n/en';
@@ -47,6 +48,16 @@ export type PreviewData = {
   executions: Record<string, Any[]>;
   runs: Record<string, Any[]>;
   many: Any[][];
+  /** The computer of the console and its terminal apps (open-in-terminal spec D13); `custom` and `bad` are the values of two states. */
+  terminal: {
+    platform: string;
+    host: string;
+    apps: [id: string, label: string][];
+    app: string;
+    command: string;
+    custom: { app: string; launcher: string };
+    bad: { command: string; err: string };
+  };
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -60,6 +71,21 @@ export function previewData(file = DATA_JS): PreviewData {
   if (!sandbox.window.PV) throw new Error(`${file} does not set window.PV`);
   cached.set(file, sandbox.window.PV);
   return sandbox.window.PV;
+}
+
+/**
+ * The page reads the terminal setting of the preview's world. The server detects the apps and reads the host name of the machine
+ * that runs the test, so only those values are replaced: a read that the server refuses (the database is down) is passed on as it is.
+ */
+export async function previewTerminal(page: Page, file = DATA_JS): Promise<void> {
+  const w = previewData(file).terminal;
+  const apps = [...w.apps, ['custom', en['settings.terminal.custom']]].map(([id, label]) => ({ id, label, found: true }));
+  const json = { platform: w.platform, host: w.host, apps, app: w.app, command: w.command, launcher: '', defaults: { app: w.app, command: w.command } };
+  await page.route('**/api/settings/terminal', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const real = await route.fetch();
+    return route.fulfill(real.ok() ? { response: real, json } : { response: real });
+  });
 }
 
 /** 18/10/2026 14:00:42 Vietnam time. */

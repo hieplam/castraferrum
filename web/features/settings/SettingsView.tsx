@@ -1,4 +1,5 @@
-// The Settings page (spec 5.8, `m-settings-light`): Appearance (theme, language), Connection (server, database, console address),
+// The Settings page (spec 5.8, `m-settings-light`): Appearance (theme, language), Terminal (TerminalGroup.tsx; open-in-terminal
+// spec D13), Connection (server, database, console address),
 // This device (Add to Home Screen, phone only) and About (version). Every row is a cell of an inset list. Signed in on the phone (the
 // phone has no top bar), Account comes first: the signed-in user and Sign out (remote-access task R5).
 import { Link } from 'react-router';
@@ -12,6 +13,7 @@ import { FieldCell, Segmented } from '../../ui/kit/Field';
 import { Cell, Group, RowCell } from '../../ui/kit/Group';
 import { Icon } from '../../ui/kit/Icon';
 import { Page, PageHead, useLayout } from '../../ui/kit/Layout';
+import { TerminalGroup } from './TerminalGroup';
 
 const THEMES = ['auto', 'light', 'dark'] as const;
 const LANGS: readonly Lang[] = ['en', 'vi'];
@@ -74,6 +76,7 @@ export function SettingsView() {
           />
         </FieldCell>
       </Group>
+      <TerminalGroup />
       <Group caption={t('settings.connection')}>
         <Cell testId="settings-server" plain title={t('settings.server')} dot={serverOk ? 'ok' : status.server === 'down' ? 'fail' : 'idle'} value={serverOk ? t('settings.connected') : t('conn.lost')} />
         <Cell testId="settings-db" plain title={t('settings.database')} dot={status.db === 'ok' ? 'ok' : status.db === 'down' ? 'fail' : 'idle'} value={dbText} />

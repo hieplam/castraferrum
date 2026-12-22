@@ -35,6 +35,8 @@ export const qk = {
   gateJob: (id: string) => ['gate', 'job', id] as const,
   /** The goal cards of a repo. A new card can arrive at any tick, so the page reads them again every few seconds. */
   goalCards: (repoId: string) => ['goal-cards', repoId] as const,
+  /** The terminal setting of the console (Settings) - only its own save changes it. */
+  terminalSettings: () => ['settings', 'terminal'] as const,
   health: () => ['health'] as const,
   /** The sign-in session (web/data/auth.ts) - outside every other prefix: only sign-in, Sign out, a 401 and a lost live connection touch it. */
   session: () => ['auth', 'session'] as const,

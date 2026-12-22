@@ -26,6 +26,7 @@ import type { RepoDto, RepoInputBody, RepoListItemDto } from '../../shared/contr
 import type { GateJobDetailDto, GateViewDto } from '../../shared/contracts/gate';
 import type { GoalCardDto, GoalCardListDto } from '../../shared/contracts/goal-cards';
 import type { ScoreboardDto } from '../../shared/contracts/scoreboard';
+import type { TerminalSettingsBody, TerminalSettingsDto } from '../../shared/contracts/settings';
 import type { TranscriptPageDto } from '../../shared/contracts/transcript';
 import { ApiError, type LoopListFilter, type LoopsApi, type Page, type PageRequest } from './loops-api';
 
@@ -280,6 +281,25 @@ export class FakeLoopsApi implements LoopsApi {
     const repo: RepoDto = { id: this.#id('repo'), name: body.name?.trim() || body.path, path: body.path, createdAt: this.now() };
     this.repos.set(repo.id, repo);
     return repo;
+  }
+  /** The terminal setting (seeded by the test); a save keeps the values as sent, the rules stay on the server. */
+  terminal: TerminalSettingsDto = {
+    platform: 'win32',
+    host: 'DESKTOP-1',
+    apps: [{ id: 'wt', label: 'Windows Terminal', found: true }, { id: 'custom', label: 'Custom', found: true }],
+    app: 'wt',
+    command: 'claude --resume {sessionId}',
+    launcher: '',
+    defaults: { app: 'wt', command: 'claude --resume {sessionId}' },
+  };
+  async terminalSettings(): Promise<TerminalSettingsDto> {
+    this.calls.push('terminalSettings');
+    return this.terminal;
+  }
+  async saveTerminalSettings(body: TerminalSettingsBody): Promise<TerminalSettingsDto> {
+    this.calls.push('saveTerminalSettings');
+    this.terminal = { ...this.terminal, ...body, app: body.app as TerminalSettingsDto['app'] };
+    return this.terminal;
   }
   async deleteRepo(id: string): Promise<void> {
     this.calls.push('deleteRepo');

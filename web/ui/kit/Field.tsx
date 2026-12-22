@@ -82,8 +82,8 @@ export function Search({
   );
 }
 
-/** A line under a control: a hint (`tone` none), a warning or an error; `testId` names it for the tests. */
-export type Hint = { text: ReactNode; tone?: 'warn' | 'err'; testId?: string };
+/** A line under a control: a hint (`tone` none), a warning or an error. `data` = the data font (a command); `testId` names it for the tests. */
+export type Hint = { text: ReactNode; tone?: 'warn' | 'err'; data?: boolean; testId?: string };
 
 /**
  * A label and a control as a row of a `.group`: the label above the control, or (`row`) the label at the start and the control,
@@ -134,10 +134,10 @@ export function FieldCell({
   );
 }
 
-/** One hint line (`.hint`, `.hint.is-warn`, `.hint.is-err`). */
+/** One hint line (`.hint`, `.hint.is-warn`, `.hint.is-err`, `.hint.is-data`). */
 export function HintLine({ hint }: { hint: Hint }) {
   return (
-    <p className={cx('hint', hint.tone === 'warn' && 'is-warn', hint.tone === 'err' && 'is-err')} data-testid={hint.testId}>
+    <p className={cx('hint', hint.tone === 'warn' && 'is-warn', hint.tone === 'err' && 'is-err', hint.data && 'is-data')} data-testid={hint.testId}>
       {hint.text}
     </p>
   );
