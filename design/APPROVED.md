@@ -509,3 +509,15 @@ The approved shots in [`ds/preview/shots/`](ds/preview/shots/) hold the text ras
 - **What did not change:** the 304 approved PNG files, which stay as the record of what the owner approved; the preview, its data and its texts; every token and class; the limit of 0.1 %, the regions, the masks and the list of tests. The sources below are those of the last run that was green against the PNG files (pull request 484). The hash counts one more text, `form.executor.command`, which no state draws.
 - **How to change a source of the preview from now on:** see "The reference of the visual tests" in [`README.md`](README.md).
 - **Preview sources:** `sha256:fe5cc887f54f27131703c726486025a9838c0c52966b22bdc901e339aa65ad2d`
+
+## open in terminal - the 20 shots of the 10 new states (open-in-terminal task OT4), 2026-12-22
+
+The owner approved the preview of "open in terminal" (epic castraferrum#138, task OT4, castraferrum#145; design-system gap castraferrum#139).
+
+- **Owner's words:** "Approved as drawn". This is an answer that the owner picked, not free text.
+- **Where:** the driving session of epic castraferrum#138, on 2026-12-22, as the answer to the question "OT4: do you approve the preview of 'open in terminal' (PR 553: 10 new states, light and dark, plus .hint.is-data and .cmd-actions in the design system)?". The session showed the 20 shots and named the four choices that the spec does not make: the Save button, the six failure toasts, the saved app that is gone, and the two new classes. The coordinator of the epic passed the answer on to the run of task OT3, which wrote this entry.
+- **What the approval covers:** the 10 states `settings-terminal`, `settings-terminal-custom`, `settings-terminal-err`, `phone-settings-terminal`, `editor-resume-command`, `loop-settings-resume-command`, `run-open-terminal`, `run-open-terminal-opened`, `run-open-terminal-failed` and `phone-run-open-terminal`, light and dark. That is 20 shots in [`ds/preview/shots/`](ds/preview/shots/), with their rows in [`ds/STATES.md`](ds/STATES.md) and the new texts of `shared/i18n/en.ts` and `shared/i18n/vi.ts`. Task OT3 made them (pull request 553).
+- **The design-system addition it approves:** `.hint.is-data` and `.cmd-actions` in [`ds/components.css`](ds/components.css), from existing tokens; `.cell-meta.is-data` now breaks a long text; the Terminal section of [`ds/index.html`](ds/index.html) (also the toast of each failure and the warning for a saved app that is gone) and of [`ds/SYSTEM.md`](ds/SYSTEM.md).
+- **What did not change:** the 152 older states, pixel for pixel (`identical 304/304` against main 8b7df90), and every token.
+- **What it unblocks:** tasks OT5, OT6 and OT7 build these parts in the app. Each sets its switch in `BUILT` of `ds/preview/preview.js`, so that the older states show the approved part too, and records the new hash here with this approval as its ground.
+- **Preview sources:** `sha256:4f23226aba14eeaf403b850fd561f11130f2b9105362b648785f06a002b15fa3`

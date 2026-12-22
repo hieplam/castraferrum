@@ -558,6 +558,18 @@
     // Sign-in (remote access, spec D13): the signed-in user, the username typed on the error states, and the wait of the
     // too-many-attempts state (the server's Retry-After of 690 seconds, rounded up to whole minutes).
     auth: { user: 'owner', typed: 'owner', retryAfterSec: 690 },
+    // Open in terminal (docs/specs/2026-10-22-open-in-terminal.md, D5 and D10): the computer of the console and the apps found on it, in the order of
+    // the spec; `custom` comes last and takes its label from the locale files. app, command = the saved values (here the defaults). loopCommand = a
+    // loop with its own command. bad = a command that the rules refuse. failed = the reason of the failure toast.
+    terminal: {
+      platform: 'win32', host: 'DESKTOP-1',
+      apps: [['wt', 'Windows Terminal'], ['pwsh', 'PowerShell 7'], ['powershell', 'Windows PowerShell'], ['cmd', 'Command Prompt']],
+      app: 'wt', label: 'Windows Terminal', command: 'claude --resume {sessionId}', sampleId: '55418851-0c1d-4b7e-9f2a-3e6d0b1c89d3',
+      loopCommand: 'claude --resume {sessionId} --verbose',
+      custom: { app: 'custom', launcher: 'wezterm start --cwd "{cwd}" -- pwsh -NoExit -Command "{command}"' },
+      bad: { command: 'claude --continue', err: 'missingSessionId' },
+      failed: 'notFound',
+    },
     // The new loop the editor states fill in (the board m-form-light).
     formSample: {
       name: 'Nightly dependency check', repo: 'api',

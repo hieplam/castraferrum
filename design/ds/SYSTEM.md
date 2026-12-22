@@ -406,7 +406,7 @@ Screens put kit components together in `web/features/`. Never add a class that i
 
 ### Fields
 
-- **Classes:** `.field`, `.label`, `.input` (`.is-data`), `.textarea`, `.select`, `.hint` (`.is-err`, `.is-warn`), `.count`,
+- **Classes:** `.field`, `.label`, `.input` (`.is-data`), `.textarea`, `.select`, `.hint` (`.is-err`, `.is-warn`, `.is-data`), `.count`,
   `.search`, `.seg` (`button.is-on`), `.stepper`, `.chip` (`.is-on`), `.chips`, `.switch`, `.switch-track`, `.combo`, `.fcell` (`.is-row`),
   `.form-foot`, `.sched-desc`, `.next-runs`.
 - **Use** `.field` with a visible `.label` for every form control outside a card; `.hint` under it for help and errors;
@@ -431,7 +431,9 @@ Screens put kit components together in `web/features/`. Never add a class that i
   (`<button class="switch" role="switch" aria-checked="false"><span class="switch-track"></span>Show hidden folders</button>`).
   The thumb moves to the end and the track turns `--accent` when it is on. Its label says what the setting does, not the
   state. It is at least `--size-control` tall.
-- **Data text.** A path or an address in a field is `.input.is-data` (`--font-data`, still `--fs-field`).
+- **Data text.** A path, an address or a command in a field is `.input.is-data` (`--font-data`, still `--fs-field`). What a
+  command field gives (the resume command with a sample session id) is a `.hint.is-data` under it: the same font, wrapped
+  anywhere, so a long command never scrolls the page.
 - **Do not** use a placeholder as the label, or make a field smaller than `--fs-field`.
 - **Phone:** controls 44px tall, 16px text, `.fcell` rows in a `.group`. **Desktop:** 36px tall, 16px text, the same
   groups in `.page.is-narrow`. On the phone every part a finger taps is itself at least `--size-touch` (task U24): a
@@ -460,6 +462,8 @@ Screens put kit components together in `web/features/`. Never add a class that i
 
 - **Classes:** `.toast-stack`, `.toast` (`.is-err`).
 - **Use it** for the result of an action (saved, copied, failed to start). Tests may select it by class.
+- **Failed actions** name the reason and what to do next (`toast.openTerminalFailed.*`), and an action that works on the
+  computer of the console names that computer ("Opened in Windows Terminal on DESKTOP-1"): the reader may hold a phone.
 - **Do not** use it for a state that lasts (use a banner).
 - **Phone:** above the tab bar, centred. **Desktop:** bottom right.
 - **States:** none; an error toast is `.is-err`.
@@ -468,7 +472,7 @@ Screens put kit components together in `web/features/`. Never add a class that i
 ### Misc
 
 - **Classes:** `.icon`, `.tag` (`.git`, `.repo`), `.crumbs`, `.empty` (`.is-err`), `.skeleton` (`.is-line`,
-  `.is-block`), `.note`, `.cmd` (`.is-wrap`), `.code` (`.is-clamped`), `.pager`, `.pager-nav`, `.def`, `.steps`, `.step`, `.data`,
+  `.is-block`), `.note`, `.cmd` (`.is-wrap`), `.cmd-actions`, `.code` (`.is-clamped`), `.pager`, `.pager-nav`, `.def`, `.steps`, `.step`, `.data`,
   `.keep`.
 - **Separators.** In a line of parts joined by " · ", a separator belongs to the part after it, so a line never ends
   with one: wrap a short part with its separator in `.keep` (`white-space: nowrap`: "· 10 runs", which also keeps a count
@@ -481,7 +485,8 @@ Screens put kit components together in `web/features/`. Never add a class that i
   (`--font-data`, tabular figures, never broken across lines): "last run failed" and a `.data` "14:00"; the help sheet
   names `claude --resume` as a `.data`, so the command never breaks at its hyphens.
   `.cmd.is-wrap` wraps a long command (`overflow-wrap: anywhere`) with its copy button under it, so nothing scrolls
-  sideways on the phone. `.code.is-clamped` cuts a prompt after five lines with a fade into its own background; the full
+  sideways on the phone. A command with two actions holds them in `.cmd-actions`, the main one (`.btn.primary`) before Copy
+  command (`.btn.plain`): side by side from 640px, one under the other at full width on the phone. `.code.is-clamped` cuts a prompt after five lines with a fade into its own background; the full
   text is one link away (`loopSettings.fullPrompt`). `.pager` pages a list: the range (`--font-data`) and two bordered
   `.iconbtn` (`.pager-nav`), the previous one disabled on page 1. `.def` is a term and its explanation (help sheet and
   popover). `.def.is-compact` is its settings-list variant for the loop page's side card: no divider and no gap, a small
@@ -536,6 +541,26 @@ Screens put kit components together in `web/features/`. Never add a class that i
 - **States:** rest, the error, too many attempts (Sign in disabled); signed in (the top bar, the Account group).
 - **Wrapper:** the sign-in page of R5 (remote access), built from the kit's fields, button, banner and card; the top bar
   is `web/app/TopNav.tsx`.
+
+### Terminal
+
+- **Classes:** no class of its own; it puts `.group`, `.fcell`, `.hint`, `.cell`, `.cmd` and `.toast` together (issue 139).
+- **Settings.** The Terminal group sits between Appearance and Connection, on the desktop and the phone. Its rows, in order: Terminal
+  app (`.fcell.is-row` with a `.select`: the apps found on the computer of the console, then Custom); Command (`.fcell` with
+  `.input.is-data`, then the line that it runs with a sample session id); Launcher, only for Custom; and a `.cell` that names the
+  computer on which the terminal opens, with Save (`.btn.primary`) at its end. The server keeps these values for every device, so,
+  unlike the theme, nothing changes before Save.
+- **Errors.** The error of a field takes the place of its hints, and Save is disabled. A saved app that is gone from the computer
+  stays in the list as the chosen one, with a `.hint.is-warn` under its row (`settings.terminal.appGone`).
+- **Editor.** Resume command is the last row of the Agent group of a Claude loop: optional, empty, with the default of Settings as
+  its placeholder. A text in it shows the sample line or the error, as in Settings. The settings of a loop show it only when it is set.
+- **Run page.** Open in terminal and Copy command share the `.cmd.is-wrap` of the resume command (`.cmd-actions`), only for an ended
+  run that has a session. Open in terminal is disabled while its request runs, and one toast gives the result.
+- **Do not** offer to open a terminal on the device that shows the page: a browser cannot.
+- **Phone and desktop:** the same rows; the two buttons of the run page stack on the phone.
+- **States:** rest, Custom, error, app gone; opened, failed.
+- **Wrapper:** `TerminalGroup.tsx` of the Settings page (OT5), the editor and the loop settings (OT6), `RunView.tsx` (OT7), from the
+  kit's fields, cells and buttons.
 
 ## Layout
 
@@ -664,6 +689,9 @@ The state of an active period is the pill in the head of its page (`period.pill.
 - Sign-in (remote access) adds these ids: `signin-form`, `signin-username`, `signin-password`, `signin-submit`,
   `signin-error` (with `data-code`: `INVALID_CREDENTIALS` or `TOO_MANY_ATTEMPTS`), `topbar-user`, `topbar-signout`,
   `settings-account`, `settings-signout`. The top bar and Settings use their own ids, so a page never renders one id twice.
+- Open in terminal adds these ids: `settings-terminal-app`, `settings-terminal-command`, `settings-terminal-preview`,
+  `settings-terminal-launcher`, `settings-terminal-host`, `settings-terminal-save`, `error-settings-terminal-command`,
+  `error-settings-terminal-launcher`, `loop-resume-command`, `config-resume-command`, `run-open-terminal`.
 
 ## How to change the system
 

@@ -34,6 +34,8 @@ window.PV_SCREENS = [
   const PICKER = ['folder-picker', 'repo-path', 'folder-list', 'folder-row*7', 'folder-target', 'repo-name', 'repo-submit'];
   const MAC = PICKER.map((x) => (x === 'folder-row*7' ? 'folder-row*5' : x));
   const SETTINGS = ['settings-theme-auto', 'settings-lang-en', 'settings-lang-vi', 'settings-server', 'settings-db', 'settings-address', 'settings-version'];
+  const TERMINAL = SETTINGS.concat('settings-terminal-app', 'settings-terminal-command', 'settings-terminal-host', 'settings-terminal-save');
+  const OPEN = RUN.concat('run-summary', 'run-resume', 'run-resume-cmd', 'run-open-terminal', 'run-resume-copy');
   const OVERVIEW = ['summary', 'stat-active-loops', 'stat-running-runs', 'stat-runs-today', 'stat-errors-24h', 'loop-row*7', 'list-search'];
   const PROBE = ['loop-header', 'now-card', 'loop-figures', 'fig-active', 'fig-runs', 'fig-goals', 'fig-typical', 'probe-line', 'recent-runs', 'run-row*4'];
   const GATE = ['gate-switch', 'gate-queue', 'gate-record'];
@@ -72,6 +74,7 @@ window.PV_SCREENS = [
     { id: 'loop-menu', screen: 'loop', title: 'The ⋯ of the loop page open: Duplicate, Archive locked while running', fixed: true, requires: ['loop-menu', 'menu-duplicate', 'menu-archive'] },
     { id: 'loop-runs', screen: 'loop', title: 'All runs: the longest active period, every run grouped by active period, paged (10 per page)', requires: ['runs-table', 'run-row*10', 'runs-pager', 'period-longest', 'exec-row*1', 'runs-prev', 'runs-next'] },
     { id: 'loop-settings', screen: 'loop', title: 'Settings and prompt: repo with path, schedule, agent, runs at the same time, time limit, the full prompt, Edit settings', requires: ['config-repo', 'config-executor', 'config-timeout', 'loop-prompt', 'loop-edit'] },
+    { id: 'loop-settings-resume-command', screen: 'loop', title: 'loop-settings of a loop with its own resume command', requires: ['config-repo', 'config-executor', 'config-timeout', 'config-resume-command', 'loop-prompt'] },
     { id: 'probe-waiting', screen: 'loop', title: 'A probe loop waits for a person (action wait): Waiting for you, the reason, the last probe line', requires: PROBE.concat('loop-stop') },
     { id: 'probe-held', screen: 'loop', title: 'A probe loop on a hold (action hold, usage limit): Held, the hold, the last probe line, a held run in Recent runs', requires: PROBE.concat('loop-stop', 'banner-hold', 'hold-list') },
     { id: 'probe-blocked', screen: 'loop', title: 'A probe loop with blockers (action blocked): Blocked, the blocking issues, the last probe line', requires: PROBE.concat('loop-stop', 'blocker-list', 'blocker-row*2') },
@@ -90,6 +93,9 @@ window.PV_SCREENS = [
     { id: 'run-skipped', screen: 'run', title: 'Skipped: the reason, no session, no log', requires: ['run-header', 'skip-reason', 'run-transcript-note'] },
     { id: 'run-repo-missing', screen: 'run', title: 'The repo folder is gone: the hint and Open Repos', requires: ['run-header', 'run-repo-missing', 'open-repos', 'run-log', 'run-transcript-note'] },
     { id: 'run-resume-copied', screen: 'run', title: 'Toast after Copy command', fixed: true, requires: RUN.concat('run-resume') },
+    { id: 'run-open-terminal', screen: 'run', title: 'An ended run: the resume command with Open in terminal and Copy command', requires: OPEN },
+    { id: 'run-open-terminal-opened', screen: 'run', title: 'Toast after Open in terminal: the app and the computer it opened on', fixed: true, requires: OPEN },
+    { id: 'run-open-terminal-failed', screen: 'run', title: 'Error toast when the terminal did not start: the reason and the fix', fixed: true, requires: OPEN },
     { id: 'run-held', screen: 'run', title: 'A run held by the usage limit: Held, the same session resumes after the reset, no resume command', requires: ['run-header', 'run-facts', 'run-session', 'run-banner', 'run-transcript', 'run-log'] },
     { id: 'run-not-found', screen: 'run', title: 'RUN_NOT_FOUND' },
     { id: 'run-loading', screen: 'run', title: 'Skeleton' },
@@ -118,6 +124,7 @@ window.PV_SCREENS = [
     { id: 'form-repo-pick', screen: 'form', title: 'The repo picker open (menu on desktop, sheet on phone), a repo whose folder is gone', fixed: true, requires: ['f-repo', 'repo-opt-name*4', 'repo-manage'] },
     { id: 'form-edit-claude', screen: 'form', title: 'Haiku, low, 600 seconds', requires: FORM.concat('hint-f-timeout') },
     { id: 'form-exec-mock', screen: 'form', title: 'Test mode: the Mock executor', requires: FORM.filter((x) => x !== 'f-model' && x !== 'f-effort').concat('f-executor', 'f-duration', 'f-fail') },
+    { id: 'editor-resume-command', screen: 'form', title: 'The Agent group with the optional Resume command, empty, the default of Settings as its placeholder', requires: FORM.concat('loop-resume-command') },
     { id: 'vi-form-errors', screen: 'form', title: 'form-errors in Vietnamese', lang: 'vi', requires: ERRORS },
     { id: 'repos-list', screen: 'repos', title: 'The four sample repos, one whose folder is gone', requires: REPOS },
     { id: 'repos-empty', screen: 'repos', title: 'No repo yet', requires: ['repo-empty', 'repo-add'] },
@@ -135,6 +142,9 @@ window.PV_SCREENS = [
     { id: 'vi-repos-add', screen: 'repos', title: 'repos-add in Vietnamese', lang: 'vi', fixed: true, requires: PICKER },
     { id: 'settings', screen: 'settings', title: 'Everything connected', requires: SETTINGS },
     { id: 'settings-db-down', screen: 'settings', title: 'The database not answering', requires: SETTINGS.concat('banner-db-down') },
+    { id: 'settings-terminal', screen: 'settings', title: 'The Terminal group: the app, the command with its line for a sample session id, the computer it opens on, Save', requires: TERMINAL.concat('settings-terminal-preview') },
+    { id: 'settings-terminal-custom', screen: 'settings', title: 'The app is Custom: the Launcher field', requires: TERMINAL.concat('settings-terminal-preview', 'settings-terminal-launcher') },
+    { id: 'settings-terminal-err', screen: 'settings', title: 'A command without {sessionId}: the error under the field, Save disabled', requires: TERMINAL.concat('error-settings-terminal-command') },
     { id: 'gate-queue', screen: 'gate', title: 'The merge gate of a repo, on: the switch, every job state (Running, Queued, Needs ratification with Ratify, Merged, Failed)', requires: GATE.concat('gate-job*5', 'gate-ratify') },
     { id: 'gate-failed', screen: 'gate', title: 'The record of a failed job: Failed, the failed step, each step, the output of the failed step, Queue again', requires: ['gate-job-status', 'gate-failed-step', 'gate-steps', 'gate-step*8', 'gate-output', 'gate-requeue'] },
     { id: 'goal-rows', screen: 'goals', title: 'The goal figure, the goal rows that pass and fail, the standing goals, the loops that stopped on a budget or a bad probe', requires: ['goal-figures', 'goal-rows', 'goal-row*8', 'standing-goals', 'standing-row*2', 'goal-loops', 'goal-loop-row*2'] },
@@ -150,7 +160,7 @@ window.PV_SCREENS = [
   const PHONE = ['frame-loading', 'frame-disconnected', 'not-found', 'loops-empty', 'loops-overview', 'loops-repo-filter', 'loops-stop-confirm', 'vi-loops-overview',
     'loop-running', 'loop-last-failed', 'loop-never-run', 'loop-stop-confirm', 'loop-help', 'loop-menu', 'loop-runs', 'loop-settings', 'period-running',
     'run-running', 'run-succeeded', 'run-transcript-running', 'form-new', 'form-sched-daily', 'form-sched-weekly', 'form-errors', 'form-repo-pick',
-    'repos-list', 'repos-add', 'repos-delete-confirm', 'settings',
+    'repos-list', 'repos-add', 'repos-delete-confirm', 'settings', 'settings-terminal', 'run-open-terminal',
     'probe-waiting', 'probe-held', 'probe-blocked', 'probe-complete', 'run-held', 'gate-queue', 'gate-failed', 'goal-rows', 'scoreboard', 'card-two-way', 'card-one-way',
     'signin', 'signin-error', 'signin-locked', 'signin-topbar', 'vi-signin'];
   const byId = Object.fromEntries(desktop.map((s) => [s.id, s]));
