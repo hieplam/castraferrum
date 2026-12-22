@@ -51,13 +51,13 @@ describe('GET /api/health', () => {
 
     // Cut the idle connection and wait for the pool to drop it - like a real Postgres stop (57P01 reaches the idle client before the next query).
     // If the pool does not catch 'error', the process dies right here.
-    await proxy.stop();
+    proxy.cut();
     await vi.waitFor(() => expect(pool.totalCount).toBe(0));
     const down = await app.inject('/api/health');
     expect(down.statusCode).toBe(503);
     expect(down.json()).toEqual({ ok: false, db: 'down', tunnel: 'off' });
 
-    await proxy.start(port);
+    proxy.restore();
     const up = await app.inject('/api/health');
     expect(up.statusCode).toBe(200);
     expect(up.json()).toEqual({ ok: true, db: 'up', tunnel: 'off' });
