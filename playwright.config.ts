@@ -24,7 +24,9 @@ export default defineConfig({
     { name: 'iphone-lan', testDir: 'tests/e2e', testMatch: ['**/acceptance.iphone.spec.ts'], use: { ...devices['iPhone 13'] } },
     // screenshots of the real app next to the approved preview + pixel diff (tests/visual/ds/); written to reports/compare/ds/ or
     // design/compare/ds/ (npm run design:compare)
-    { name: 'visual', testDir: 'tests/visual', testMatch: '*.visual.ts', use: { ...devices['Desktop Chrome'] } },
+    // The flag acts on Linux only. The default there (full) rounds the width of each glyph, so text wraps at other words than in the
+    // approved shots, which Windows drew; with slight, each glyph has the same place on both (issue 540). scripts/design-shots.mjs uses it too.
+    { name: 'visual', testDir: 'tests/visual', testMatch: '*.visual.ts', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--font-render-hinting=slight'] } } },
   ],
   webServer: {
     // The real build (dist/web) + Fastify + Postgres DB loops_test, in test mode.

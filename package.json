@@ -22,7 +22,7 @@
     "api-smoke": "node scripts/api-smoke.mjs",
     "local-name:check": "node scripts/local-name-check.mjs",
     "tunnel:check": "node scripts/tunnel-check.mjs",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/install-webkit.mjs --check && playwright test",
     "uc-coverage": "node scripts/uc-coverage.mjs",
     "bench:transcript": "node --import tsx scripts/bench-transcript.mjs",
     "design:shots": "node scripts/design-shots.mjs",

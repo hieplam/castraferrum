@@ -6,7 +6,7 @@
 // touch (project chromium) and in WebKit as an emulated iPhone 15 (project webkit-phone). The loop is checked in the DB.
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { api, closeDb, createLoop, fill, loopRows, pickRepo, reset } from '../support/form-kit';
 import { box, offUiFont, textLeft } from '../support/frame-probe';
@@ -208,20 +208,23 @@ test.describe('the phone frame', () => {
     expect(page.context().pages(), 'a tab opened in the same page').toHaveLength(1);
   });
 
-  test('the folder picker: every control uses the UI font, and Cancel starts on the gutter', async ({ page }) => {
-    // The switch "show hidden" is drawn only when the opened folder holds a hidden entry. The picker opens at the parent of the test
-    // repository, so the test puts one entry that starts with a dot there (the server counts such a name as hidden on every system).
-    const hidden = join(dirname(TEST_REPO.path), `.${'lc-picker-hidden'}`);
-    mkdirSync(hidden, { recursive: true });
+  test('the folder picker: every control uses the UI font, and Cancel starts on the gutter', async ({ page, request }) => {
+    // The switch "show hidden" is drawn only when the opened folder holds a hidden entry. The picker opens at the folder that holds
+    // the most repos, so the test makes a folder with two repos and one entry that starts with a dot (the server counts such a name
+    // as hidden on every system). The parent of the shared test repo is no place for it: on Linux that is the root folder.
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'lc-picker-')));
     try {
+      for (const name of ['one', 'two', `.${'hidden'}`]) mkdirSync(join(root, name)); // split: the selector lint reads '.hidden' as a class
+      for (const name of ['one', 'two']) expect((await api(request, 'POST', '/api/repos', { path: join(root, name) })).status).toBe(201);
       await page.goto('/repos');
       await page.getByTestId('repo-add').tap();
       await page.locator('[data-testid="folder-list"][data-loading="false"]:not([data-path=""])').waitFor();
+      await expect(page.getByTestId('folder-list')).toHaveAttribute('data-path', root);
       await expect(page.getByTestId('folder-place').first()).toBeVisible();
       await expect(page.getByTestId('folder-show-hidden')).toBeVisible();
       expect(await offUiFont(page, ['folder-cancel', 'folder-place', 'folder-go', 'folder-show-hidden', 'repo-submit'])).toEqual([]);
     } finally {
-      rmSync(hidden, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
     }
     // The pressed state replaces the tap highlight in the sheet too (SYSTEM.md, iOS). Chromium computes the property; the WebKit
     // build Playwright runs on this machine does not expose it.

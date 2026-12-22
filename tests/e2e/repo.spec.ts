@@ -6,7 +6,7 @@
 // (server/adapters/executors/claude/test-mode-query.ts); runs that must last long use Mock (test mode only).
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, sep } from 'node:path';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { REPO_MISSING_PREFIX } from '../../shared/domain/cost';
 import { api, closeDb, db, fill, MOCK_LONG, pickRepo } from '../support/form-kit';
@@ -64,8 +64,9 @@ test.describe('repo + Claude executor (phase 2)', () => {
     await expect(page.getByTestId('error-repo-path')).toHaveText(t('repo.val.notFound'));
     expect(await count('SELECT count(*) AS n FROM repos')).toBe(1);
 
-    // Duplicate path (typed another way: a trailing "\") -> error at the field, names the existing repo (D-UI21).
-    await registerRepo(page, `${dir}\\`);
+    // Duplicate path (typed another way: a trailing separator, "\" on Windows and "/" elsewhere, where "\" is a letter of a name)
+    // -> error at the field, names the existing repo (D-UI21).
+    await registerRepo(page, `${dir}${sep}`);
     await expect(page.getByTestId('error-repo-path')).toHaveText(t('picker.pathTaken', { name: basename(dir) }));
     await expect(page.getByTestId('error-repo-name')).toHaveCount(0);
     expect(await count('SELECT count(*) AS n FROM repos')).toBe(1);

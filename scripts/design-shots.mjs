@@ -76,7 +76,8 @@ async function growToPage(page, width) {
   }
 }
 
-const browser = await chromium.launch();
+// The same text layout on Linux as on Windows; the project `visual` of playwright.config.ts has the same flag, and says why.
+const browser = await chromium.launch({ args: ['--font-render-hinting=slight'] });
 let bad = 0, n = 0, problemCount = 0, same = 0, before = 0, after = 0;
 for (const s of states) {
   const [width, height] = s.vp ?? [1440, 900];
