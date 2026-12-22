@@ -758,8 +758,8 @@ the count falls below `k`.
 `ratchets -- --base main`, unit, contract, API (these run one after another because contract and API share `loops_test`), `api-smoke`,
 build, e2e, and `uc-coverage --min 32`. E2E starts its own server on `127.0.0.1:7071` from the build so it does
 not touch the one in use on 7070, and tests that kill the server or cut Postgres use
-`tests/support/server-process.ts`: a real `server/main.ts` on a free port with a private database and a TCP proxy
-in front of Postgres.
+`tests/support/server-process.ts`: a real `server/main.ts` with a private database and a TCP proxy in front of Postgres. The server binds port 0
+(`LOOPS_PORT=0`, only with a `*_test` database) and reports the port over IPC, so no port number is picked before it is taken.
 
 ## Ports and commands
 

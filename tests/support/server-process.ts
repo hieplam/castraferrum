@@ -5,8 +5,9 @@
 // - The server connects to Postgres THROUGH `TcpProxy` -> the test cuts / reconnects the DB without touching the shared container.
 // - `kill()` = kill the process (Windows: TerminateProcess - like a real server death); `shutdown()` = graceful stop over the IPC channel
 //   `{ type: 'shutdown' }` (D18 - Windows cannot send SIGINT to a child process); `start()` again on the same port.
+// - The port: the first start gives the server port 0, and the server reports the port that it got over IPC. Never pick a free
+//   port first and start the server on it later: between the two, another process can take the number (issue 555).
 import { spawn, type ChildProcess } from 'node:child_process';
-import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { databaseUrl, loadDotEnv } from '../../server/config';
@@ -35,21 +36,9 @@ async function ensureDatabase(url: string): Promise<void> {
   }
 }
 
-export function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      const port = typeof addr === 'object' && addr ? addr.port : 0;
-      s.close(() => resolve(port));
-    });
-  });
-}
-
 export class ServerProcess {
-  readonly port: number;
-  readonly baseUrl: string;
+  /** 0 until the first start has reported the port; the later starts use the same one (an open page points at it). */
+  #port = 0;
   readonly dbProxy: TcpProxy;
   readonly logs: string[] = [];
   #dbProxyPort = 0;
@@ -59,9 +48,7 @@ export class ServerProcess {
   readonly #env: NodeJS.ProcessEnv;
   readonly #args: string[];
 
-  private constructor(port: number, dbProxy: TcpProxy, env: NodeJS.ProcessEnv, args: string[]) {
-    this.port = port;
-    this.baseUrl = `http://127.0.0.1:${port}`;
+  private constructor(dbProxy: TcpProxy, env: NodeJS.ProcessEnv, args: string[]) {
     this.dbProxy = dbProxy;
     this.#env = env;
     this.#args = args;
@@ -77,7 +64,7 @@ export class ServerProcess {
     await ensureDatabase(url);
     const target = new URL(url);
     const proxy = new TcpProxy({ host: target.hostname, port: Number(target.port || 5432) });
-    const sp = new ServerProcess(await freePort(), proxy, opts.env ?? {}, opts.args ?? []);
+    const sp = new ServerProcess(proxy, opts.env ?? {}, opts.args ?? []);
     sp.#dbProxyPort = await proxy.start();
     try {
       await sp.start();
@@ -88,6 +75,14 @@ export class ServerProcess {
       throw e;
     }
     return sp;
+  }
+
+  get port(): number {
+    return this.#port;
+  }
+
+  get baseUrl(): string {
+    return `http://127.0.0.1:${this.#port}`;
   }
 
   get running(): boolean {
@@ -114,10 +109,13 @@ export class ServerProcess {
     db.port = String(this.#dbProxyPort);
     // LOOPS_PUBLIC_URL is empty unless the test sets it: the server loads the developer's .env, which can hold one (task N3).
     // LOOPS_CLOUDFLARE and LOOPS_CLOUDFLARED too (task R6a): a token in that .env would start the real tunnel from a test.
-    const env: NodeJS.ProcessEnv = { ...process.env, LOOPS_PUBLIC_URL: '', LOOPS_CLOUDFLARE: '', LOOPS_CLOUDFLARED: '', ...this.#env, LOOPS_PORT: String(this.port), LOOPS_TEST_MODE: '1', DATABASE_URL: db.toString() };
+    const env: NodeJS.ProcessEnv = { ...process.env, LOOPS_PUBLIC_URL: '', LOOPS_CLOUDFLARE: '', LOOPS_CLOUDFLARED: '', ...this.#env, LOOPS_PORT: String(this.#port), LOOPS_TEST_MODE: '1', DATABASE_URL: db.toString() };
     const child = spawn(process.execPath, ['--import', 'tsx', 'server/main.ts', ...this.#args], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     child.stdout?.on('data', (b) => this.logs.push(String(b)));
     child.stderr?.on('data', (b) => this.logs.push(String(b)));
+    child.on('message', (msg: { type?: unknown; port?: unknown }) => {
+      if (msg.type === 'listening' && typeof msg.port === 'number') this.#port = msg.port;
+    });
     let exited = false;
     this.#exited = new Promise((resolve) =>
       child.once('exit', (code) => {
@@ -131,8 +129,7 @@ export class ServerProcess {
     for (;;) {
       if (exited) throw new Error(`the server exited during startup:\n${this.logs.join('')}`);
       try {
-        const res = await fetch(`${this.baseUrl}/api/health`);
-        if (res.status === 200) break;
+        if (this.#port !== 0 && (await fetch(`${this.baseUrl}/api/health`)).status === 200) break;
       } catch {
         // not listening yet
       }

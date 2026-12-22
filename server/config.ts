@@ -177,8 +177,11 @@ export function loadConfig(env: Env = process.env, argv: readonly string[] = [])
   const remote = args.remote || env.npm_config_remote === 'true' || env.LOOPS_REMOTE === '1';
   const host = args.host ?? (remote ? '0.0.0.0' : (npmValue(env, 'host') ?? (env.LOOPS_HOST || '127.0.0.1')));
   const npmPort = args.port === undefined ? npmValue(env, 'port') : undefined;
-  const port =
-    args.port !== undefined
+  // LOOPS_PORT=0: the system picks the port as the server binds it, and the server reports it (tests only, checked below).
+  const systemPort = args.port === undefined && npmPort === undefined && env.LOOPS_PORT === '0';
+  const port = systemPort
+    ? 0
+    : args.port !== undefined
       ? readPort({ '--port': args.port }, '--port', 7070)
       : npmPort !== undefined
         ? readPort({ npm_config_port: npmPort }, 'npm_config_port', 7070)
@@ -196,6 +199,9 @@ export function loadConfig(env: Env = process.env, argv: readonly string[] = [])
   const mockFlag = env.LOOPS_MOCK_EXECUTOR === '1';
   if (mockFlag && !dbName.endsWith('_test')) {
     throw new Error(`LOOPS_MOCK_EXECUTOR=1 may only run against a DB named *_test, but it points at "${dbName}"`);
+  }
+  if (systemPort && !dbName.endsWith('_test')) {
+    throw new Error(`LOOPS_PORT=0 may only run against a DB named *_test, but it points at "${dbName}"`);
   }
   const ghBin = env.LOOPS_GH_BIN;
   if (ghBin && !dbName.endsWith('_test')) {
