@@ -473,3 +473,117 @@ Ratchet: e2e count and visual states above OT2.
 | e2e, every project | 204 passed, 2 skipped | 209 passed, 2 skipped |
 | image pairs compared with the preview | 312 (the 320 of this branch less the 8 new ones; not run separately) | 320 |
 | uc-coverage | 43/43 | 43/43 |
+
+## OT6
+
+The machine is Linux with Node 26. The lane database is `loops_ot6_test` and the e2e port is 7106. The commit under test is cd25f5e, on main 7a2b039; after it, only this file changed.
+
+### Red
+
+The tests came first; no code of this task existed. After `npm run build`:
+
+```text
+$ npx playwright test tests/e2e/terminal.spec.ts -g editor
+    Locator: getByTestId('loop-resume-command')
+    Expected: "claude --resume {sessionId} --dangerously-skip-permissions"
+    Error: element(s) not found
+  ...
+      265 |   expect(await commandOf(id)).toBe(VERBOSE);
+    Expected: "claude --resume {sessionId} --verbose"
+    Received: null
+  4 failed
+
+$ npx vitest run --project unit web/features/loop-form/loop-form.test.ts
+     × a typed command is sent; an empty field sends none, so the loop takes the default of Settings
+     × property: a saved command comes back from the editor as it was (any command that the server takes)
+     × a refusal of the server lands on the field, with the text of the Terminal settings
+      Tests  3 failed | 22 passed (25)
+```
+
+The second e2e failure is the fault that OT1 reported: a save in the browser cleared a `resumeCommand` that was set through the API.
+
+The case of the long command was written after the field, for a fault of the first build (the command ran past the card):
+
+```text
+$ npx playwright test tests/e2e/terminal.spec.ts -g "long resume"
+    Error: settings page at 1440 px
+    Expected: 0
+    Received: 1370
+  1 failed
+```
+
+### Green (1) and (2)
+
+```text
+$ npx playwright test tests/e2e/terminal.spec.ts -g editor
+  ✓  editor: an empty Resume command shows the default of Settings; a typed one is saved and shown, clearing it removes it
+  ✓  editor: a long resume command wraps inside the loop settings, on the desktop and the phone
+  ✓  editor: saving another field keeps the resume command that was set through the API
+  ✓  editor: a command without {sessionId} shows the error and is not saved; a refusal of the server shows under the field
+  ✓  editor: the Resume command field still works when the settings of the server cannot be read
+  5 passed
+
+$ npx playwright test --project=visual
+  89 passed
+```
+
+In `reports/compare/ds/report.json` of that visual run: `"pairs": 324`, `"worstRatio": 0.00059`. `editor-resume-command` has ratio 0.00001 and `loop-settings-resume-command` ratio 0, light and dark.
+
+### Green (3): `npm run verify`
+
+`npm run verify`, one command, **exit 0**:
+
+```text
+states with shots: 162/162
+baseline check: ok
+dependency-cruiser: 0 violations
+arch-fixtures: 25/25 violations caught
+ratchets: ok
+rule-lint: ok (rule lines 18, without a check 7, new 0)
+      Tests  1638 passed | 4 skipped (1642)
+      Tests  282 passed (282)
+      Tests  522 passed | 2 skipped (524)
+  2 skipped
+  214 passed (9.1m)
+phone overflow: 0/12
+UCs with a green e2e: 43/43
+```
+
+### The preview
+
+`BUILT.editor` is `true`. Every state of the preview was drawn in both themes with the switch off and on, on one machine: 282 of the 324 pictures are the same pixel for pixel. The 42 that differ are the 21 older editor states, light and dark; they were shot again and `design/APPROVED.md` has the new hash with the approval of OT4 as its ground.
+
+### Stub check
+
+| Stub | Result |
+|---|---|
+| the field is not sent in the PUT body | `3 failed, 2 passed` of the editor cases; `2 failed` of loop-form.test.ts |
+| the placeholder is the factory default, not the one of Settings | `1 failed, 4 passed` |
+| the settings of the loop have no row | `2 failed, 3 passed` |
+| the editor does not check the field | `1 failed, 4 passed`: the error case |
+| the field has no hint line | the visual test of the editor: `editor-resume-command-light · page: 0.59 % off` |
+| the command is at the trailing edge of its row, as the other values | the visual test: `loop-settings-resume-command-light · page: 2.92 % off` |
+
+### Differences from the plan, and decisions
+
+- **The two visual states** are in the tests that U16 and U18 built: `editor-resume-command` in `form.visual.ts`, `loop-settings-resume-command` in `loop.visual.ts`. The older editor cases there now also wait for the placeholder; no check, region or limit changed.
+- **A text in the field** shows the sample line or the error in place of the hint, as the Command field of Settings does (SYSTEM.md, "Terminal"). No state draws a typed field in the editor.
+- **An empty field**, or one with only spaces, is not sent, so the server stores `null`.
+- **Save is disabled** while the field is bad, as in Settings.
+- **Before the answer of `GET /api/settings/terminal`**, or when it fails, the field has no placeholder and works; no loading or failed state is drawn (the same gap as castraferrum#559, outside the epic).
+- **The settings row is not a `Cell`**: the system keeps a `span` inside `.cell-meta` on one line, so the command is the text of `.cell-meta.is-data` itself, as the preview draws it.
+- **A new test id**, `error-loop-resume-command`, is in the list of SYSTEM.md.
+- **The sample line** of Settings and of the editor is one function now (`web/features/settings/resume-line.ts`).
+
+### Before and after
+
+Ratchet: e2e count above OT5.
+
+| Count | OT5 | this branch |
+|---|---|---|
+| unit | 1635 passed, 4 skipped | 1638 passed, 4 skipped |
+| contract | 282 passed | 282 passed |
+| api | 518 passed, 2 skipped on 1bafd24; 522 passed, 2 skipped on main 7a2b039 | 522 passed, 2 skipped |
+| e2e, every project | 209 passed, 2 skipped | 214 passed, 2 skipped |
+| image pairs compared with the preview | 320 | 324 |
+| uc-coverage | 43/43 | 43/43 |
