@@ -154,6 +154,124 @@ Ratchet: none (new behaviour). The plan asks that no count goes down:
 | e2e, every project | 204 passed, 2 skipped | 204 passed, 2 skipped |
 | uc-coverage | 43/43 | 43/43 |
 
+## OT2
+
+The machine is Linux with Node 26. The commit under test is 9350f36, on main 0c56b76. After it, only this file changed.
+
+### Red
+
+The tests were written first; no code of this task existed.
+
+```text
+$ npx vitest run --project unit server/adapters/terminal
+ FAIL  |unit| server/adapters/terminal/argv.test.ts [ server/adapters/terminal/argv.test.ts ]
+Error: Cannot find module './argv' imported from [...]/server/adapters/terminal/argv.test.ts
+ FAIL  |unit| server/adapters/terminal/detect.test.ts [ server/adapters/terminal/detect.test.ts ]
+Error: Cannot find module './detect' imported from [...]/server/adapters/terminal/detect.test.ts
+ FAIL  |unit| server/adapters/terminal/hook-launcher.test.ts [ server/adapters/terminal/hook-launcher.test.ts ]
+Error: Cannot find module '../../ports/terminal-launcher' imported from [...]/server/adapters/terminal/hook-launcher.test.ts
+ FAIL  |unit| server/adapters/terminal/spawn-launcher.test.ts [ server/adapters/terminal/spawn-launcher.test.ts ]
+Error: Cannot find module '../../ports/terminal-launcher' imported from [...]/server/adapters/terminal/spawn-launcher.test.ts
+ Test Files  4 failed (4)
+      Tests  no tests
+
+$ npx vitest run --project unit server/config.test.ts server/services/terminal-service.test.ts
+Error: Cannot find module '../ports/terminal-launcher' imported from [...]/server/services/terminal-service.test.ts
+AssertionError: expected undefined to be 'tests/support/fake-terminal.mjs' // Object.is equality
+ Test Files  2 failed (2)
+      Tests  1 failed | 57 passed (58)
+
+$ npx vitest run --project api tests/api/terminal-api.test.ts
+ FAIL  |api| tests/api/terminal-api.test.ts > POST /api/runs/:id/terminal > an ended run opens the default app in the repo folder with claude --resume <session id>
+AssertionError: expected { status: 404, …(3) } to match object { status: 200, body: { …(4) } }
++       "code": "NOT_FOUND",
++       "message": "No route for POST /api/runs/50c27031-7d6a-4cf1-8303-4425b6f883ee/terminal",
+ Test Files  1 failed (1)
+      Tests  11 failed (11)
+```
+
+### Green (1) to (3)
+
+```text
+$ npx vitest run --project unit server/adapters/terminal server/services/terminal-service.test.ts server/config.test.ts
+      Tests  104 passed (104)          (the four modules, the service, and the guard of LOOPS_TERMINAL_LAUNCHER)
+
+$ npx vitest run --project api tests/api/terminal-api.test.ts
+      Tests  11 passed (11)
+```
+
+### Green (4)
+
+`npm run verify`, one command, **exit 0**:
+
+```text
+states with shots: 162/162
+baseline check: ok
+dependency-cruiser: 0 violations
+arch-fixtures: 25/25 violations caught
+ratchets: ok
+rule-lint: ok (rule lines 18, without a check 7, new 0)
+      Tests  1635 passed | 4 skipped (1639)
+      Tests  282 passed (282)
+      Tests  518 passed | 2 skipped (520)
+  2 skipped
+  204 passed (14.0m)
+phone overflow: 0/12
+UCs with a green e2e: 43/43
+EXIT 0
+```
+
+One run before it, on the first commit of this branch, stopped at the language scan: `ABOVE BASELINE: server coupling 13 > 0`. The sample paths of the tests were in a home folder; they are in `/srv` now.
+
+### Stub check
+
+| Stub | Result |
+|---|---|
+| the launcher does nothing | `Tests  5 failed \| 6 passed (11)` of terminal-api: the first case, the saved app, `--verbose`, the reason, the real process |
+| the service ignores the command of the loop | `Tests  1 failed \| 10 passed (11)`: the `--verbose` case |
+| a running run is not refused | `Tests  1 failed \| 10 passed (11)`: `RUN_NOT_ENDED` |
+| the shell quoting is off | `Tests  3 failed \| 43 passed (46)`: `terminal`, `iterm`, the property with a real `sh` |
+| the AppleScript escaping is off | `Tests  3 failed \| 43 passed (46)`: `terminal`, `iterm`, the property |
+| `wt` does not escape `;` | `Tests  2 failed \| 44 passed (46)`: the two `wt` cases |
+| `osascript` is not awaited | `Tests  10 failed \| 36 passed (46)`: each reason, the hang |
+| every app is found | `Tests  5 failed \| 41 passed (46)`: each case of the detection |
+| `main.ts` drops `LOOPS_TERMINAL_LAUNCHER` | the case of the real server process fails (that run had a second red case, see "A flaky test of this task") |
+
+### A flaky test of this task
+
+A stub run showed a red case that the stub cannot touch, and the 3rd of the repeats without a stub was red too:
+
+```text
+TypeError: Cannot read properties of null (reading 'id')
+ ❯ startRun tests/api/terminal-api.test.ts:65:87
+```
+
+The test read `activeRun` from the answer of Start, and a fast run has ended before that answer is made. It reads the run from the list of runs now. After that, 20 runs of the file in a row gave exit 0.
+
+### Decisions and differences
+
+- **D8, `stdio`:** `osascript` gets a pipe for stderr. With `ignore`, the console could not read `-1743`. Every other app has `ignore`.
+- **D6, `cmd`:** the argv is `/K` and the command inside one pair of quotes, with no quoting by Node (`windowsVerbatimArguments`). Node writes a `"` as `\"`, which `cmd` does not read. `cmd` removes the outer pair, so it runs the command as D6 says.
+- **D6, `wt`:** a `;` of the repo path is escaped too, because `wt` splits each argument at `;`.
+- **D9:** a held run answers `RUN_NOT_ENDED` (it goes on with the same session). A session id that is not a UUID (the Mock executor) answers `RUN_HAS_NO_SESSION`.
+- **D10:** `REPO_DIR_MISSING`, `TERMINAL_NOT_AVAILABLE` and `TERMINAL_FAILED` carry `details.app` and `details.host`, because the texts of OT3 name them. Custom with no launcher (the default on a machine with no known app) is `TERMINAL_NOT_AVAILABLE`.
+- **D11:** the hook replaces the start of the program, not the detection. In test mode without `LOOPS_TERMINAL_LAUNCHER` the route starts nothing and answers 502, so a test that forgets the variable cannot open a window.
+- **Green (2):** the cases run on `composeServer` with the option that `main.ts` fills from the variable; one more case starts the real `server/main.ts` with the variable itself. The API tests say which programs the machine has (`terminalExists`), so they give the same result on every machine; `settings-api.test.ts` uses that too and its expected values did not change.
+
+No test opened a terminal or ran the real `claude` in this task. The argv of Windows and macOS is checked against spec D6 only; a real window there is OT8 (Windows) and the acceptance (macOS).
+
+### Before and after
+
+Ratchet: none (new behaviour). The plan asks for unit and api counts above OT1:
+
+| Count | OT1 | this branch |
+|---|---|---|
+| unit | 1588 passed, 4 skipped | 1635 passed, 4 skipped |
+| contract | 282 passed | 282 passed |
+| api | 506 passed, 2 skipped | 518 passed, 2 skipped |
+| e2e, every project | 204 passed, 2 skipped | 204 passed, 2 skipped |
+| uc-coverage | 43/43 | 43/43 |
+
 ## OT3
 
 The machine is Linux with Node 26. The commit under test is 3ae5b1e, before the approval of the owner; "After the approval" has the runs of d46a005.
