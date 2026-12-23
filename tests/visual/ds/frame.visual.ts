@@ -114,7 +114,7 @@ test.describe('desktop frame, Settings and Not found against the preview', () =>
     await settled(page);
     await expect(page.getByTestId('nav-loops')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('nav-loops')).toHaveText(tEn('nav.loops'));
-    await snap(page, 'frame-loading', 'First load: the top bar without the Loops count', [regions.topbar()]);
+    await snap(page, 'frame-loading', 'First load: the top bar without the Loops count', [regions.topbar()], 'frame-bar-loading');
   });
 
   test('lost connection, then reconnected', async ({ page }) => {
@@ -127,7 +127,7 @@ test.describe('desktop frame, Settings and Not found against the preview', () =>
     // attempt 1 (wait 1 second), attempt 2 (2 seconds), attempt 3 (4 seconds): exactly the text of the preview
     await expect(page.getByTestId('banner-disconnected')).toContainText(tEn('banner.lostRetry', { n: 3, s: 4 }), { timeout: 10_000 });
     await expect(page.getByTestId('conn')).toHaveAttribute('data-server', 'down');
-    await snap(page, 'frame-disconnected', 'Lost connection: red banner with the attempt and the retry time', [regions.topbar(), regions.banner()]);
+    await snap(page, 'frame-disconnected', 'Lost connection: red banner with the attempt and the retry time', [regions.topbar(), regions.banner()], 'frame-bar-disconnected');
 
     // Restart: recovery stops every loop (UC-15), so seed the world again BEFORE the browser reconnects.
     await page.route('**/api/events**', (r) => r.abort());
@@ -228,7 +228,7 @@ test.describe('phone frame, Settings and Not found against the preview', () => {
     await settled(page);
     await expect(page.getByTestId('list-loading')).toBeVisible();
     await expect(page.getByTestId('tab-loops')).toHaveAttribute('aria-current', 'page');
-    await snap(page, 'phone-frame-loading', 'First load on the phone: the tab bar, Loops active', [regions.tabbar()]);
+    await snap(page, 'phone-frame-loading', 'First load on the phone: the tab bar, Loops active', [regions.tabbar()], 'phone-frame-bar-loading');
   });
 
   test('lost connection', async ({ page }) => {
@@ -238,7 +238,7 @@ test.describe('phone frame, Settings and Not found against the preview', () => {
     await settled(page);
     await ctx.sp.kill();
     await expect(page.getByTestId('banner-disconnected')).toContainText(tEn('banner.lostRetry', { n: 3, s: 4 }), { timeout: 10_000 });
-    await snap(page, 'phone-frame-disconnected', 'Lost connection on the phone: banner and tab bar', [regions.banner(), regions.tabbar()]);
+    await snap(page, 'phone-frame-disconnected', 'Lost connection on the phone: banner and tab bar', [regions.banner(), regions.tabbar()], 'phone-frame-bar-disconnected');
     await ctx.sp.start();
   });
 });
