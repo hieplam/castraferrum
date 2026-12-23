@@ -172,6 +172,8 @@ separate id `phone-<id>` that draws its base state at 390 by 844, and `narrow-<i
 | `phone-vi-form-executors` | `phone-form-executors` in Vietnamese: the empty time limit and the time to each run move to their own line | - |
 | `narrow-form-executors` | `phone-form-executors` on the narrowest phone (320 px): the third executor on a second line | - |
 | `narrow-vi-form-executors` | `narrow-form-executors` in Vietnamese | - |
+| `phone-form-long-path` | The repo has a long folder path with no space: the note under Details breaks it, the page does not scroll sideways (phone only) | - |
+| `narrow-form-long-path` | `phone-form-long-path` on the narrowest phone (320 px) | - |
 | `vi-form-errors` | `form-errors` in Vietnamese | - |
 
 ## Repos page (`repos`, route `/repos`)

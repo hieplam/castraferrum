@@ -468,6 +468,21 @@ for (const [size, prefix, width] of [['the phone', 'phone', 390], ['the narrowes
     test.use({ ...PHONE_VIEW, viewport: { width, height: 844 } });
     const ctx = useServer();
 
+    test('a repo with a long folder path: the note under Details breaks it', async ({ page }) => {
+      const path = (PV as unknown as { longRepoPath: string }).longRepoPath;
+      await ctx.world(page);
+      await ctx.db.query('UPDATE repos SET path = $1 WHERE id = $2', [path, API]);
+      expect((await ctx.sp.api('POST', '/api/__test/dirs', { paths: { ...previewDirs(DS_DATA_JS), [path]: true } })).status).toBe(204);
+      await claudeOnly(page);
+      await openNew(page, ctx.sp.baseUrl);
+      await sample(page);
+      await daily(page, '02:30');
+      await expect(page.locator('.group-note').filter({ hasText: path })).toBeVisible();
+      await still(page);
+      await page.getByTestId('f-prompt').evaluate((el) => (el.scrollTop = 0));
+      await snap(page, `${prefix}-form-long-path`, `A long folder path on ${size}`, [regions.navbar(), regions.page()]);
+    });
+
     test('three executors, dates with their year, no time limit, in English and Vietnamese', async ({ page }) => {
       test.setTimeout(180_000);
       await ctx.world(page);

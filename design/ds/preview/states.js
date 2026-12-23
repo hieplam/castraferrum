@@ -180,6 +180,7 @@ window.PV_SCREENS = [
   for (const [prefix, size, width] of [['phone-', 'phone', 390], ['narrow-', '320 px', 320]]) {
     for (const [l, lang, language] of [['', undefined, ''], ['vi-', 'vi', ' in Vietnamese']]) {
       phone.push({ id: prefix + l + 'form-executors', screen: 'form', title: `Three executors, dates with their year, no time limit${language} (${size})`, vp: [width, 844], lang, base: 'form-executors', requires: EXECUTORS });
+      if (l === '') phone.push({ id: prefix + 'form-long-path', screen: 'form', title: `The repo has a long folder path: the note under Details breaks it (${size})`, vp: [width, 844], base: 'form-long-path', requires: FORM });
       if (width === 320) phone.push({ id: prefix + l + 'settings-terminal', screen: 'settings', title: `Settings with a long terminal app${language} (${size})`, vp: [width, 844], lang, base: 'settings-terminal-long', requires: TERMINAL.concat('settings-terminal-preview') });
     }
   }

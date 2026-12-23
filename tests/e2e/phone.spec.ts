@@ -193,6 +193,39 @@ test.describe('the live log on a phone when Start answers late', () => {
   });
 });
 
+// Issue 616: the note under Details shows the path of the repo. A path has any length and needs no space, so the note must
+// break it: the page never scrolls sideways and nothing lies over Create loop, on a phone of 390 px and on the narrowest (320 px).
+test.describe('the editor on a phone with a long repo path', () => {
+  let root = '';
+  test.afterEach(() => {
+    if (root) rmSync(root, { recursive: true, force: true });
+  });
+
+  // A real phone lays a page that is too wide out wider than its screen: that is what moves the form over Create loop.
+  test.use({ isMobile: true });
+
+  for (const width of [390, 320]) {
+    test(`at ${width} px the page does not scroll sideways and Create loop is not covered`, async ({ page, request }) => {
+      root = realpathSync(mkdtempSync(join(tmpdir(), 'cf-long-')));
+      const path = join(root, 'var', 'folders', 'td', '609dj45d7gl546wl1mn7d0000gn'.repeat(2), 'T');
+      mkdirSync(path, { recursive: true });
+      expect(path.length).toBeGreaterThanOrEqual(90);
+      expect(path).not.toContain(' ');
+      expect((await api(request, 'POST', '/api/repos', { path, name: 'Deep' })).status).toBe(201);
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/loops/new');
+      await expect(page.getByTestId('sched-out')).toHaveAttribute('data-state', 'ok');
+      await pickRepo(page, 'Deep');
+      await expect(page.locator('.group-note').filter({ hasText: path })).toBeVisible();
+
+      // `innerWidth` of a phone grows with a page that is too wide, so the width of the viewport is the one that was set.
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), 'the page scrolls sideways').toBeLessThanOrEqual(width);
+      // A trial tap checks that a finger reaches the button (nothing lies over it) without pressing it.
+      await page.getByTestId('form-submit').tap({ trial: true, timeout: 5_000 });
+    });
+  }
+});
+
 /** `--space-4` of design/ds/tokens.css: the side gutter of a phone page, read from the page. */
 async function gutter(page: Page): Promise<number> {
   return page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--space-4')));

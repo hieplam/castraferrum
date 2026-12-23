@@ -311,6 +311,9 @@ Screens put kit components together in `web/features/`. Never add a class that i
   preview, mock agent note and Register a repo), belongs to the same section and sits `--space-2` under the group
   (`reference/m-form-light.png`). One rule of `components.css` ("Inset list") does this for every screen; a screen
   never sets a caption's or a note's margins.
+- **A long word in a note.** A `.group-note` can hold a repo path (the editor's "Every run happens in this folder:
+  ..."), which has any length and needs no space: it breaks anywhere, in the note's own font, so it never scrolls the
+  page sideways or pushes the page under the action bar (issue 616). A note whose words fit is drawn as before.
 - **Data text.** A path, an address or a version in a cell is `.cell-meta.is-data` or `.cell-value.is-data`
   (`--font-data`). `.cell-row` wraps its parts onto the next line when they do not fit. A `.cell-meta` made of
   spans (a loop row: repo, short schedule, next run) wraps between its spans, never inside one; `.is-one-line` cuts

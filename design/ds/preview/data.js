@@ -575,6 +575,8 @@
       name: 'Nightly dependency check', repo: 'api',
       prompt: 'Run npm outdated in this repo. If a minor or patch update is safe, update it, run the tests and open a PR. Never touch major versions. If nothing is outdated, stop and do nothing else.',
     },
+    // A folder path longer than the line of a phone, with no space: the note of the editor breaks it (issue 616).
+    longRepoPath: '/srv/projects/acme_billing_reconciliation_service_nightly_release_candidate_verification_worktree',
     // Schedules of the form (schedule builder): cron + "now" to compute the next 5 runs. The description / warnings /
     // errors / next runs come from shared/domain/schedule.ts through schedule.js (npm run design:shots) — the preview
     // never writes schedule sentences itself.
