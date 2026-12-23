@@ -927,7 +927,7 @@
     const details = section(t('editor.details'),
       fld('f-name', t('editor.name'), input('f-name', v.name, { err: !!e.name }), { err: e.name }) + repoRow(v, o) +
       fld('f-description', t('editor.description'), input('f-description', v.desc, { ph: t('editor.descriptionHint') })),
-      r ? `<p class="group-note">${t('editor.repoNote', { path: esc(r.path) })}</p>` : o.noRepos ? `<a class="btn" href="#" data-testid="repo-go-register">${t('editor.repoRegister')}</a>` : '');
+      r ? `<p class="group-note">${t('editor.repoNote', { path: esc(o.repoPath || r.path) })}</p>` : o.noRepos ? `<a class="btn" href="#" data-testid="repo-go-register">${t('editor.repoRegister')}</a>` : '');
     const prompt = section(t('editor.prompt'), fld('f-prompt', t('editor.promptLabel'),
       `<textarea class="textarea${e.prompt ? ' is-err' : ''}" id="f-prompt" data-testid="f-prompt"${e.prompt ? ' aria-invalid="true"' : ''}>${esc(v.prompt)}</textarea>`,
       { err: e.prompt, count: t('editor.count', { n: num(v.prompt.length), max: num(PROMPT_MAX) }) }));
@@ -1252,6 +1252,8 @@
     'form-exec-mock': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.daily, mock: true }),
     // Test mode has three executors; the date of each next run has its year; the time limit is empty. Phone states only.
     'form-executors': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.monthly, executors: ['claude', 'mock', 'command'] }),
+    // A repo whose folder has a long path. Phone states only.
+    'form-long-path': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.daily, repoPath: D.longRepoPath }),
     'editor-resume-command-unread': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.daily, resume: 'unread' }),
     'editor-resume-command': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.daily, resume: true }),
     'repos-list': () => reposApp(),

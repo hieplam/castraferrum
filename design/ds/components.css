@@ -295,7 +295,8 @@ body {
 }
 /* A head that opens the page of what it heads (the current active period on the loop page): the link keeps the caption's size. */
 .group-cap .link { font-size: inherit; line-height: inherit; }
-.group-note { margin: 0; padding: 0 var(--space-1); color: var(--text-subtle); font-size: var(--fs-cap); line-height: var(--lh-cap); }
+/* A note can hold a repo path, which has any length and needs no space: it breaks where it must, so it never scrolls the page. */
+.group-note { margin: 0; padding: 0 var(--space-1); color: var(--text-subtle); font-size: var(--fs-cap); line-height: var(--lh-cap); overflow-wrap: anywhere; }
 @media (max-width: 639.98px) {
   /* A caption and what it captions are one section (reference/m-*.png): the caption sits --space-2 above its list, card,
      command or code, not the page's --space-5 apart. Inside a section (under its head, or before its second list: Earlier
