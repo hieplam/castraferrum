@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -498,6 +498,37 @@ describe('hook and CI modes', () => {
     expect(run(['--message', bad], { root: dir }).code).toBe(1);
     expect(run(['--message', good], { root: dir }).code).toBe(0);
   });
+
+  // The hook as git runs it: a scratch repository with the real hook and the real scanner, and a real `git commit`.
+  // CI reads each message with `--history --coupling`, so the hook must refuse the same messages.
+  it('the commit-msg hook refuses a message that CI refuses for coupling, and passes what CI passes', () => {
+    const root = repo({ 'a.txt': 'plain\n' });
+    write(root, 'scripts/lang-scan.mjs', fs.readFileSync(path.join(scripts, 'lang-scan.mjs')));
+    write(root, '.githooks/commit-msg', fs.readFileSync(path.join(scripts, '..', '.githooks', 'commit-msg')));
+    fs.chmodSync(path.join(root, '.githooks', 'commit-msg'), 0o755);
+    git(root, 'config', 'core.hooksPath', '.githooks');
+    const commit = (editor: string | null, ...args: string[]) => {
+      const env: NodeJS.ProcessEnv = { ...process.env };
+      delete env.GIT_EDITOR;
+      if (editor !== null) env.GIT_EDITOR = editor;
+      const res = spawnSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', ...args], { encoding: 'utf8', env });
+      return { code: res.status, out: `${res.stdout}${res.stderr}` };
+    };
+    const ref = '#' + '149';
+    const bare = commit(null, '-m', 'feat: thing', '-m', `Closes ${ref}`);
+    expect(bare.code).toBe(1);
+    expect(bare.out).toContain('[coupling/issue-ref]');
+    // Without an editor git keeps a line that starts with "#", so CI reads it.
+    expect(commit(null, '-m', 'feat: thing', '-m', `${ref} is done`).code).toBe(1);
+    expect(commit(null, '-m', 'feat: thing', '-m', `# Closes ${ref}`).code).toBe(1);
+    expect(commit(null, '-m', `feat: thing (${ref})`).code).toBe(0);
+    // With an editor git drops the comment lines and all that follows the scissors line, so CI never reads them.
+    const scissors = '# ------------------------ >8 ------------------------';
+    write(root, 'editor.sh', `printf 'feat: from the editor\\n\\n# ${ref} in a comment\\n${scissors}\\n-removed ${ref}\\n' > "$1"\n`);
+    const edited = commit('sh editor.sh', '--verbose');
+    expect(edited.code).toBe(0);
+    expect(run(['--history', '--coupling'], { root }).code).toBe(0);
+  }, 30_000);
 
   it('--pr-event flags a Vietnamese title, body or branch name and passes an English payload', () => {
     const dir = tmp();

@@ -363,6 +363,8 @@ const ISSUE_RE = /(?<![\w&])#(\d{3,})(?!\w)/g;
 const OWN_LINK_RE = new RegExp(String.raw`\[#(\d+)\]\(https://github\.com/${REPO_SLUG.replace(/[./]/g, '\\$&')}/(?:issues|pull)/\1\)`, 'g');
 // The pull request number that a squash merge appends to a commit subject.
 const SQUASH_SUFFIX_RE = / \(#\d+\)$/;
+// git cuts a message that it opened in an editor with `--verbose` at this line.
+const SCISSORS_LINE = '# ------------------------ >8 ------------------------';
 const PLACEHOLDER_RE = /\{\s*\w+\s*\}/;
 
 function insidePlaceholderString(line, index) {
@@ -604,7 +606,12 @@ function scanStaged(root, acc, opts) {
 
 function scanMessage(file, acc, opts) {
   const text = fs.readFileSync(file, 'utf8');
-  const lines = withoutSquashSuffix(text.split(/\r?\n/).filter((l) => !l.startsWith('#')));
+  let all = text.split(/\r?\n/);
+  if (!opts.keepComments) {
+    const cut = all.indexOf(SCISSORS_LINE);
+    all = (cut < 0 ? all : all.slice(0, cut)).filter((l) => !l.startsWith('#'));
+  }
+  const lines = withoutSquashSuffix(all);
   scanLines('(commit message)', '(commit message)', lines, acc, opts);
 }
 
@@ -717,6 +724,7 @@ const HELP = `lang-scan: language and coupling scanner
   --message <file>    one commit message (commit-msg)
   --history           every blob, path and commit message reachable from any ref
   --pr-event <file>   a GitHub pull_request event: title, body, head branch
+  --keep-comments     with --message: also scan the lines that start with "#" (git keeps them without an editor)
   --coupling          also count coupling to the source repo
   --list              print every hit as path:line
   --check-baseline    exit 1 if any folder is above scripts/lang-baseline.json
@@ -726,7 +734,7 @@ const HELP = `lang-scan: language and coupling scanner
 Exit code: 0 when the count is 0 or within the limit; hook and CI modes exit 1 otherwise.`;
 
 function parseArgs(argv) {
-  const o = { modes: new Set(), coupling: false, list: false, checkBaseline: false, writeBaseline: false, max: null, root: null, path: null, message: null, prEvent: null, help: false };
+  const o = { modes: new Set(), coupling: false, list: false, checkBaseline: false, writeBaseline: false, max: null, root: null, path: null, message: null, prEvent: null, keepComments: false, help: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     const val = () => {
@@ -747,7 +755,8 @@ function parseArgs(argv) {
     } else if (a === '--pr-event') {
       o.modes.add('pr-event');
       o.prEvent = val();
-    } else if (a === '--coupling') o.coupling = true;
+    } else if (a === '--keep-comments') o.keepComments = true;
+    else if (a === '--coupling') o.coupling = true;
     else if (a === '--list') o.list = true;
     else if (a === '--check-baseline') o.checkBaseline = true;
     else if (a === '--write-baseline') o.writeBaseline = true;
@@ -774,7 +783,7 @@ export function run(argv, { root: rootOverride } = {}) {
   }
   if (o.help) return { code: 0, lines: HELP.split('\n') };
   const root = path.resolve(o.root ?? rootOverride ?? path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
-  const opts = { coupling: o.coupling || o.checkBaseline || o.writeBaseline, localPatterns: loadLocalPatterns(root) };
+  const opts = { coupling: o.coupling || o.checkBaseline || o.writeBaseline, localPatterns: loadLocalPatterns(root), keepComments: o.keepComments };
   const acc = { hits: [], commentLines: new Map() };
   const modes = o.modes;
   let hookMode = false;
