@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loopBody, resetApi, startApi, testPool, type ApiServer } from '../support/api-kit';
+import { loopBody, resetApi, startApi, startThenSkippedRun, testPool, type ApiServer } from '../support/api-kit';
 import { skipSingle } from '../support/server-text';
 
 let server: ApiServer;
@@ -139,11 +139,11 @@ describe('a command loop runs', () => {
     const long = longCommand();
     const loop = (await call('POST', '/api/loops', command(long.argv, { cron: '* * * * *' }))).body;
     const base = await server.listen();
-    await call('POST', `/api/loops/${loop.id}/start`);
-    const pid = await long.pid();
-    expect(alive(pid)).toBe(true);
-    const { skippedRunAfterClockMove } = await import('../support/api-kit');
-    await skippedRunAfterClockMove(server, base, loop.id);
+    let pid = 0;
+    await startThenSkippedRun(server, base, loop.id, async () => {
+      pid = await long.pid();
+      expect(alive(pid)).toBe(true);
+    });
     expect((await runsOf(loop.id)).map((r) => [r.iteration, r.status, r.skip_reason])).toEqual([
       [1, 'running', null],
       [null, 'skipped', skipSingle('#1')],
