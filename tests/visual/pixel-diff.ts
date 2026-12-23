@@ -9,8 +9,9 @@ import { PNG } from 'pngjs';
 /** Mismatch threshold per region (mismatched pixels / compared pixels), for every visual comparison. Ratchet: may only go down. */
 export const MAX_RATIO = 0.001;
 
-/** The colour distance (0 to 1, YIQ) up to which pixelmatch counts two pixels as equal. */
-export const PIXEL_THRESHOLD = 0.1;
+/** The colour distance (0 to 1, YIQ) up to which pixelmatch counts two pixels as equal. Ratchet: may only go down. At 0.1 a
+ *  near colour passed (issue 551); design/README.md has the measurements behind the value. */
+export const PIXEL_THRESHOLD = 0.05;
 
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Region = { name: string; rect: Rect; mask?: Rect[] };

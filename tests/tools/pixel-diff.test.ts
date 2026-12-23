@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { compareRegions, MAX_RATIO } from '../visual/pixel-diff';
+import { compareRegions, MAX_RATIO, PIXEL_THRESHOLD } from '../visual/pixel-diff';
 
 type Rgb = [number, number, number];
 
@@ -28,6 +28,10 @@ describe('pixel-diff', () => {
 
   it('MAX_RATIO is 0.001 (mismatched pixels / compared pixels per region)', () => {
     expect(MAX_RATIO).toBe(0.001);
+  });
+
+  it('PIXEL_THRESHOLD is at most 0.05 (the colour distance that counts as equal)', () => {
+    expect(PIXEL_THRESHOLD).toBeLessThanOrEqual(0.05);
   });
 
   // Issue 551: the accent of the light theme, #0f766e, and a near blue, #0f5a96.
