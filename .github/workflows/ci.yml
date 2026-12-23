@@ -37,7 +37,8 @@ jobs:
           POSTGRES_PASSWORD: loops
           POSTGRES_DB: loops
         ports:
-          - 55432:5432
+          # Below the temporary port range of Linux (32768 to 60999), so no outgoing connection of the runner can hold it.
+          - 15432:5432
         options: >-
           --health-cmd "pg_isready -U loops -d loops"
           --health-interval 2s
@@ -46,6 +47,7 @@ jobs:
     env:
       PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
       PGPASSWORD: loops
+      LOOPS_PG_PORT: "15432"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -56,7 +58,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Create the test database
-        run: psql -h 127.0.0.1 -p 55432 -U loops -d loops -f pg-init/01-loops-test.sql
+        run: psql -h 127.0.0.1 -p "$LOOPS_PG_PORT" -U loops -d loops -f pg-init/01-loops-test.sql
       - run: npm run typecheck
       - run: npm run arch
       - name: Ratchets
