@@ -158,6 +158,8 @@ test.describe('desktop frame, Settings and Not found against the preview', () =>
       await expect(page.getByTestId('banner-db-down')).toContainText(tEn('banner.db'), { timeout: 15_000 });
       await expect(page.getByTestId('conn')).toHaveAttribute('data-db', 'down');
       await expect(page.getByTestId('settings-db')).toContainText(tEn('settings.notAnswering'));
+      // The pointer stands on the link that was clicked, and its hover colour is near the bar's.
+      await page.mouse.move(1430, 890);
       await snap(page, 'settings-db-down', 'Settings with the database not answering', [regions.topbar(), regions.page(['settings-address', 'settings-version'])]);
       // The same state on the Loops path, where the preview draws it: the Loops link is the active one. Coming back a
       // minute later reloads the list (it is stale; the browser clock is frozen, so it is moved on for the reload and back
@@ -177,6 +179,7 @@ test.describe('desktop frame, Settings and Not found against the preview', () =>
       await expect(page.getByTestId('list-error')).toBeHidden();
       await expect(page.getByTestId('loop-row')).toHaveCount(7);
       await expect(page.getByTestId('tab-all')).toHaveText(`${tEn('list.filter.all')} 7`);
+      await page.mouse.move(1430, 890);
       await snap(page, 'frame-db-down', 'Server up, database not answering: warning banner, "Database not answering", the last list', [regions.topbar(), regions.banner(), regions.page()]);
       // With no list loaded yet (a reload), the database down shows the error state at once, never a waiting skeleton.
       await page.reload();
