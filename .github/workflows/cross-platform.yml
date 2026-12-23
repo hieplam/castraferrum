@@ -1,6 +1,6 @@
 # Runs "npm run verify", step by step, and "open in terminal" with the real launcher on Windows and macOS (issue 563).
 # Started only by hand, so it costs nothing unless someone starts it:
-#   gh workflow run cross-platform.yml --ref <branch>
+#   gh workflow run cross-platform.yml --ref <branch> [-f system=windows-latest]
 #
 # A failed step does not hide the next one: the step "Result of verify" prints one table and fails the job when a step failed.
 # scripts/cross-platform/steps.mjs has the steps, and the list of the tests that no hosted runner can run, each with its reason.
@@ -9,12 +9,18 @@ name: cross-platform
 
 on:
   workflow_dispatch:
+    inputs:
+      system:
+        description: The runner image
+        type: choice
+        options: [both, windows-latest, macos-latest]
+        default: both
 
 permissions:
   contents: read
 
 concurrency:
-  group: cross-platform-${{ github.ref }}
+  group: cross-platform-${{ github.ref }}-${{ inputs.system }}
   cancel-in-progress: true
 
 jobs:
@@ -23,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.system == 'both' && '["windows-latest", "macos-latest"]' || format('["{0}"]', inputs.system)) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     env:

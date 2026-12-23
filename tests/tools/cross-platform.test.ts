@@ -13,7 +13,7 @@ const workflow = read('.github/workflows/cross-platform.yml');
 describe('the workflow', () => {
   it('starts only by hand, reads no secret and may write nothing', () => {
     const triggers = /^on:\n((?: .*\n)+)/m.exec(workflow)![1]!;
-    expect(triggers.trim()).toBe('workflow_dispatch:'); // source: the plan of issue 563, "it costs nothing unless someone starts it"
+    expect([...triggers.matchAll(/^ {2}(\w+):/gm)].map((m) => m[1])).toEqual(['workflow_dispatch']); // source: the plan of issue 563, "it costs nothing unless someone starts it"
     expect(workflow).not.toMatch(/secrets\./);
     expect(/^permissions:\n((?: .*\n)+)/m.exec(workflow)![1]!.trim()).toBe('contents: read');
   });
