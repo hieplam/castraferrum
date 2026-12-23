@@ -12,6 +12,7 @@ const PATCH_COLUMNS = {
   timezone: 'timezone',
   timeoutSec: 'timeout_sec',
   maxConcurrent: 'max_concurrent',
+  restartPolicy: 'restart_policy',
   executorKind: 'executor_kind',
   executorConfig: 'executor_config',
   archivedAt: 'archived_at',
@@ -30,8 +31,8 @@ export class PgLoopRepository implements LoopRepository {
     try {
       const { rows } = await this.#pool.query(
         `INSERT INTO loops (id, name, description, prompt, repo_id, cron, timezone, timeout_sec, executor_kind,
-                            executor_config, status, created_at, updated_at, max_concurrent)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'stopped', $11, $11, $12)
+                            executor_config, status, created_at, updated_at, max_concurrent, restart_policy)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'stopped', $11, $11, $12, $13)
          RETURNING *`,
         [
           loop.id,
@@ -46,6 +47,7 @@ export class PgLoopRepository implements LoopRepository {
           json(loop.executorConfig),
           loop.createdAt,
           loop.maxConcurrent ?? 1,
+          loop.restartPolicy ?? 'stop',
         ],
       );
       return toLoop(rows[0]);

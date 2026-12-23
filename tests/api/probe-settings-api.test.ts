@@ -28,7 +28,7 @@ async function createLoop(): Promise<string> {
   expect(res.status).toBe(201);
   return res.body.id as string;
 }
-const rows = async (loopId: string) => (await pool.query('SELECT * FROM loop_probes WHERE loop_id = $1', [loopId])).rows;
+const rows = async (loopId: string) => (await pool.query('SELECT p.*, l.restart_policy FROM loop_probes p JOIN loops l ON l.id = p.loop_id WHERE loop_id = $1', [loopId])).rows;
 const MISSING = '00000000-0000-4000-8000-000000000000';
 
 const body = {

@@ -139,8 +139,8 @@ export async function seedProbeState(
 
   const line = state === 'blocked' ? blockedLine(p.line) : (p.line as string);
   await db.query(
-    `INSERT INTO loop_probes (loop_id, command, claim, release, resources, lane_env, lane_base_port, restart_policy, state, last_line, last_probe_at)
-     VALUES ($1,$2,'[]','[]','[]','{}',NULL,'stop',$3,$4,$5)`,
+    `INSERT INTO loop_probes (loop_id, command, claim, release, resources, lane_env, lane_base_port, state, last_line, last_probe_at)
+     VALUES ($1,$2,'[]','[]','[]','{}',NULL,$3,$4,$5)`,
     [l.id, JSON.stringify(['node', 'probe.mjs']), state, line, pvTime(`18/10 ${p.at}`)],
   );
 

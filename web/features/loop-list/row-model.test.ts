@@ -21,7 +21,7 @@ const run = (over: Partial<RunDto> = {}): RunDto => ({
   ...over,
 });
 const loop = (over: Partial<LoopDto> = {}): LoopDto => ({
-  id: 'l1', name: 'Game pilot backlog', description: '', prompt: 'p', repo: FAKE_REPO, cron: '*/30 * * * *', timezone: TZ, timeoutSec: 1800, maxConcurrent: 1,
+  id: 'l1', name: 'Game pilot backlog', description: '', prompt: 'p', repo: FAKE_REPO, cron: '*/30 * * * *', timezone: TZ, timeoutSec: 1800, maxConcurrent: 1, restartPolicy: 'stop',
   executor: { kind: 'mock', config: {} }, status: 'active', nextRunAt: vn('2026-10-18T14:30:00'), version: 1,
   createdAt: NOW, updatedAt: NOW, archivedAt: null, iterations: 69, executionCount: 3, currentExecution: exec(),
   activeRun: run(), activeRuns: [run()], lastRun: run({ id: 'r0', iteration: 68, status: 'succeeded', startedAt: vn('2026-10-18T13:30:00') }),

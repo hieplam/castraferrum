@@ -317,6 +317,41 @@ describe('unknown path', () => {
   });
 });
 
+describe('restartPolicy - what a restart of the server does with an active loop', () => {
+  const stored = async (id: string) => (await pool.query('SELECT restart_policy FROM loops WHERE id = $1', [id])).rows[0].restart_policy;
+
+  it('create with resume -> 201, GET and the list return it, the DB has it; left empty -> stop', async () => {
+    const loop = await create({ restartPolicy: 'resume' });
+    expect(loop.restartPolicy).toBe('resume');
+    expect((await call('GET', `/api/loops/${loop.id}`)).body.restartPolicy).toBe('resume');
+    expect((await call('GET', '/api/loops')).body.items.map((l: Json) => l.restartPolicy)).toEqual(['resume']);
+    expect(await stored(loop.id)).toBe('resume');
+    const plain = await create({ name: 'default policy' });
+    expect([plain.restartPolicy, await stored(plain.id)]).toEqual(['stop', 'stop']);
+  });
+
+  it('PUT changes it; a PUT without it (the form of the web does not send it) keeps it', async () => {
+    const loop = await create();
+    const put = async (over: Json) => {
+      const { version } = (await call('GET', `/api/loops/${loop.id}`)).body;
+      const res = await call('PUT', `/api/loops/${loop.id}`, { ...loopBody({ name: loop.name, ...over }), version });
+      expect(res.status).toBe(200);
+      return [res.body.restartPolicy, await stored(loop.id)];
+    };
+    expect(await put({ restartPolicy: 'resume' })).toEqual(['resume', 'resume']);
+    expect(await put({ prompt: 'edited' })).toEqual(['resume', 'resume']);
+    expect(await put({ restartPolicy: 'stop' })).toEqual(['stop', 'stop']);
+  });
+
+  it('another word -> 400 VALIDATION_FAILED at the restartPolicy field, nothing written to the DB', async () => {
+    const res = await call('POST', '/api/loops', loopBody({ restartPolicy: 'always' }));
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_FAILED');
+    expect(res.body.error.details.issues).toEqual([expect.objectContaining({ field: 'restartPolicy', code: 'invalid' })]);
+    expect(await count('SELECT count(*) n FROM loops')).toBe(0);
+  });
+});
+
 describe('maxConcurrent - run at most N runs in parallel', () => {
   it('create with 3 -> 201 + GET returns 3 + DB max_concurrent = 3; PUT changes to 2; left empty -> 1; the loop returns activeRuns', async () => {
     const loop = await create({ maxConcurrent: 3 });

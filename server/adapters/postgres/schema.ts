@@ -58,6 +58,8 @@ export const loops = pgTable(
     overlapPolicy: text('overlap_policy').notNull().default('skip'),
     /** Max simultaneous `running` runs; trigger runs_max_concurrent_per_loop blocks the (N + 1)th run. */
     maxConcurrent: integer('max_concurrent').notNull().default(1),
+    /** What a restart of the server does with the active loop, with or without a probe (decision 45). */
+    restartPolicy: text('restart_policy').notNull().default('stop'),
     executorKind: text('executor_kind').notNull(),
     executorConfig: jsonb('executor_config').notNull().default({}),
     status: text('status').notNull(),
@@ -74,6 +76,7 @@ export const loops = pgTable(
     check('loops_timeout_range', sql`${t.timeoutSec} BETWEEN 60 AND 86400`),
     check('loops_overlap_policy', sql`${t.overlapPolicy} IN ('skip')`),
     check('loops_max_concurrent_range', sql`${t.maxConcurrent} BETWEEN 1 AND 10`),
+    check('loops_restart_policy', sql`${t.restartPolicy} IN ('stop','resume')`),
     check('loops_status', sql`${t.status} IN ('active','stopped')`),
     check('loops_archived_is_stopped', sql`${t.archivedAt} IS NULL OR ${t.status} = 'stopped'`),
     check('loops_next_run_only_active', sql`${t.status} = 'active' OR ${t.nextRunAt} IS NULL`),
@@ -201,7 +204,6 @@ export const loopProbes = pgTable(
     resources: jsonb('resources').notNull().default(sql`'[]'::jsonb`),
     laneEnv: jsonb('lane_env').notNull().default(sql`'{}'::jsonb`),
     laneBasePort: integer('lane_base_port'),
-    restartPolicy: text('restart_policy').notNull().default('stop'),
     /** Spec 2.14: the tokens that the runs of the loop can use. Null has no limit. */
     tokenBudget: bigint('token_budget', { mode: 'number' }),
     state: text('state').notNull().default('active'),
@@ -209,7 +211,6 @@ export const loopProbes = pgTable(
     lastProbeAt: ts('last_probe_at'),
   },
   (t) => [
-    check('loop_probes_restart_policy', sql`${t.restartPolicy} IN ('stop','resume')`),
     check(
       'loop_probes_state',
       sql`${t.state} IN ('active','waiting','blocked','held','budget_limited','complete','probe_failed')`,

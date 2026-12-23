@@ -1,3 +1,4 @@
+import type { RestartPolicy } from '../../shared/domain/goal-loop';
 import type { LoopStatus } from '../../shared/domain/run';
 
 export type LoopRecord = {
@@ -14,6 +15,8 @@ export type LoopRecord = {
   overlapPolicy: 'skip';
   /** Maximum number of `running` runs at once, 1–10. The DB itself blocks run N + 1 (trigger runs_max_concurrent_per_loop). */
   maxConcurrent: number;
+  /** What a restart of the server does with the loop while it is active. */
+  restartPolicy: RestartPolicy;
   executorKind: string;
   executorConfig: unknown;
   status: LoopStatus;
@@ -41,6 +44,8 @@ export type NewLoopRecord = {
   timeoutSec: number | null;
   /** Omitted = 1 (the column's DEFAULT). */
   maxConcurrent?: number;
+  /** Omitted = `stop` (the column's DEFAULT). */
+  restartPolicy?: RestartPolicy;
   executorKind: string;
   executorConfig: unknown;
   createdAt: Date;
@@ -48,7 +53,7 @@ export type NewLoopRecord = {
 
 /** Edit config / archive / restore. Run state changes go through ExecutionRepository.open/close and stopAll. */
 export type LoopPatch = Partial<
-  Pick<LoopRecord, 'name' | 'description' | 'prompt' | 'repoId' | 'cron' | 'timezone' | 'timeoutSec' | 'maxConcurrent' | 'executorKind' | 'executorConfig' | 'archivedAt'>
+  Pick<LoopRecord, 'name' | 'description' | 'prompt' | 'repoId' | 'cron' | 'timezone' | 'timeoutSec' | 'maxConcurrent' | 'restartPolicy' | 'executorKind' | 'executorConfig' | 'archivedAt'>
 > & { updatedAt: Date };
 
 export type LoopFilter = {

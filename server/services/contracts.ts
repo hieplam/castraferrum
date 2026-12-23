@@ -93,6 +93,8 @@ export type LoopInput = {
   timeoutSec?: number | null;
   /** Maximum parallel runs 1–10; omitted / `null` = 1. */
   maxConcurrent?: number | null;
+  /** Omitted = `stop` on create, and no change on edit: a client that does not know the field cannot switch it off. */
+  restartPolicy?: RestartPolicy;
   /** Defaults to `{ kind: 'mock' }`; missing `config` fields take the executor schema defaults. */
   executor?: { kind: string; config?: unknown };
 };
@@ -191,6 +193,8 @@ export type LoopView = {
   timeoutSec: number | null;
   /** Maximum parallel runs. */
   maxConcurrent: number;
+  /** What a restart of the server does with the loop while it is active. */
+  restartPolicy: RestartPolicy;
   executor: { kind: string; config: unknown };
   status: LoopStatus;
   /** `null` when stopped, and always for a loop with a probe. */

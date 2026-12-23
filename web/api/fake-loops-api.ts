@@ -69,6 +69,7 @@ export class FakeLoopsApi implements LoopsApi {
       timezone: 'Asia/Ho_Chi_Minh',
       timeoutSec: 1800,
       maxConcurrent: 1,
+      restartPolicy: 'stop',
       executor: { kind: 'mock', config: { durationSec: 10, failureRate: 0 } },
       status: 'stopped',
       nextRunAt: null,
@@ -431,6 +432,7 @@ function fromBody(body: LoopInputBody): Partial<LoopDetailDto> {
     timezone: body.timezone ?? 'Asia/Ho_Chi_Minh',
     timeoutSec: body.timeoutSec ?? null,
     maxConcurrent: body.maxConcurrent ?? 1,
+    ...(body.restartPolicy ? { restartPolicy: body.restartPolicy } : {}),
     executor: { kind: body.executor?.kind ?? 'mock', config: body.executor?.config ?? {} },
   };
 }

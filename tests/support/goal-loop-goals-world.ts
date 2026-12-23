@@ -108,8 +108,8 @@ export async function seedGoalRows(sp: TestApi, db: pg.Pool): Promise<{ path: st
     await insertLoop(id, name, 'A probe that failed');
     const budget = kind === 'budget_limited';
     await db.query(
-      `INSERT INTO loop_probes (loop_id, command, claim, release, resources, lane_env, lane_base_port, restart_policy, state, last_line, last_probe_at, token_budget)
-       VALUES ($1,$2,'[]','[]','[]','{}',NULL,'stop',$3,$4,$5,$6)`,
+      `INSERT INTO loop_probes (loop_id, command, claim, release, resources, lane_env, lane_base_port, state, last_line, last_probe_at, token_budget)
+       VALUES ($1,$2,'[]','[]','[]','{}',NULL,$3,$4,$5,$6)`,
       [id, JSON.stringify(['node', 'probe.mjs']), kind, budget ? null : why.replace(/^The probe stopped: /, ''), pvTime('18/10 13:30:00'), budget ? 1_200_000 : null],
     );
     if (budget) {

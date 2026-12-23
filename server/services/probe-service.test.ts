@@ -49,7 +49,9 @@ describe('ProbeService', () => {
       lastProbeAt: null,
     });
     expect(await probes.get(id)).toEqual(saved);
-    expect(k.db.probes.get(id)).toEqual(saved);
+    const { restartPolicy, ...row } = saved; // the policy is a field of the loop
+    expect(k.db.probes.get(id)).toEqual(row);
+    expect(k.db.loops.get(id)?.restartPolicy).toBe(restartPolicy);
   });
 
   it('save: a second save replaces the settings and keeps one row', async () => {

@@ -159,8 +159,8 @@ describe('GET /api/loops/:id/goals', { timeout: 60_000 }, () => {
     const other = await world({ [MANIFEST]: manifestText(['G1']) });
     const probe = (id: string, state: string, line: string | null) =>
       pool.query(
-        `INSERT INTO loop_probes (loop_id, command, claim, release, resources, lane_env, lane_base_port, restart_policy, state, last_line, last_probe_at)
-         VALUES ($1,'["node","probe.mjs"]','[]','[]','[]','{}',NULL,'stop',$2,$3,$4)`,
+        `INSERT INTO loop_probes (loop_id, command, claim, release, resources, lane_env, lane_base_port, state, last_line, last_probe_at)
+         VALUES ($1,'["node","probe.mjs"]','[]','[]','[]','{}',NULL,$2,$3,$4)`,
         [id, state, line, at(0)],
       );
     const failed = await server.app.inject({ method: 'POST', url: '/api/loops', payload: loopBody({ repoId, name: 'Nightly health check' }) });
