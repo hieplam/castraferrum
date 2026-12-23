@@ -851,8 +851,8 @@ Ratchet: none (new behaviour; documentation).
 Three faults that the agent acceptance of OT9 found on main 9c3bb68, fixed on one branch from main add3db2. Linux, Node 26. The lane
 database was `loops_ot9_defects_test` and the e2e port 7291. The name of the machine is replaced by `my-computer` in every output.
 
-**The pull request is not merged.** It adds a toast text and two wrap rules that the owner has not seen, and it changes the hash of the
-preview sources. `design/APPROVED.md` has no entry for it yet, so three checks fail (below).
+It adds a toast text and two wrap rules and changes the hash of the preview sources, so it waited for the owner. The results under
+"Green" are those from before the approval, when three checks failed for the missing entry only.
 
 ### Red
 
@@ -885,7 +885,7 @@ npx playwright test tests/e2e/terminal.spec.ts        14 passed
 npx vitest run --project api tests/api/terminal-api.test.ts   12 passed
 ```
 
-Each step of `npm run verify`, one by one, on commit dca2cb2:
+Each step of `npm run verify`, one by one, before the approval and before the rebase:
 
 | Step | Result |
 |---|---|
@@ -900,7 +900,7 @@ Each step of `npm run verify`, one by one, on commit dca2cb2:
 | `phone:check -- --max 0` | `phone overflow: 0/12` |
 | `uc-coverage -- --min 43` | `44/44` |
 
-To see that the visual tests fail for that reason only, a throwaway worktree of commit dca2cb2 ran them with the guard changed to
+To see that the visual tests fail for that reason only, a throwaway worktree of the same commit ran them with the guard changed to
 a warning (`tests/visual/ds/kit.ts`, not committed, the worktree removed): `89 passed`, `"pairs": 332, "worstRatio": 0.00059`
 (limit 0.001). This is a measurement, not an approval.
 
@@ -927,5 +927,11 @@ a warning (`tests/visual/ds/kit.ts`, not committed, the worktree removed): `89 p
 - `TERMINAL_NOT_AVAILABLE` keeps its code; Custom with no launcher adds `details.reason: "noLauncher"` (docs/API.md).
 - The e2e case of 569 runs on Linux only: Windows always has Command Prompt and macOS always has Terminal.
 - A follow-up outside the epic: at 320 px the chosen value of the Terminal app list is cut off (castraferrum#576).
+
+### After the approval
+
+The owner answered "Approved as shown" on 2026-12-23; `design/APPROVED.md` has the entry. The branch was then rebased on main
+bde1095, which has the per-pixel colour threshold 0.05 of the visual tests (castraferrum#580), with no conflict. The hash of the
+preview sources stayed the same. The full `npm run verify` on the rebased head is reported in pull request 577.
 
 Ratchet: none (new behaviour).
