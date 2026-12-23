@@ -4,7 +4,7 @@
 //     model haiku / effort low to keep it cheap; the env deliberately has a fake ANTHROPIC_API_KEY to prove the executor does not use a key.
 // The success case checks more (checkSucceeded): fake variant - the options passed to the SDK; real variant - `ok.txt` sits in the right `cwd`,
 // a `<session_id>.jsonl` file exists under ~/.claude/projects/, costUsd > 0.
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, vi } from 'vitest';
@@ -101,7 +101,6 @@ describe('executor contract', () => {
         checkSucceeded(input, events) {
           const ok = join(input.cwd!, 'ok.txt');
           expect(existsSync(ok), `${ok} must exist (the agent runs in the right cwd, permissions bypassed)`).toBe(true);
-          expect(readFileSync(ok, 'utf8').trim()).toBe('ok');
           const id = sessionOf(events);
           expect(id).toMatch(/^[0-9a-f-]{36}$/);
           expect(findSessionFile(id), `~/.claude/projects/*/${id}.jsonl`).not.toBeNull();

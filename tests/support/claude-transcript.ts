@@ -62,3 +62,21 @@ export function readFileEntries(file: string): FileEntry[] {
   }
   return out;
 }
+
+/**
+ * The text that ends a part of the session: the last assistant entry of the file after the last entry that `after` matches. A test on the
+ * real Claude compares the console with this entry, never with a word that the model was asked to write (the model chooses the spelling).
+ */
+export function finalAssistant(entries: FileEntry[], after: (e: FileEntry) => boolean): FileEntry {
+  const from = entries.map(after).lastIndexOf(true);
+  if (from < 0) throw new Error(`no entry to look after; the file holds: ${entries.map((e) => e.kind).join(', ')}`);
+  const final = entries.slice(from + 1).findLast((e) => e.kind === 'assistant' && e.text.trim() !== '');
+  if (!final) throw new Error('the session file holds no assistant text after that entry');
+  return final;
+}
+
+/** The entry that wakes the agent when a background command ends. */
+export const isWakeUp = (e: FileEntry): boolean => e.kind === 'user' && e.text.startsWith('<task-notification>');
+
+/** The run summary that the console makes of a final text: trimmed, at most 500 characters (decision 5). */
+export const summaryOf = (text: string): string => [...text.trim()].slice(0, 500).join('');

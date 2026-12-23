@@ -4,14 +4,15 @@
 // opens a real Claude Code process with the login already on the machine (subscription plan), haiku / effort low, a few cents per case at the estimated price.
 //   LC_REAL_CLAUDE=1 npx vitest run --project unit server/adapters/executors/claude/claude-agent-executor.real.test.ts
 // The child process env drops every CLAUDE* variable of the parent session (the real console does not have them - restart-console.ps1 filters them too), except
-// CLAUDE_CONFIG_DIR. The test does not rely on a file written by the background command (an orphaned background command can still write it): it relies on the summary AFTER
-// the wake-up, the duration, and the last line of the transcript `<session_id>.jsonl` - `cost-state` is only there when the process EXITS cleanly on its own.
+// CLAUDE_CONFIG_DIR. The test does not rely on a file written by the background command (an orphaned background command can still write it): it relies on the summary (the final text of the transcript AFTER
+// the wake-up), the duration, and the last line of the transcript `<session_id>.jsonl` - `cost-state` is only there when the process EXITS cleanly on its own.
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { ExecutionEvent, ExecutionInput } from '../../../ports/executor';
+import { finalAssistant, isWakeUp, readFileEntries, summaryOf } from '../../../../tests/support/claude-transcript';
 import { ClaudeAgentExecutor, cleanupMessage, type ClaudeAgentExecutorOptions } from './claude-agent-executor';
 
 const REAL = process.env.LC_REAL_CLAUDE === '1';
@@ -79,8 +80,8 @@ describe.skipIf(!REAL)('ClaudeAgentExecutor on real Claude Code - background tas
 
       expect(r.sessions, 'exactly one session event').toHaveLength(1);
       expect(r.result.outcome).toBe('succeeded');
-      expect(r.result.summary, 'the summary is the text after the wake-up, not "STILL WAITING"').toContain('ALL DONE');
-      expect(r.result.summary, 'with the output of the background command').toContain(token);
+      const final = finalAssistant(readFileEntries(findSessionFile(sessionId)), isWakeUp);
+      expect(r.result.summary, 'the summary is the final text after the wake-up').toBe(summaryOf(final.text));
       expect(r.result.costUsd).toBeGreaterThan(0);
       expect(r.elapsedMs, 'the turn waits until the background command finishes (sleep 20)').toBeGreaterThanOrEqual(20_000);
       expect(r.logs).toEqual([`Start round #1 · session ${sessionId}`, expect.stringMatching(/^End · Success · [$]\d/)]);
@@ -110,8 +111,7 @@ describe.skipIf(!REAL)('ClaudeAgentExecutor on real Claude Code - background tas
       expect(r.result.outcome).toBe('failed');
       expect(r.result.error).toMatch(/^Waited more than 20 seconds for background tasks - stopped: .+/);
       // Over the ceiling: the console stops the tasks then sends the cleanup message - after `stopTask` Claude Code does not wake the agent itself
-      // (measured 20/10/2026). The summary is the reply of the cleanup turn, no longer the "STILL WAITING" of result #1.
-      expect(r.result.summary, 'summary = the reply of the cleanup turn').toContain('CLEANED UP');
+      // (measured 20/10/2026). The summary is the reply of the cleanup turn (checked against the transcript below), no longer that of result #1.
       expect(r.result.costUsd).toBeGreaterThan(0);
       expect(r.elapsedMs, 'not earlier than the ceiling').toBeGreaterThanOrEqual(20_000);
       expect(r.elapsedMs, 'ceiling + 120 seconds').toBeLessThan(20_000 + 120_000);
@@ -124,6 +124,8 @@ describe.skipIf(!REAL)('ClaudeAgentExecutor on real Claude Code - background tas
       const error = String(r.result.error);
       const stopped = error.slice(error.indexOf(STOPPED_MARK) + STOPPED_MARK.length).split(', ');
       expect(userTexts(lines).filter((t) => t === cleanupMessage(20_000, stopped)), 'exactly one cleanup message, with the spec wording').toHaveLength(1);
+      const reply = finalAssistant(readFileEntries(findSessionFile(sessionId)), (e) => e.kind === 'user' && e.text === cleanupMessage(20_000, stopped));
+      expect(r.result.summary, 'summary = the reply of the cleanup turn').toBe(summaryOf(reply.text));
       expect(lines.at(-1)?.type, 'the process exited cleanly (not killed)').toBe('cost-state');
     },
     TEST_TIMEOUT,
