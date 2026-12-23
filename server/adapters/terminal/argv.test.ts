@@ -29,7 +29,7 @@ describe('launchArgv, one snapshot for each app', () => {
   it.each(['pwsh', 'powershell'] as const)('%s: start opens its window, and the command is encoded', (app) => {
     expect(launch(app, { cwd: WINDOWS })).toEqual({
       file: 'cmd.exe',
-      args: ['/d', '/c', 'start', '', `${app}.exe`, '-NoExit', '-EncodedCommand', encoded(COMMAND)],
+      args: ['/d', '/c', 'start', 'Castraferrum session', `${app}.exe`, '-NoExit', '-EncodedCommand', encoded(COMMAND)],
       cwd: WINDOWS,
       waitForExit: false,
     });
@@ -40,7 +40,7 @@ describe('launchArgv, one snapshot for each app', () => {
   it('cmd: start opens its window; the command as it is, in the outer quotes that cmd removes', () => {
     expect(launch('cmd', { cwd: WINDOWS })).toEqual({
       file: 'cmd.exe',
-      args: ['/d', '/c', 'start', '""', 'cmd.exe', '/K', '^"claude --resume 55418851-0c1d-4b7e-9f2a-3e6d0b1c89d3; echo ^"done^"^"'],
+      args: ['/d', '/c', 'start', '"Castraferrum session"', 'cmd.exe', '/K', '^"claude --resume 55418851-0c1d-4b7e-9f2a-3e6d0b1c89d3; echo ^"done^"^"'],
       cwd: WINDOWS,
       waitForExit: false,
       verbatim: true,

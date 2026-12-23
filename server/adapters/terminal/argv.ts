@@ -46,8 +46,14 @@ export function cmdEscape(text: string): string {
 const powershellArgs = (command: string): string[] => ['-NoExit', '-EncodedCommand', Buffer.from(command, 'utf16le').toString('base64')];
 
 /**
+ * The title of a window that `start` opens. `start` reads its first argument as a title only when it has quotes, and Node adds them only
+ * for a space. An empty title makes cmd print "Not enough memory resources are available to process this command." after the command.
+ */
+const TITLE = 'Castraferrum session';
+
+/**
  * A console program in a window of its own. Node starts a detached child with no console at all, and a shell with no console ends at
- * once, so `start` of cmd makes the window. The empty argument is the title that `start` reads first.
+ * once, so `start` of cmd makes the window.
  */
 const NEW_WINDOW = ['/d', '/c', 'start'];
 
@@ -65,10 +71,10 @@ export function launchArgv(app: TerminalAppId, { cwd, command, launcher, innerSh
       return start('wt.exe', '-w', 'new', '-d', wt(cwd), `${innerShell}.exe`, ...powershellArgs(command));
     case 'pwsh':
     case 'powershell':
-      return start('cmd.exe', ...NEW_WINDOW, '', `${app}.exe`, ...powershellArgs(command));
+      return start('cmd.exe', ...NEW_WINDOW, TITLE, `${app}.exe`, ...powershellArgs(command));
     case 'cmd':
       // Node writes a " as \", which cmd does not know. The inner cmd removes the first and the last quote and runs the rest as it is.
-      return { ...start('cmd.exe', ...NEW_WINDOW, '""', 'cmd.exe', '/K', cmdEscape(`"${command}"`)), verbatim: true };
+      return { ...start('cmd.exe', ...NEW_WINDOW, `"${TITLE}"`, 'cmd.exe', '/K', cmdEscape(`"${command}"`)), verbatim: true };
     case 'terminal':
       return osascript('tell application "Terminal"', 'activate', `do script ${inRepo()}`, 'end tell');
     case 'iterm':

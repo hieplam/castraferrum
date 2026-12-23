@@ -55,8 +55,8 @@ terminal setting has to live on the server, because the server reads it.
 >
 > - `wt`: `wt.exe -w new -d <repo> <pwsh or powershell>.exe -NoExit -EncodedCommand <cmd in Base64 of UTF-16LE>`. Windows Terminal
 >   builds a new command line from its arguments and loses the quotes of `<cmd>`.
-> - `pwsh`, `powershell`: `cmd.exe /d /c start "" <exe> -NoExit -EncodedCommand <cmd in Base64 of UTF-16LE>`.
-> - `cmd`: `cmd.exe /d /c start "" cmd.exe /K "<cmd>"`, with `^` before each character that the outer `cmd` would act on.
+> - `pwsh`, `powershell`: `cmd.exe /d /c start "Castraferrum session" <exe> -NoExit -EncodedCommand <cmd in Base64 of UTF-16LE>`.
+> - `cmd`: `cmd.exe /d /c start "Castraferrum session" cmd.exe /K "<cmd>"`, with `^` before each character that the outer `cmd` would act on.
 >
 > The sentence of D8 "On Windows a detached child gets its own console window" is wrong: such a child has no console, and a shell
 > with no console ends at once. `start` opens the window. A custom launcher (D7) still starts with no shell, so on Windows it has to be
