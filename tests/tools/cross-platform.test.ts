@@ -93,9 +93,11 @@ describe('the verdict of the terminal check', () => {
     expect(verdict.text).toContain(text);
   });
 
-  it('a refused Automation permission is not proven, any other error fails', () => {
+  it('a refused Automation permission, or a question that nobody answers, is not proven; any other error fails', () => {
     expect(judge(failed('automationDenied'), want).ok).toBeNull();
-    expect(judge(failed('exited'), want)).toEqual({ ok: false, text: '502 TERMINAL_FAILED, reason exited: m' });
+    expect(judge({ ...failed('timeout'), asked: true }, want).ok).toBeNull();
+    expect(judge(failed('timeout'), want).ok).toBe(false);
+    expect(judge({ ...failed('exited'), asked: true }, want)).toEqual({ ok: false, text: '502 TERMINAL_FAILED, reason exited: m' });
   });
 
   it('each app gets a command with a quote and one with a semicolon, and cmd gets no second command', () => {

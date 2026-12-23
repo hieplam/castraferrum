@@ -11,10 +11,10 @@ on:
   workflow_dispatch:
     inputs:
       system:
-        # "both" is the first two. GitHub cancels a job that waits 15 minutes for a macos-latest runner; the Intel image has a pool of its own.
+        # GitHub cancels a job that waits 15 minutes for a macOS runner. Then start that system again alone.
         description: The runner image
         type: choice
-        options: [both, windows-latest, macos-latest, macos-15-intel]
+        options: [both, windows-latest, macos-latest]
         default: both
       part:
         description: What to run

@@ -46,12 +46,19 @@ export function commandsOf(app, node, proof, fileOf) {
   return cases;
 }
 
-/** Says whether one open did what goal G1 of the spec promises. `ok: null` = macOS refused the Automation permission, as spec D8 maps it. */
-export function judge({ app, status, body, proof, shellStays }, want) {
+/**
+ * Says whether one open did what goal G1 of the spec promises. `ok: null` = not provable here: macOS lets the console control the app only
+ * after a person allows it. It answered that at once (automationDenied, spec D8), or its question was still open when the limit of 10
+ * seconds came (`asked`: the log of the system says that it asked).
+ */
+export function judge({ app, status, body, proof, shellStays, asked = false }, want) {
   if (status !== 200) {
     const { code, message, details } = body?.error ?? {};
     const text = `${status} ${code}${details?.reason ? `, reason ${details.reason}` : ''}: ${message}`;
-    return { ok: status === 502 && code === 'TERMINAL_FAILED' && details?.reason === 'automationDenied' ? null : false, text };
+    const failed = status === 502 && code === 'TERMINAL_FAILED';
+    if (failed && details?.reason === 'automationDenied') return { ok: null, text };
+    if (failed && details?.reason === 'timeout' && asked) return { ok: null, text: `${text}. macOS asked a person to allow the control of the app, and a runner has no person` };
+    return { ok: false, text };
   }
   if (proof === null) return { ok: false, text: `200, and no proof file after ${PROOF_LIMIT_MS / 1000} s` };
   const wrong = [];
@@ -165,6 +172,18 @@ function takePicture(file) {
   }
 }
 
+/** The lines in which the privacy service of macOS says, since `since`, that it asks a person about the control of an app. */
+function automationPrompts(since) {
+  if (process.platform !== 'darwin') return [];
+  const start = `@${Math.floor(since / 1000)}`;
+  try {
+    const log = execFileSync('log', ['show', '--style', 'compact', '--start', start, '--predicate', 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "kTCCServiceAppleEvents"'], { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+    return log.split('\n').filter((line) => /prompt/i.test(line));
+  } catch (err) {
+    return [`log show failed: ${String(err.stderr || err.message).trim()}`];
+  }
+}
+
 async function ensureDatabase(url) {
   const target = new URL(url);
   const name = target.pathname.slice(1);
@@ -207,6 +226,7 @@ async function main() {
       for (const { name, command, text } of commandsOf(app.id, process.execPath, PROOF, (n) => join(OUT, `${app.id}-${n}.json`))) {
         const launcher = app.id === 'custom' ? (values.launcher ?? customLauncher(process.platform)) : '';
         await need(real.api('PUT', '/api/settings/terminal', { app: app.id, command, launcher }), 200, `settings for ${app.id}`);
+        const since = Date.now();
         const answer = await real.api('POST', `/api/runs/${run.id}/terminal`);
         const file = join(OUT, `${app.id}-${name}.json`);
         for (const end = Date.now() + PROOF_LIMIT_MS; answer.status === 200 && !existsSync(file) && Date.now() < end; ) await sleep(200);
@@ -216,9 +236,10 @@ async function main() {
         const picture = takePicture(join(OUT, `${app.id}-${name}.png`));
         // The shell of the window that this check opened. A launcher can start the command with no shell between; then the parent is the console.
         if (shellStays && proof.shellPid !== real.pid && proof.shellPid !== process.pid && proof.shellPid > 1) process.kill(proof.shellPid);
-        const verdict = judge({ app: app.id, ...answer, proof, shellStays }, { folder, sessionId: run.sessionId, text });
+        const prompts = answer.status === 200 ? [] : automationPrompts(since);
+        const verdict = judge({ app: app.id, ...answer, proof, shellStays, asked: prompts.some((line) => /kTCCServiceAppleEvents/.test(line)) }, { folder, sessionId: run.sessionId, text });
         rows.push({ app: app.label, name, ...verdict });
-        appendFileSync(join(OUT, 'opens.jsonl'), `${JSON.stringify({ app: app.id, name, command, launcher, answer, proof, shellStays, picture, verdict })}\n`);
+        appendFileSync(join(OUT, 'opens.jsonl'), `${JSON.stringify({ app: app.id, name, command, launcher, answer, proof, shellStays, prompts, picture, verdict })}\n`);
         console.log(`${verdict.ok === false ? 'FAIL' : verdict.ok ? 'ok  ' : 'n/a '} ${app.id} ${name}: ${verdict.text} (picture ${picture})`);
       }
     }

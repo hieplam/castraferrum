@@ -44,6 +44,8 @@ may only move in the good direction. The pull request template asks which compon
    first because the e2e server serves `dist/web`. CI also runs `npm run audit:ratchet`, which fails when `npm audit`
    counts a critical, high or moderate vulnerability; run it after a change of a dependency (it needs the network, so `verify`
    does not run it).
+   Windows and macOS: `gh workflow run cross-platform.yml --ref <branch>` runs the steps of `verify` and opens each real
+   terminal app on hosted runners. It starts only by hand; its summary names the tests that no hosted runner can run.
 5. Open a pull request with a `## Verify` section that states the red command and output, the green command and
    output, and why an empty implementation would fail it. Squash-merge when green.
 
