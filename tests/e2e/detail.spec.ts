@@ -7,6 +7,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import pg from 'pg';
 import { databaseUrl, loadDotEnv } from '../../server/config';
 import { ensureTestRepo } from '../support/test-repo';
+import { clockClearOfAHalfHourMark } from '../support/half-hour';
 import { t } from '../support/ui-text';
 import { executionRows, gotoApp, loopRowOnList, runHistory } from '../support/ui';
 
@@ -183,6 +184,7 @@ test.describe('loop detail · execution · run', () => {
 
   test('UC-06: run history paginates by cursor - every page in DB order, total right', { tag: '@UC-06' }, async ({ page, request }) => {
     const loop = await createLoop(request, 'UC-06 pagination', { durationSec: 1 });
+    await clockClearOfAHalfHourMark(request, page);
     expect((await call(request, 'POST', `/api/loops/${loop.id}/start`)).status).toBe(200);
     expect((await call(request, 'POST', `/api/loops/${loop.id}/stop`)).status).toBe(200);
     // 27 old runs (3 skipped) written straight into the execution just closed, times in the past 1 minute apart.
@@ -389,6 +391,7 @@ test.describe('loop detail · execution · run', () => {
 
   test('UC-31: the ↳ line under every run = the first line of runs.summary (cap 80, "…" when text remains) in the run history and the execution runs; skipped and worked runs differ right on the line; no summary -> —', { tag: '@UC-31' }, async ({ page, request }) => {
     const loop = await createLoop(request, 'UC-31 summary on the run row', { durationSec: 1 });
+    await clockClearOfAHalfHourMark(request, page);
     expect((await call(request, 'POST', `/api/loops/${loop.id}/start`)).status).toBe(200);
     expect((await call(request, 'POST', `/api/loops/${loop.id}/stop`)).status).toBe(200);
     const [exec] = await rows<{ id: string }>('SELECT id FROM loop_executions WHERE loop_id = $1', [loop.id]);
