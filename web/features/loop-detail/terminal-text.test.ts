@@ -24,14 +24,13 @@ describe('openTerminalFailure (open-in-terminal spec D10)', () => {
   });
 
   // source: the toast of every other refused action of the app (toast.failed with error.<code>)
-  it.each(['RUN_NOT_ENDED', 'RUN_HAS_NO_SESSION', 'RUN_NOT_FOUND', 'NETWORK'] as const)('%s reads as any other refused action', (code) => {
+  it.each(['RUN_NOT_ENDED', 'RUN_HAS_NO_SESSION', 'RUN_NOT_FOUND', 'INTERNAL_ERROR', 'NETWORK'] as const)('%s reads as any other refused action', (code) => {
     expect(refused(code)).toBe(t('toast.failed', { msg: t(`error.${code}`) }));
   });
 
   it('a code or a reason with no text, and an error that is no answer of the server, fall back to NETWORK', () => {
     const network = t('toast.failed', { msg: t('error.NETWORK') });
-    expect(refused('INTERNAL_ERROR')).toBe(network); // assumed: the fallback of the sign-in page (SignInView)
+    expect(refused('A_CODE_OF_A_NEWER_SERVER' as UiErrorCode)).toBe(network); // assumed: the fallback of the sign-in page (SignInView)
     expect(openTerminalFailure(t, new TypeError('x'))).toBe(network); // assumed: the same
-    expect(refused('A_CODE_OF_A_NEWER_SERVER' as UiErrorCode)).toBe(network); // assumed: the same
   });
 });
