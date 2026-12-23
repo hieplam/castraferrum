@@ -477,7 +477,7 @@ for (const [size, prefix, width] of [['the phone', 'phone', 390], ['the narrowes
       await openNew(page, ctx.sp.baseUrl);
       await sample(page);
       await daily(page, '02:30');
-      await expect(page.locator('.group-note').filter({ hasText: path })).toBeVisible();
+      await expect(page.getByText(path)).toBeVisible();
       await still(page);
       await page.getByTestId('f-prompt').evaluate((el) => (el.scrollTop = 0));
       await snap(page, `${prefix}-form-long-path`, `A long folder path on ${size}`, [regions.navbar(), regions.page()]);

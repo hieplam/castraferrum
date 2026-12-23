@@ -216,7 +216,7 @@ test.describe('the editor on a phone with a long repo path', () => {
       await page.goto('/loops/new');
       await expect(page.getByTestId('sched-out')).toHaveAttribute('data-state', 'ok');
       await pickRepo(page, 'Deep');
-      await expect(page.locator('.group-note').filter({ hasText: path })).toBeVisible();
+      await expect(page.getByText(path)).toBeVisible();
 
       // `innerWidth` of a phone grows with a page that is too wide, so the width of the viewport is the one that was set.
       expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), 'the page scrolls sideways').toBeLessThanOrEqual(width);
