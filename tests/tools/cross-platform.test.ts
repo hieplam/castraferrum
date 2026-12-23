@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEFT_OUT, runnerCommand, summarize, verifySteps } from '../../scripts/cross-platform/steps.mjs';
-import { commandsOf, judge } from '../../scripts/cross-platform/terminal-check.mjs';
+import { commandsOf, judge, questionsIn } from '../../scripts/cross-platform/terminal-check.mjs';
 
 type Step = { name: string; command: string };
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -98,6 +98,15 @@ describe('the verdict of the terminal check', () => {
     expect(judge({ ...failed('timeout'), asked: true }, want).ok).toBeNull();
     expect(judge(failed('timeout'), want).ok).toBe(false);
     expect(judge({ ...failed('exited'), asked: true }, want)).toEqual({ ok: false, text: '502 TERMINAL_FAILED, reason exited: m' });
+  });
+
+  it('reads the open question of macOS from its privacy log, and no question from an answer that is stored', () => {
+    // source: privacy.log of https://github.com/hieplam/castraferrum/actions/runs/51357695130, where the question was on the screen
+    const line = '2026-12-23 15:16:44.884 I  tccd[353:51e01] [com.apple.TCC:access] Handling access request: kTCCServiceAppleEvents:<private>:com.apple.Terminal, default_allow: 0, authValue: 1,';
+    const other = '2026-12-23 15:16:44.884 I  tccd[353:51e01] [com.apple.TCC:access] allowed_by_policy for kTCCServiceAppleEvents is False because: Default not allowed.';
+    expect(questionsIn(`${other}\n${line}\n`)).toEqual([line]);
+    expect(questionsIn(line.replace('authValue: 1', 'authValue: 0'))).toEqual([]); // assumed: 0 is a stored refusal
+    expect(questionsIn(line.replace('authValue: 1', 'authValue: 2'))).toEqual([]); // assumed: 2 is a stored permission
   });
 
   it('each app gets a command with a quote and one with a semicolon, and cmd gets no second command', () => {

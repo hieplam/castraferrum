@@ -173,16 +173,19 @@ function takePicture(file) {
 }
 
 /**
- * The lines in which the privacy service of macOS says, since `since`, that it asks a person about the control of an app. `log show` leaves
- * out the levels info and debug unless it is asked for them. Every line about this permission goes to `file`.
+ * The lines of the privacy log of macOS that say that it asks a person about the control of an app: a request for Apple events whose stored
+ * answer is 1 (unknown). 0 is a refusal and 2 a permission, and then macOS answers at once.
  */
-function automationPrompts(since, file) {
+export const questionsIn = (log) => log.split('\n').filter((line) => /Handling access request: kTCCServiceAppleEvents:.*\bauthValue: 1\b/.test(line));
+
+/** The questions since `since`. `log show` leaves out the level info unless it is asked for. Every line about this permission goes to `file`. */
+function automationQuestions(since, file) {
   if (process.platform !== 'darwin') return [];
   const args = ['show', '--info', '--debug', '--style', 'compact', '--start', `@${Math.floor(since / 1000)}`, '--predicate', 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "kTCCServiceAppleEvents"'];
   try {
     const text = execFileSync('log', args, { encoding: 'utf8', timeout: 120_000, maxBuffer: 256 * 1024 * 1024 });
     writeFileSync(file, text);
-    return text.split('\n').filter((line) => /kTCCServiceAppleEvents/.test(line) && /prompt/i.test(line));
+    return questionsIn(text);
   } catch (err) {
     writeFileSync(file, String(err.stderr || err.message));
     return [];
@@ -242,10 +245,10 @@ async function main() {
         const picture = takePicture(join(OUT, `${app.id}-${name}.png`));
         // The shell of the window that this check opened. A launcher can start the command with no shell between; then the parent is the console.
         if (shellStays && proof.shellPid !== real.pid && proof.shellPid !== process.pid && proof.shellPid > 1) process.kill(proof.shellPid);
-        const prompts = answer.status === 200 ? [] : automationPrompts(since, join(OUT, 'privacy.log'));
-        const verdict = judge({ app: app.id, ...answer, proof, shellStays, asked: prompts.length > 0 }, { folder, sessionId: run.sessionId, text });
+        const questions = answer.status === 200 ? [] : automationQuestions(since, join(OUT, 'privacy.log'));
+        const verdict = judge({ app: app.id, ...answer, proof, shellStays, asked: questions.length > 0 }, { folder, sessionId: run.sessionId, text });
         rows.push({ app: app.label, name, ...verdict });
-        appendFileSync(join(OUT, 'opens.jsonl'), `${JSON.stringify({ app: app.id, name, command, launcher, answer, proof, shellStays, prompts, picture, verdict })}\n`);
+        appendFileSync(join(OUT, 'opens.jsonl'), `${JSON.stringify({ app: app.id, name, command, launcher, answer, proof, shellStays, questions, picture, verdict })}\n`);
         console.log(`${verdict.ok === false ? 'FAIL' : verdict.ok ? 'ok  ' : 'n/a '} ${app.id} ${name}: ${verdict.text} (picture ${picture})`);
       }
     }
