@@ -1,12 +1,14 @@
 /// <reference lib="dom" />
-// E2E of the Terminal group of Settings (open-in-terminal plan OT5; goals G2 and G4; spec D3, D7, D13) and of the Resume command of
-// a loop in the editor and the loop's settings (plan OT6; goal G3; spec D4): the real build, a real server that the test stops and
-// starts again, and the real routes. The server detects the apps of its own platform, so the test picks one app of that platform
-// and puts fake programs for the detection on the server's `PATH`.
-// No test opens a terminal: nothing here presses Open in terminal, and no loop here is started.
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+// E2E of the Terminal group of Settings (open-in-terminal plan OT5; goals G2 and G4; spec D3, D7, D13), of the Resume command of
+// a loop in the editor and the loop's settings (plan OT6; goal G3; spec D4) and of Open in terminal on the run page (plan OT7,
+// UC-44; goals G1, G3 and G5; spec D9, D10): the real build, a real server that the test stops and starts again, and the real
+// routes. The server detects the apps of its own platform, so the test picks one app of that platform and puts fake programs for
+// the detection on the server's `PATH`.
+// No test opens a terminal and no Claude runs: the server has the fake launcher (tests/support/fake-terminal.mjs, spec D11), and
+// the runs of UC-44 come from the fake Claude (a repo folder named lc-fake-claude-*), which gives a real session id.
+import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
+import { basename, delimiter, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ServerProcess } from '../support/server-process';
 import { ensureTestRepo } from '../support/test-repo';
@@ -30,6 +32,9 @@ type Settings = { app: string; command: string; launcher: string; host: string; 
 
 let sp: ServerProcess;
 let bin: string;
+/** The repo folder of the runs of UC-44, and the file that the fake terminal writes to. */
+let fakeRepo: string;
+let terminalLog: string;
 
 test.beforeAll(async () => {
   bin = mkdtempSync(join(tmpdir(), 'lc-fake-terminals-'));
@@ -37,14 +42,19 @@ test.beforeAll(async () => {
     writeFileSync(join(bin, name), '');
     chmodSync(join(bin, name), 0o755);
   }
-  sp = await ServerProcess.launch({ env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` } });
+  fakeRepo = realpathSync.native(mkdtempSync(join(tmpdir(), 'lc-fake-claude-'))); // the console stores the real path
+  terminalLog = join(bin, 'terminal.jsonl');
+  sp = await ServerProcess.launch({
+    env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}`, LOOPS_TERMINAL_LAUNCHER: 'tests/support/fake-terminal.mjs', FAKE_TERMINAL_LOG: terminalLog, FAKE_TERMINAL_FAIL: '' },
+  });
 });
 test.afterAll(async () => {
   await sp?.stop();
-  if (bin) rmSync(bin, { recursive: true, force: true });
+  for (const dir of [bin, fakeRepo]) if (dir) rmSync(dir, { recursive: true, force: true });
 });
 test.beforeEach(async () => {
   expect((await sp.api('POST', '/api/__test/reset')).status).toBe(204);
+  rmSync(terminalLog, { force: true });
 });
 
 const stored = async () => (await sp.api<Settings>('GET', '/api/settings/terminal')).body;
@@ -332,4 +342,116 @@ test('editor: the Resume command field still works when the settings of the serv
   await field.fill(VERBOSE);
   await saveLoop(page, id);
   expect(await commandOf(id)).toBe(VERBOSE);
+});
+
+// ── Open in terminal on the run page (OT7, UC-44; goals G1, G3 and G5) ───────────────────
+
+/** An app that the server can start on every machine (spec D5), with a launcher that names the folder and the command. */
+const CUSTOM = { app: 'custom', launcher: 'mytty --cwd {cwd} -e {command}' };
+
+/** What the fake terminal got, one entry for each window that would have opened. */
+const windows = (): unknown[] => {
+  try {
+    return readFileSync(terminalLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as unknown);
+  } catch {
+    return [];
+  }
+};
+/** The window of one command: the argv of the launcher above, started in the repo folder. */
+const windowOf = (command: string) => ({ app: 'custom', argv: ['mytty', '--cwd', fakeRepo, '-e', command], cwd: fakeRepo });
+
+type Run = { id: string; loopId: string; status: string; sessionId: string | null };
+
+/** Starts a Claude loop in `fakeRepo` and gives its first run once it has a session, and has ended unless `running`. */
+async function claudeRun(opts: { resumeCommand?: string; running?: boolean } = {}): Promise<Run> {
+  const repos = (await sp.api<{ items: { id: string; path: string }[] }>('GET', '/api/repos')).body.items;
+  const repoId = repos.find((r) => r.path === fakeRepo)?.id ?? (await sp.api<{ id: string }>('POST', '/api/repos', { path: fakeRepo, name: basename(fakeRepo) })).body.id;
+  const loop = await sp.api<Loop>('POST', '/api/loops', {
+    repoId,
+    name: `Terminal loop ${opts.resumeCommand ? 'own' : opts.running ? 'running' : 'default'}`,
+    prompt: opts.running ? '[soak:600]' : 'go',
+    cron: '0 0 1 1 *',
+    timezone: 'Asia/Ho_Chi_Minh',
+    timeoutSec: null,
+    executor: { kind: 'claude', config: { model: 'haiku', effort: 'low', ...(opts.resumeCommand ? { resumeCommand: opts.resumeCommand } : {}) } },
+  });
+  expect(loop.status, JSON.stringify(loop.body)).toBe(201);
+  expect((await sp.api('POST', `/api/loops/${loop.body.id}/start`)).status).toBe(200);
+  const first = async () => (await sp.api<{ items: Run[] }>('GET', `/api/loops/${loop.body.id}/runs`)).body.items[0];
+  await expect.poll(async () => { const run = await first(); return !!run?.sessionId && run.status === (opts.running ? 'running' : 'succeeded'); }, { timeout: 20_000 }).toBe(true);
+  return (await first())!;
+}
+
+test.describe('open a run in a terminal', () => {
+  test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+  for (const [size, viewport] of [['the desktop', { width: 1440, height: 900 }], ['the phone', { width: 390, height: 844 }]] as const) {
+    test(`Open in terminal on ${size}: the loop's command or the default in the repo folder, no button while running, a failure is named and Copy command still copies`, { tag: '@UC-44' }, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize(viewport);
+      expect((await sp.api('PUT', '/api/settings/terminal', { ...CUSTOM, command: OWN_DEFAULT })).status).toBe(200);
+      const open = page.getByTestId('run-open-terminal');
+      const command = page.getByTestId('run-resume-cmd');
+      const toast = (text: string) => page.locator('.toast', { hasText: text });
+      const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+
+      // A running run has a session and no button: resuming a session that still works would tangle it (spec D9).
+      const running = await claudeRun({ running: true });
+      await page.goto(`${sp.baseUrl}/runs/${running.id}`);
+      await expect(page.getByTestId('run-header')).toHaveAttribute('data-status', 'running');
+      await expect(page.getByTestId('run-session')).toHaveAttribute('data-session-id', running.sessionId!);
+      await expect(page.getByTestId('run-resume')).toHaveCount(0);
+      await expect(open).toHaveCount(0);
+      expect((await sp.api('POST', `/api/loops/${running.loopId}/stop`)).status).toBe(200);
+
+      // A loop with its own command: the page shows it, and the window runs it in the repo folder.
+      const own = await claudeRun({ resumeCommand: VERBOSE });
+      const ownCommand = `claude --resume ${own.sessionId} --verbose`;
+      await page.goto(`${sp.baseUrl}/runs/${own.id}`);
+      await expect(open).toBeVisible();
+      await expect(command).toHaveText(ownCommand);
+      expect(windows()).toEqual([]);
+      // The button is disabled while its request runs, so a second press opens no second window.
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await page.route('**/api/runs/*/terminal', async (route) => {
+        await held;
+        await route.continue();
+      });
+      await open.click();
+      await expect(open).toBeDisabled();
+      release();
+      await expect(toast(t('toast.openedTerminal', { app: 'Custom', host: hostname() }))).toBeVisible();
+      await expect(open).toBeEnabled();
+      await page.unroute('**/api/runs/*/terminal');
+      expect(windows()).toEqual([windowOf(ownCommand)]);
+
+      // A loop without one: the command of Settings.
+      const plain = await claudeRun();
+      const plainCommand = `claude --resume ${plain.sessionId} --dangerously-skip-permissions`;
+      await page.goto(`${sp.baseUrl}/runs/${plain.id}`);
+      await expect(command).toHaveText(plainCommand);
+      await open.click();
+      await expect.poll(windows).toEqual([windowOf(ownCommand), windowOf(plainCommand)]);
+
+      // The terminal does not start: the toast names the reason and the fix, and Copy command still copies (G5).
+      await sp.shutdown();
+      sp.setEnv('FAKE_TERMINAL_FAIL', 'notFound');
+      try {
+        await sp.start();
+        await page.reload();
+        await open.click();
+        await expect(page.locator('.toast.is-err')).toHaveText(t('toast.openTerminalFailed.notFound', { app: 'Custom', host: hostname() }));
+        expect(windows()).toHaveLength(2);
+        await page.evaluate(() => navigator.clipboard.writeText(''));
+        await page.getByTestId('run-resume-copy').click();
+        await expect(toast(t('run.copiedResume', { cmd: plainCommand }))).toBeVisible();
+        expect(await clipboard()).toBe(plainCommand);
+      } finally {
+        await sp.shutdown();
+        sp.setEnv('FAKE_TERMINAL_FAIL', '');
+        await sp.start();
+      }
+    });
+  }
 });

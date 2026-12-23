@@ -26,7 +26,7 @@ import type { RepoDto, RepoInputBody, RepoListItemDto } from '../../shared/contr
 import type { GateJobDetailDto, GateViewDto } from '../../shared/contracts/gate';
 import type { GoalCardDto, GoalCardListDto } from '../../shared/contracts/goal-cards';
 import type { ScoreboardDto } from '../../shared/contracts/scoreboard';
-import type { TerminalSettingsBody, TerminalSettingsDto } from '../../shared/contracts/settings';
+import type { OpenedTerminalDto, TerminalSettingsBody, TerminalSettingsDto } from '../../shared/contracts/settings';
 import type { TranscriptPageDto } from '../../shared/contracts/transcript';
 import { ApiError, type LoopListFilter, type LoopsApi, type Page, type PageRequest } from './loops-api';
 
@@ -300,6 +300,12 @@ export class FakeLoopsApi implements LoopsApi {
     this.calls.push('saveTerminalSettings');
     this.terminal = { ...this.terminal, ...body, app: body.app as TerminalSettingsDto['app'] };
     return this.terminal;
+  }
+  /** Answers as a terminal that started; the rules (which run can be opened) stay on the server. */
+  async openTerminal(runId: string): Promise<OpenedTerminalDto> {
+    this.calls.push('openTerminal');
+    const app = this.terminal.apps.find((a) => a.id === this.terminal.app);
+    return { app: this.terminal.app, label: app?.label ?? this.terminal.app, host: this.terminal.host, command: `claude --resume ${runId}` };
   }
   async deleteRepo(id: string): Promise<void> {
     this.calls.push('deleteRepo');

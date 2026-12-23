@@ -145,6 +145,12 @@ export class ServerProcess {
     }
   }
 
+  /** Sets (or, with `undefined`, removes) a variable of the server process; it acts at the next start. */
+  setEnv(name: string, value: string | undefined): void {
+    if (value === undefined) delete this.#env[name];
+    else this.#env[name] = value;
+  }
+
   /** Kill the process (like a server death), wait until it is fully gone. */
   async kill(): Promise<void> {
     const child = this.#child;
