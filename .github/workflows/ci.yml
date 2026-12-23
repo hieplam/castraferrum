@@ -77,5 +77,5 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Critical and high vulnerabilities
+      - name: Critical, high and moderate vulnerabilities
         run: npm run audit:ratchet

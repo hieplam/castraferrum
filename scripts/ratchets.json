@@ -5,7 +5,7 @@
   ],
   "errorTexts": { "maxCodesWithoutText": 0, "maxCodesWithNetworkText": 0 },
   "lint": { "maxTitle": 0, "maxUnknown": 0, "maxLiteral": 0 },
-  "audit": { "maxCritical": 0, "maxHigh": 0 },
+  "audit": { "maxCritical": 0, "maxHigh": 0, "maxModerate": 0 },
   "e2eExpectsMin": 745,
   "e2eExpectsLoweredBy": { "task": "U25", "from": 847, "classicBranchExpects": 102 }
 }

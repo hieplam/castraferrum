@@ -1,5 +1,5 @@
 // npm run audit:ratchet [-- --report <npm audit --json file>]
-// Counts the critical and high vulnerabilities of `npm audit` and fails when a count is above its limit in
+// Counts the critical, high and moderate vulnerabilities of `npm audit` and fails when a count is above its limit in
 // scripts/ratchets.json (`audit`). The count changes with the lockfile and with the advisories that the registry knows,
 // so it needs the network: CI runs it as its own job, not as a part of `npm run verify`.
 // --report reads a saved report and asks nobody.
@@ -12,14 +12,16 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LEVELS = [
   ['critical', 'maxCritical'],
   ['high', 'maxHigh'],
+  ['moderate', 'maxModerate'],
 ];
 
 export function checkAudit(limits, report) {
   const counts = report.metadata?.vulnerabilities;
   if (!counts) return { ok: false, lines: [`audit: npm audit gave no counts: ${report.error?.summary || report.message || 'unknown reason'}`] };
+  const levels = LEVELS.filter(([level]) => level !== 'moderate' || limits.maxModerate !== undefined);
   return {
-    ok: LEVELS.every(([level, max]) => counts[level] <= limits[max]),
-    lines: LEVELS.map(([level, max]) => `audit ${level}: ${counts[level]} (max ${limits[max]})`),
+    ok: levels.every(([level, max]) => counts[level] <= limits[max]),
+    lines: levels.map(([level, max]) => `audit ${level}: ${counts[level]} (max ${limits[max]})`),
   };
 }
 

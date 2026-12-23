@@ -30,6 +30,12 @@ describe('audit ratchet', () => {
     expect(checkAudit(limits, report(0, 1)).ok).toBe(false);
   });
 
+  it('a moderate advisory fails at the limit zero', () => {
+    const r = checkAudit({ ...limits, maxModerate: 0 }, report(0, 0, 1));
+    expect(r.ok).toBe(false);
+    expect(r.lines).toContain('audit moderate: 1 (max 0)');
+  });
+
   it('a report without counts fails, so an unreachable registry never passes', () => {
     const r = checkAudit(limits, { error: { summary: 'request to the registry failed' } });
     expect(r.ok).toBe(false);
@@ -46,8 +52,9 @@ describe('audit ratchet', () => {
 
   it('the committed limits are zero, may not be raised, and CI runs the command', () => {
     const config = JSON.parse(read('scripts/ratchets.json'));
-    expect(config.audit).toEqual(limits);
-    expect(compareRatchets(config, { ...config, audit: { maxCritical: 0, maxHigh: 1 } }).join()).toContain('audit.maxHigh');
+    expect(config.audit).toEqual({ ...limits, maxModerate: 0 });
+    expect(compareRatchets(config, { ...config, audit: { ...config.audit, maxHigh: 1 } }).join()).toContain('audit.maxHigh');
+    expect(compareRatchets(config, { ...config, audit: { ...config.audit, maxModerate: 1 } }).join()).toContain('audit.maxModerate');
     expect(compareRatchets(config, { ...config, audit: undefined }).join()).toContain('audit');
     expect(JSON.parse(read('package.json')).scripts['audit:ratchet']).toBe('node scripts/audit-ratchet.mjs');
     expect(read('.github/workflows/ci.yml')).toContain('run: npm run audit:ratchet');
