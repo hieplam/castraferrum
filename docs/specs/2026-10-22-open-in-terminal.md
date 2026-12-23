@@ -50,6 +50,18 @@ terminal setting has to live on the server, because the server reads it.
 | `x-terminal-emulator` | `x-terminal-emulator -e bash -lc '<cmd>; exec bash'` |
 | `custom` | D7 |
 
+> **Note (2026-12-23, [#613](https://github.com/hieplam/castraferrum/issues/613)):** on a real Windows the four Windows rows
+> above did not reach G1, so their argv changed. The outcome is the one of G1.
+>
+> - `wt`: `wt.exe -w new -d <repo> <pwsh or powershell>.exe -NoExit -EncodedCommand <cmd in Base64 of UTF-16LE>`. Windows Terminal
+>   builds a new command line from its arguments and loses the quotes of `<cmd>`.
+> - `pwsh`, `powershell`: `cmd.exe /d /c start "" <exe> -NoExit -EncodedCommand <cmd in Base64 of UTF-16LE>`.
+> - `cmd`: `cmd.exe /d /c start "" cmd.exe /K "<cmd>"`, with `^` before each character that the outer `cmd` would act on.
+>
+> The sentence of D8 "On Windows a detached child gets its own console window" is wrong: such a child has no console, and a shell
+> with no console ends at once. `start` opens the window. A custom launcher (D7) still starts with no shell, so on Windows it has to be
+> a program with a window of its own.
+
 Detection: on Windows, the executables on `PATH` (`wt.exe` is an app execution alias in
 `%LOCALAPPDATA%\Microsoft\WindowsApps`, which is on `PATH`), with `cmd` always found. On macOS,
 `/System/Applications/Utilities/Terminal.app` (or `/Applications/Utilities/Terminal.app`) and `/Applications/iTerm.app`.
