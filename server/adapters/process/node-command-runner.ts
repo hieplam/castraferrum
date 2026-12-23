@@ -30,7 +30,8 @@ class TailBuffer {
   }
 }
 
-function killTree(pid: number): void {
+/** Kills a process and every process under it, at once. Elsewhere than on Windows the process must lead its own group (`detached`). */
+export function killTree(pid: number): void {
   try {
     if (process.platform === 'win32') {
       spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
