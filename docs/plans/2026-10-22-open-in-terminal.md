@@ -331,6 +331,12 @@ PowerShell 7 and Command Prompt, then stops that second console. It never touche
 
 ## OT9 - Owner acceptance
 
+> **Note (2026-12-23, owner decision of 2026-12-22 on [#138](https://github.com/hieplam/castraferrum/issues/138)):** the owner chose
+> "Agent accepts on Linux". The body of [#150](https://github.com/hieplam/castraferrum/issues/150) replaces this section and is
+> the contract: a final verify and an acceptance by an agent against the approved preview. The owner is not asked to sign off. The
+> checks on Windows and macOS are [#563](https://github.com/hieplam/castraferrum/issues/563), outside the epic. The text below
+> stays as a record.
+
 **Who:** the owner. The issue carries `loop:needs-human`.
 
 On their own machine (Windows, and macOS with Terminal and iTerm2 if they have one), from the desktop and from the
