@@ -680,3 +680,168 @@ Ratchet: `uc-coverage` up by one; e2e count above OT6.
 | e2e, every project | 214 passed, 2 skipped | 216 passed, 2 skipped |
 | image pairs compared with the preview | 324 | 332 |
 | uc-coverage | 43/43 | 44/44 |
+
+## OT8
+
+Real-terminal check on Linux (castraferrum#149): Ubuntu 26.04, GNOME on Wayland, `x-terminal-emulator` -> `/usr/bin/ptyxis`;
+GNOME Terminal and Konsole are not installed. Code: `main` at 0670974, `npm run build`. Every value below is copied
+from command output. The host name of the machine is written as `<host>`, because this repository is public.
+
+### Red
+
+Not applicable to the check (castraferrum#149). The documents had no section yet:
+
+```text
+$ grep -nE "Open a session in a terminal|console_settings|SettingsRepository" README.md docs/ARCHITECTURE.md
+(no output, exit 1)
+```
+
+### Setup
+
+A second console on port 7188 with the database `loops_ot8_check_test`, and one Claude loop on the folder
+`lc-fake-claude-ot8` in a scratch folder.
+
+1. The run was made with `LOOPS_TEST_MODE=1`, where the fake Claude of the e2e tests answers for such a folder: no real
+   `claude` ran, and the run got a UUID session id (743f5b1c-968f-4c00-9de5-572d7f75a79a). The Mock executor cannot do this: its session ids
+   are not UUIDs, so its runs have no button. The loop was then stopped.
+2. In test mode the console opens no window by design (`POST` answered 502, `test mode opens no terminal: set
+   LOOPS_TERMINAL_LAUNCHER`, and no proof file appeared). So it was restarted on the same database with
+   `LOOPS_MOCK_EXECUTOR=1`, without `LOOPS_TEST_MODE` and without `LOOPS_TERMINAL_LAUNCHER`: the real launcher.
+
+The `resumeCommand` of the loop, with `<scratch>` for `/tmp/claude-1000/s/665374738870/scratchpad/ot8`:
+
+```text
+sh -c 'pwd; tty; echo {sessionId}; echo shell=$PPID' | tee <scratch>/proof.txt; until [ -e <scratch>/close ]; do sleep 1; done; exit 0
+```
+
+It waits for a flag file and ends the shell with status 0, so that each window closes by itself and no process is
+killed. `tty` of this machine (uutils coreutils 0.10.0) prints no newline, so the proof file has the device and the
+session id on one line.
+
+### Open 1: the app `x-terminal-emulator`
+
+`curl -sS -X POST http://127.0.0.1:7188/api/runs/efe70c9a-0b70-4bba-a0e7-32310dd16e9b/terminal`:
+
+```text
+{"app":"x-terminal-emulator","label":"x-terminal-emulator","host":"<host>","command":"sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0"}
+HTTP 200
+```
+
+`cat proof.txt`:
+
+```text
+/tmp/claude-1000/s/665374738870/scratchpad/ot8/lc-fake-claude-ot8
+/dev/pts/2743f5b1c-968f-4c00-9de5-572d7f75a79a
+shell=4032803
+```
+
+`ps -o pid,ppid,tty,args` while the window was open (console, terminal, its agent, the shell):
+
+```text
+    PID    PPID TT       COMMAND
+4032494 4032493 ?        node --import tsx server/main.ts
+4032728 4032494 ?        x-terminal-emulator -- bash -lc sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0; exec bash
+4032737 4032728 ?        /usr/libexec/ptyxis-agent --socket-fd=3 --rlimit-nofile=524288
+4032803 4032737 pts/2    /usr/bin/bash -lc sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0; exec bash
+```
+
+The terminal process 4032728 held the master of the device: `grep tty-index /proc/4032728/fdinfo/*` gave `tty-index: 2`.
+To close the window the flag file was written. `ps -o pid,args -p 4032728,4032737,4032803` then listed no process:
+
+```text
+    PID COMMAND
+[exit 1]
+```
+
+### Open 2: the app Custom
+
+The settings held `{ "app": "custom", "launcher": "ptyxis --working-directory={cwd} -- bash -lc \"{command}; exec bash\"" }`. The same `curl`:
+
+```text
+{"app":"custom","label":"Custom","host":"<host>","command":"sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0"}
+HTTP 200
+```
+
+`cat proof.txt`:
+
+```text
+/tmp/claude-1000/s/665374738870/scratchpad/ot8/lc-fake-claude-ot8
+/dev/pts/2743f5b1c-968f-4c00-9de5-572d7f75a79a
+shell=4034264
+```
+
+`ps -o pid,ppid,tty,args` while the window was open (console, terminal, its agent, the shell):
+
+```text
+    PID    PPID TT       COMMAND
+4032494 4032493 ?        node --import tsx server/main.ts
+4034196 4032494 ?        ptyxis --working-directory=/tmp/claude-1000/s/665374738870/scratchpad/ot8/lc-fake-claude-ot8 -- bash -lc sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0; exec bash
+4034222 4034196 ?        /usr/libexec/ptyxis-agent --socket-fd=3 --rlimit-nofile=524288
+4034264 4034222 pts/2    /usr/bin/bash -lc sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0; exec bash
+```
+
+The terminal process 4034196 held the master of the device: `grep tty-index /proc/4034196/fdinfo/*` gave `tty-index: 2`.
+To close the window the flag file was written. `ps -o pid,args -p 4034196,4034222,4034264` then listed no process:
+
+```text
+    PID COMMAND
+[exit 1]
+```
+
+### Open 3: the button on the run page
+
+Playwright (Chromium, 1440 x 900) pressed **Open in terminal** on the run page, with the app `x-terminal-emulator`. Output: the button, the command on the page, the API answer and the toast.
+
+```text
+{"label":"Open in terminal","command":"sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0","status":200,"body":"{\"app\":\"x-terminal-emulator\",\"label\":\"x-terminal-emulator\",\"host\":\"<host>\",\"command\":\"sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0\"}","toast":"Opened in x-terminal-emulator on <host>"}
+```
+
+`cat proof.txt`:
+
+```text
+/tmp/claude-1000/s/665374738870/scratchpad/ot8/lc-fake-claude-ot8
+/dev/pts/2743f5b1c-968f-4c00-9de5-572d7f75a79a
+shell=4034939
+```
+
+`ps -o pid,ppid,tty,args` while the window was open (console, terminal, its agent, the shell):
+
+```text
+    PID    PPID TT       COMMAND
+4032494 4032493 ?        node --import tsx server/main.ts
+4034817 4032494 ?        x-terminal-emulator -- bash -lc sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0; exec bash
+4034882 4034817 ?        /usr/libexec/ptyxis-agent --socket-fd=3 --rlimit-nofile=524288
+4034939 4034882 pts/2    /usr/bin/bash -lc sh -c 'pwd; tty; echo 743f5b1c-968f-4c00-9de5-572d7f75a79a; echo shell=$PPID' | tee /tmp/claude-1000/s/665374738870/scratchpad/ot8/proof.txt; until [ -e /tmp/claude-1000/s/665374738870/scratchpad/ot8/close ]; do sleep 1; done; exit 0; exec bash
+```
+
+The terminal process 4034817 held the master of the device: `grep tty-index /proc/4034817/fdinfo/*` gave `tty-index: 2`.
+To close the window the flag file was written. `ps -o pid,args -p 4034817,4034882,4034939` then listed no process:
+
+```text
+    PID COMMAND
+[exit 1]
+```
+
+### Results
+
+- Each window started in the repo folder, on its own `/dev/pts` device, with the session id of the run.
+- Ptyxis takes `-e` (`ps` shows the argv of the terminal with `--` in its place).
+- Each of the three opens ran in its own `ptyxis` process, a child of the console. A `ptyxis --gapplication-service`
+  that was already running on the desktop stayed as it was.
+- Not seen on a real window: that the window stays open after the command (`exec bash`), because this command ends the
+  shell before it. A run of such a line in a pseudo terminal with no window (`script`) ended at a shell prompt in the
+  repo folder.
+- No screenshot: `org.gnome.Shell.Screenshot.ScreenshotWindow` answered `AccessDenied: ScreenshotWindow is not allowed`,
+  and no screenshot tool is installed.
+- After the check: the second console was stopped (nothing listens on 7188), the database `loops_ot8_check_test` was
+  dropped and the scratch folder was removed. Port 7070 was not touched.
+
+### Stub check
+
+| Stub | Result |
+|---|---|
+| a launcher that starts nothing (test mode, no hook) | 502 and no proof file |
+| a window in another folder | `pwd` in the proof file would be that folder, not `lc-fake-claude-ot8` |
+| a proof file that the test wrote itself | it would have no `/dev/pts` device and no shell that `ps` lists under a `ptyxis` process |
+
+Ratchet: none (new behaviour; documentation).

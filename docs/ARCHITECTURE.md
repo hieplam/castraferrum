@@ -166,13 +166,15 @@ network. Component tests plug `FakeLoopsApi` and `FakeLiveEvents` into the same 
   (`page`, `follow`).
 - `AuthService` (sign-in, remote-access spec D3 to D6): `login` (under the attempt limit), `session(token)`, `status`,
   `logout`, `clientKey`. `required` is false when the console starts without credentials.
-- `TerminalService.open(runId)` opens the session of an ended run in the terminal app of the settings, on the machine of the console.
+- `SettingsService`: `terminal()` and `saveTerminal(input)`, the console-wide terminal setting.
+- `TerminalService.open(runId)` opens the session of an ended run in the terminal app of the settings, on the machine of the console
+  (see "Open a session in a terminal").
 - Further services cover repos and the folder browser.
 
 ### Ports (what services call, `server/ports/`)
 
 Repositories (`LoopRepository`, `ExecutionRepository`, `RunRepository`, `RunLogRepository`,
-`HeartbeatRepository`, `RepoRepository`, `LoopProbeRepository`, `ClaimRepository`), `Clock`, `IdGenerator`, `DbProbe`,
+`HeartbeatRepository`, `RepoRepository`, `LoopProbeRepository`, `ClaimRepository`, `SettingsRepository`), `Clock`, `IdGenerator`, `DbProbe`,
 `DirectoryProbe`, `FolderBrowser`, `ActiveRunRegistry`, `EventPublisher` and `EventSource`, `TranscriptSource`,
 `SessionStore` (the signed-in sessions; `adapters/memory/session-store.ts`), `Secrets` (random session tokens and the
 constant-time compare; `adapters/crypto/`), `CommandRunner` (runs a command with no shell, and kills a hung command with its whole process tree),
@@ -552,6 +554,40 @@ Facts measured on Claude Code 2.1.x with Agent SDK 0.3.x that this design depend
   can leave the task's child processes alive on Windows; `stopTask` cleans the whole process tree.
 - The SDK hooks `SessionStart` and `SessionEnd` do not fire in a one-shot `query()`.
 
+## Open a session in a terminal
+
+A browser cannot start a program, so the server opens the terminal, on its own machine
+([spec](specs/2026-10-22-open-in-terminal.md)). Anyone who can use the console can already make a loop run commands on
+that machine, so this adds no new power.
+
+**The settings store.** `SettingsRepository` (`get(key)`, `set(record)`) keeps console-wide settings in the key-value
+table `console_settings`, with a Postgres and a memory adapter. The service that owns a key checks the shape of its
+value. Today there is one key, `terminal`: `{ app, command, launcher }`. With nothing stored, `SettingsService` answers
+with the first app found on the machine and `claude --resume {sessionId}`. A loop can replace the command (not the
+app) with `resumeCommand` in its Claude executor config.
+
+**`POST /api/runs/:id/terminal`** goes to `TerminalService.open`:
+
+1. The run has ended and has a session id that is a UUID. A UUID cannot carry shell syntax, so the only free text in the
+   command is what a person wrote.
+2. The repo folder exists, and the chosen app is on the machine.
+3. The command is the `resumeCommand` of the loop, else the command of the settings, with the session id filled in
+   (`shared/domain/resume-command.ts`).
+4. `TerminalLauncher.open({ app, cwd, command, launcher })` starts the terminal.
+
+**The launcher.** `TerminalLauncher` has two methods: `detect()` lists the apps of the platform with `found`, and
+`open(request)` starts one. `adapters/terminal/` holds:
+
+- `detect.ts`: `PATH` on Windows and Linux, the application folders on macOS.
+- `argv.ts`: the argv of each app, pinned by unit tests. The repo folder is always an argument of its own; only the two
+  macOS apps put it in a line that a shell reads, and there it is quoted.
+- `spawn-launcher.ts` (`SpawnTerminalLauncher`): spawns without a shell, detached, so that the window lives on without
+  the console. `osascript` is awaited for at most 10 seconds, so that a refused Automation permission is reported.
+- `hook-launcher.ts` (`HookTerminalLauncher`): the test seam `LOOPS_TERMINAL_LAUNCHER` (see "Testing").
+
+A failure is a `TerminalError` with a reason (`notFound`, `automationDenied`, `exited`, `timeout`), which becomes
+`TERMINAL_FAILED` (502).
+
 ## Transcript of a run
 
 The UI shows what Claude did by tailing the JSONL file Claude Code itself writes
@@ -642,6 +678,7 @@ is committed and applied at startup):
 | `repo_gate` | the merge gate of a repository: `enabled` (default false: the gate is off until a person turns it on), `github_repo`, `check_command` (argv), `updated_at` | primary key `repo_id`; FK to `repos` (deleted with it) |
 | `gate_jobs` | one PR head in the gate queue: `repo_id`, `pr_number`, `head_sha`, `task_key`, `state`, `failed_step`, `queued_at`, `started_at`, `finished_at`, `ratified_at` | partial unique index `gate_jobs_one_running`: at most one `running` job; partial unique index `gate_jobs_one_live_per_head`: at most one `queued` or `running` row for each repo, PR and head commit; FK to `repos` |
 | `gate_steps` | one step of a job: `seq`, `step`, `status`, `exit_code`, `ms`, `output_tail` | primary key (job, seq); FK to `gate_jobs` |
+| `console_settings` | console-wide settings: `key`, `value` (jsonb), `updated_at` | primary key `key` |
 | `server_heartbeat` | a single row written every 10 seconds | `id` is a fixed boolean |
 
 Run states: `running`, `succeeded`, `failed`, `cancelled`, `timed_out`, `interrupted`, `skipped`, `held`.

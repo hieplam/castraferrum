@@ -75,6 +75,42 @@ The server does not start by itself: leave the `npm start` window open while you
 from `dist/web`, so rerun `npm run build` after pulling new code. The first thing to do in the UI is register a
 repository on the Repos page (**Add a repo** opens a folder picker), then create a loop that uses it.
 
+## Open a session in a terminal
+
+The page of an ended Claude run has the button **Open in terminal**. It opens a new terminal window in the repo folder
+of the loop and runs the resume command there, so that you can read what the agent did and go on in the same session.
+The window opens on the computer that runs the console, also when you press the button on a phone: the message on the
+page names the app and that computer. A run that still runs or is held has no button. **Copy command** copies the same
+command.
+
+**Settings > Terminal** holds the console-wide choice:
+
+- **Terminal app** lists the apps of the system that runs the console, and Custom. The first one found is the default.
+
+  | System | Apps |
+  |---|---|
+  | Windows | Windows Terminal, PowerShell 7, Windows PowerShell, Command Prompt |
+  | macOS | Terminal, iTerm2 |
+  | Linux | GNOME Terminal, Konsole, `x-terminal-emulator` (the default terminal of the system) |
+
+- **Command** is `claude --resume {sessionId}` unless you change it, for example to
+  `claude --resume {sessionId} --dangerously-skip-permissions`. It is one line of at most 500 characters. It holds
+  `{sessionId}` at least once and no other word in braces.
+- **Launcher** shows for Custom: a program and its arguments, for a terminal that the list does not have. `{command}`
+  is the command above and must be in an argument, `{cwd}` is the repo folder. The program starts with no shell, so
+  let the line start a shell that stays open. This line for Ptyxis was run on Ubuntu:
+
+  ```text
+  ptyxis --working-directory={cwd} -- bash -lc "{command}; exec bash"
+  ```
+
+**Per loop:** the editor of a Claude loop has the field **Resume command**. Empty uses the command of Settings. The
+settings of the loop show the field only when it has a value. The terminal app is the same for all loops.
+
+**macOS:** Terminal and iTerm2 are driven through AppleScript. The first time, macOS asks whether the app that runs the
+console may control the terminal app. If you refuse, the page says so; allow it later in System Settings >
+Privacy & Security > Automation.
+
 ## Open from another device
 
 To use the console from a phone on the same Wi-Fi, start it with `--remote`:
