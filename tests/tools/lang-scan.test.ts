@@ -530,6 +530,62 @@ describe('hook and CI modes', () => {
     expect(run(['--history', '--coupling'], { root }).code).toBe(0);
   }, 30_000);
 
+  // The pre-commit hook as git runs it. CI reads every blob with `--history --coupling`, so both must give one verdict.
+  it('the pre-commit hook refuses a staged file that CI refuses for coupling, and passes what CI passes', () => {
+    const ref = '#' + '149';
+    const root = repo({ 'a.txt': 'plain\n' });
+    write(root, 'scripts/lang-scan.mjs', fs.readFileSync(path.join(scripts, 'lang-scan.mjs')));
+    write(root, '.githooks/pre-commit', fs.readFileSync(path.join(scripts, '..', '.githooks', 'pre-commit')));
+    fs.chmodSync(path.join(root, '.githooks', 'pre-commit'), 0o755);
+    git(root, 'config', 'core.hooksPath', '.githooks');
+    const commit = (files: Record<string, string | Buffer>) => {
+      for (const [rel, content] of Object.entries(files)) {
+        write(root, rel, content);
+        git(root, 'add', '--', rel);
+      }
+      const res = spawnSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'change'], { encoding: 'utf8' });
+      return { code: res.status, out: `${res.stdout}${res.stderr}` };
+    };
+    const refused = (files: Record<string, string | Buffer>) => {
+      const out = commit(files);
+      expect(out.code).toBe(1);
+      expect(out.out).toContain('[coupling/issue-ref]');
+      git(root, 'reset', '-q', '--hard');
+    };
+    const ci = () => run(['--history', '--coupling'], { root }).code;
+
+    refused({ 'b.ts': `// fixes ${ref}\n` });
+    // git shows no added line for a file that the attributes mark as not diffable; CI still reads the blob.
+    refused({ '.gitattributes': '*.dat -diff\n', 'c.dat': `${ref}\n` });
+
+    // What CI accepts.
+    const accepted = commit({
+      'b.ts': '// no reference\n',
+      'own.md': `[${ref}](https://github.com/hieplam/castraferrum/issues/149) and castraferrum${ref}\n`,
+      'style.css': `a { color: #${'123456'}; }\n`,
+      't.ts': 'const t = `Run #{n} of {total}`;\n',
+      'shared/i18n/vi.ts': `export const x = '${ref}';\n`,
+      'image.png': `${ref}\n`,
+      'data.bin2': Buffer.from(`\0${ref}\n`),
+    });
+    expect(accepted.code).toBe(0);
+    expect(ci()).toBe(0);
+
+    // A blob that the history allow list names, for example one that another branch brings back.
+    const old = `// kept from the past: ${ref}\n`;
+    write(root, 'old.ts', old);
+    const blob = git(root, 'hash-object', 'old.ts').trim();
+    write(root, 'scripts/lang-history-allowlist.json', JSON.stringify([{ blob, line: 1, kind: 'coupling' }]));
+    expect(commit({ 'old.ts': old }).code).toBe(0);
+    expect(ci()).toBe(0);
+
+    // CI reads the whole new blob, so an old line that no allow list names counts also when another line changes.
+    write(root, 'd.ts', `// ${ref}\nconst a = 1;\n`);
+    git(root, 'add', 'd.ts');
+    git(root, 'commit', '-q', '--no-verify', '-m', 'old line');
+    refused({ 'd.ts': `// ${ref}\nconst a = 2;\n` });
+  }, 30_000);
+
   it('--pr-event flags a Vietnamese title, body or branch name and passes an English payload', () => {
     const dir = tmp();
     const payload = (title: string, body: string, ref: string) => {
