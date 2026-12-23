@@ -1,9 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 import { databaseUrl, loadDotEnv, readPort } from './server/config.ts';
+import { webkitEnv } from './scripts/install-webkit.mjs';
 import { useTestTemp } from './tests/support/test-temp.ts';
 
 loadDotEnv();
 const tempEnv = useTestTemp();
+const webkitLaunch = { env: webkitEnv(process.env) as Record<string, string> };
 // A separate port for e2e so it never collides with the real instance on 7070.
 const port = readPort(process.env, 'LOOPS_E2E_PORT', 7071);
 
@@ -17,11 +19,11 @@ export default defineConfig({
   projects: [
     // e2e tests carry @UC-xx tags (counted by uc-coverage) plus @smoke / @shell. phone.spec.ts (UC-34) also runs in webkit-phone.
     // acceptance.iphone.spec.ts is the iPhone part of the U27 acceptance journey: it runs only in iphone-lan.
-    { name: 'chromium', testDir: 'tests/e2e', testIgnore: ['**/acceptance.iphone.spec.ts'], use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', testDir: 'tests/e2e', testIgnore: ['**/acceptance.iphone.spec.ts', '**/webkit-a11y.spec.ts'], use: { ...devices['Desktop Chrome'] } },
     // The phone in WebKit (task U24, UC-34): an emulated iPhone 15. Installed by scripts/install-webkit.mjs.
-    { name: 'webkit-phone', testDir: 'tests/e2e', testMatch: ['**/phone.spec.ts'], use: { ...devices['iPhone 15'] } },
+    { name: 'webkit-phone', testDir: 'tests/e2e', testMatch: ['**/phone.spec.ts', '**/webkit-a11y.spec.ts'], use: { ...devices['iPhone 15'], launchOptions: webkitLaunch } },
     // The acceptance journey (task U27, G9) in WebKit as an iPhone 13, through the machine's LAN address (a relay on 0.0.0.0).
-    { name: 'iphone-lan', testDir: 'tests/e2e', testMatch: ['**/acceptance.iphone.spec.ts'], use: { ...devices['iPhone 13'] } },
+    { name: 'iphone-lan', testDir: 'tests/e2e', testMatch: ['**/acceptance.iphone.spec.ts'], use: { ...devices['iPhone 13'], launchOptions: webkitLaunch } },
     // screenshots of the real app next to the approved preview, drawn in the same run, + pixel diff (tests/visual/ds/); written to reports/compare/ds/ or
     // design/compare/ds/ (npm run design:compare)
     // The flag acts on Linux only. The default there (full) rounds the width of each glyph, so text wraps at other words than on Windows, where

@@ -7,6 +7,15 @@
 // (issue 540). To run only other projects on such a machine: `npx playwright test --project=chromium`.
 import { execSync } from 'node:child_process';
 
+/**
+ * The environment of a WebKit that a test starts, made from `base`. A test browser must not talk to the accessibility bus of the
+ * desktop session: after a restart of that session, a new page on Linux never answers or libatk-bridge crashes (issue 596).
+ * NO_AT_BRIDGE turns the GTK bridge off. It does not stop WebKit itself from connecting, so the bus address also points nowhere.
+ */
+export function webkitEnv(base) {
+  return { ...base, NO_AT_BRIDGE: '1', AT_SPI_BUS_ADDRESS: 'unix:path=/dev/null' };
+}
+
 /** Why WebKit does not start, as the text to print, or null when it starts. `launch` starts it. */
 export async function webkitProblem(launch) {
   try {
@@ -24,7 +33,7 @@ export async function webkitProblem(launch) {
 
 async function check() {
   const { webkit } = await import('@playwright/test');
-  const problem = await webkitProblem(() => webkit.launch());
+  const problem = await webkitProblem(() => webkit.launch({ env: webkitEnv(process.env) }));
   if (problem === null) return;
   console.error(problem);
   process.exitCode = 1;
