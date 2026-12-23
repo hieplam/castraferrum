@@ -41,7 +41,9 @@ may only move in the good direction. The pull request template asks which compon
 4. Run `npm run verify` locally. It must exit 0 before you open a pull request. CI runs only the checks that need no
    Claude login and no browser (language scan, `typecheck`, `arch`, `test:unit`, `build`, `test:contract`); the full
    `verify`, with the real-Claude e2e tests, stays local. A Playwright run needs `npm run build`
-   first because the e2e server serves `dist/web`.
+   first because the e2e server serves `dist/web`. CI also runs `npm run audit:ratchet`, which fails when `npm audit`
+   counts a critical or high vulnerability; run it after a change of a dependency (it needs the network, so `verify`
+   does not run it).
 5. Open a pull request with a `## Verify` section that states the red command and output, the green command and
    output, and why an empty implementation would fail it. Squash-merge when green.
 
