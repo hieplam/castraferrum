@@ -32,5 +32,6 @@ describe('openTerminalFailure (open-in-terminal spec D10)', () => {
     const network = t('toast.failed', { msg: t('error.NETWORK') });
     expect(refused('INTERNAL_ERROR')).toBe(network); // assumed: the fallback of the sign-in page (SignInView)
     expect(openTerminalFailure(t, new TypeError('x'))).toBe(network); // assumed: the same
+    expect(refused('A_CODE_OF_A_NEWER_SERVER' as UiErrorCode)).toBe(network); // assumed: the same
   });
 });
