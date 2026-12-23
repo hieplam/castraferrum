@@ -806,7 +806,7 @@ button.select { display: block; overflow: hidden; text-overflow: ellipsis; white
 .toast {
   display: inline-flex; align-items: center; gap: var(--space-2); max-width: var(--size-dialog); padding: var(--space-2h) var(--space-3h);
   border-radius: var(--radius-ctl); background: var(--tip-bg); color: var(--tip-fg); box-shadow: var(--shadow-tip);
-  font-size: var(--fs-sm); line-height: var(--lh-sm); pointer-events: auto;
+  font-size: var(--fs-sm); line-height: var(--lh-sm); overflow-wrap: anywhere; pointer-events: auto;
 }
 .toast.is-err { background: var(--err); color: var(--on-err); }
 @media (max-width: 639.98px) {
@@ -848,6 +848,8 @@ button.select { display: block; overflow: hidden; text-overflow: ellipsis; white
   .skeleton { animation: none; }
 }
 .data { font-family: var(--font-data); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A name of any length inside a sentence (a host name): broken where it must, so that it never goes under what follows it. */
+.data.is-wrap { white-space: normal; overflow-wrap: anywhere; }
 /* One part of a line of parts, never broken: a separator with the part after it ("· 10 runs"), a count with its unit. */
 .keep { white-space: nowrap; }
 .note { margin: 0; color: var(--text-subtle); font-size: var(--fs-cap); line-height: var(--lh-cap); }

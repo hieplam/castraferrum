@@ -464,6 +464,10 @@ Screens put kit components together in `web/features/`. Never add a class that i
 - **Use it** for the result of an action (saved, copied, failed to start). Tests may select it by class.
 - **Failed actions** name the reason and what to do next (`toast.openTerminalFailed.*`), and an action that works on the
   computer of the console names that computer ("Opened in Windows Terminal on DESKTOP-1"): the reader may hold a phone.
+  A failure with no app to choose names what to fill in instead (`toast.openTerminalFailed.noLauncher`: Custom with no launcher,
+  on a computer with no known terminal app; "No terminal app is set up on DESKTOP-1. Fill in the Launcher in Settings.").
+- **Long text.** A toast can hold a command or a host name with no break point (`run.copiedResume`): `.toast` breaks it anywhere,
+  as `.cmd.is-wrap code` does, and is never wider than its stack. No text leaves a toast, and no toast leaves the screen.
 - **Do not** use it for a state that lasts (use a banner).
 - **Phone:** above the tab bar, centred. **Desktop:** bottom right.
 - **States:** none; an error toast is `.is-err`.
@@ -482,7 +486,7 @@ Screens put kit components together in `web/features/`. Never add a class that i
 - **Use** `.icon` for every icon, `.tag` to mark a git folder or a registered repo, `.crumbs` for a path, `.empty` for
   an empty or failed list, `.skeleton` while loading, `.note` for a short aside, `.cmd` for a command with a copy
   button, `.code` for code and prompts, `.def` for definitions, `.steps` and `.step` for numbered how-to steps, `.data` for a time, a run number, a duration, a path or a command inside a sentence
-  (`--font-data`, tabular figures, never broken across lines): "last run failed" and a `.data` "14:00"; the help sheet
+  (`--font-data`, tabular figures, never broken across lines; `.data.is-wrap` is the exception, for a name of any length such as a host name, which breaks where it must): "last run failed" and a `.data` "14:00"; the help sheet
   names `claude --resume` as a `.data`, so the command never breaks at its hyphens.
   `.cmd.is-wrap` wraps a long command (`overflow-wrap: anywhere`) with its copy button under it, so nothing scrolls
   sideways on the phone. A command with two actions holds them in `.cmd-actions`, the main one (`.btn.primary`) before Copy
@@ -548,7 +552,8 @@ Screens put kit components together in `web/features/`. Never add a class that i
 - **Settings.** The Terminal group sits between Appearance and Connection, on the desktop and the phone. Its rows, in order: Terminal
   app (`.fcell.is-row` with a `.select`: the apps found on the computer of the console, then Custom); Command (`.fcell` with
   `.input.is-data`, then the line that it runs with a sample session id); Launcher, only for Custom; and a `.cell` that names the
-  computer on which the terminal opens, with Save (`.btn.primary`) at its end. The server keeps these values for every device, so,
+  computer on which the terminal opens, with Save (`.btn.primary`) at its end. The name of the computer is a `.data.is-wrap`: a host
+  name has any length, so it breaks where it must and never goes under Save. The server keeps these values for every device, so,
   unlike the theme, nothing changes before Save.
 - **Errors.** The error of a field takes the place of its hints, and Save is disabled. A saved app that is gone from the computer
   stays in the list as the chosen one, with a `.hint.is-warn` under its row (`settings.terminal.appGone`).

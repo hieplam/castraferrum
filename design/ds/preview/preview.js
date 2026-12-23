@@ -1107,7 +1107,7 @@
     const commandFld = fld('settings-terminal-command', t('settings.terminal.command'), input('settings-terminal-command', command, { data: true, err: !!o.err }) + (o.err ? '' : line),
       { err: o.err ? t('settings.terminal.err.' + o.err) : '' });
     const launcherFld = app === 'custom' ? fld('settings-terminal-launcher', t('settings.terminal.launcher'), input('settings-terminal-launcher', o.launcher, { data: true }), { hints: [['', t('settings.terminal.launcherHint')]] }) : '';
-    const where = t('settings.terminal.where', { host: `<span class="data">${esc(T.host)}</span>` });
+    const where = t('settings.terminal.where', { host: `<span class="data is-wrap">${esc(T.host)}</span>` });
     return rowFld('settings-terminal-app', t('settings.terminal.app'), select) + commandFld + launcherFld +
       `<div class="cell"><span class="cell-main"><span class="cell-meta" data-testid="settings-terminal-host">${where}</span></span>` +
       `<button class="btn primary" type="button" data-testid="settings-terminal-save"${o.err ? ' disabled' : ''}>${t('settings.terminal.save')}</button></div>`;

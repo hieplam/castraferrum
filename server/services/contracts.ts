@@ -634,7 +634,7 @@ export interface TerminalService {
   /**
    * Opens the session of an ended run in the terminal app of the settings, on the machine of the console, in the repo folder. The
    * command is the `resumeCommand` of the loop, or the one of the settings. Throws RUN_NOT_FOUND, RUN_NOT_ENDED, RUN_HAS_NO_SESSION,
-   * REPO_DIR_MISSING, TERMINAL_NOT_AVAILABLE and TERMINAL_FAILED (`details.reason`).
+   * REPO_DIR_MISSING, TERMINAL_NOT_AVAILABLE (`details.reason` 'noLauncher' for Custom with no launcher) and TERMINAL_FAILED (`details.reason`).
    */
   open(runId: string): Promise<OpenedTerminal>;
 }

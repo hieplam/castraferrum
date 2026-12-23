@@ -71,7 +71,7 @@ describe('DefaultTerminalService', () => {
     const details = { app: 'Konsole', host: 'DESKTOP-1' };
     expect(await refusal({ repoThere: false })).toEqual(['REPO_DIR_MISSING', details]);
     expect(await refusal({ missing: ['konsole'] })).toEqual(['TERMINAL_NOT_AVAILABLE', details]);
-    expect(await refusal({ app: 'custom' })).toEqual(['TERMINAL_NOT_AVAILABLE', { ...details, app: 'Custom' }]);
+    expect(await refusal({ app: 'custom' })).toEqual(['TERMINAL_NOT_AVAILABLE', { ...details, app: 'Custom', reason: 'noLauncher' }]);
   });
 
   it('each failure of the launcher is TERMINAL_FAILED with its reason; any other error goes on', async () => {
@@ -81,8 +81,8 @@ describe('DefaultTerminalService', () => {
     await expect(world({ failure: new Error('a bug') }).service.open('r1')).rejects.toThrow('a bug');
   });
 
-  it('every reason has a toast text of OT3, and the two other texts are those of the two codes with the same details', () => {
+  it('every reason has a toast text of OT3; the other texts are those of the two codes with the same details, and of noLauncher', () => {
     const texts = Object.keys(en).filter((k) => k.startsWith('toast.openTerminalFailed.')).map((k) => k.split('.')[2]);
-    expect(texts.sort()).toEqual([...TERMINAL_FAILURES, 'notAvailable', 'repoMissing'].sort()); // source: shared/i18n/en.ts (OT3)
+    expect(texts.sort()).toEqual([...TERMINAL_FAILURES, 'noLauncher', 'notAvailable', 'repoMissing'].sort()); // source: shared/i18n/en.ts (OT3, issue 569)
   });
 });

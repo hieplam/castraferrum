@@ -40,9 +40,11 @@ export class DefaultTerminalService implements TerminalService {
     if ((await d.directories.check(repo.path)).kind !== 'ok') {
       throw new DomainError('REPO_DIR_MISSING', `The folder ${repo.path} does not exist`, names);
     }
-    // With no app on the machine the default is Custom, and that one opens nothing before it has a launcher.
-    if (!app?.found || (app.id === 'custom' && checkLauncher(launcher) !== null)) {
-      throw new DomainError('TERMINAL_NOT_AVAILABLE', `${label} is not on ${host}`, names);
+    if (!app?.found) throw new DomainError('TERMINAL_NOT_AVAILABLE', `${label} is not on ${host}`, names);
+    // With no known app on the machine the default is Custom, and that one opens nothing before it has a launcher. It is not gone,
+    // and there is no other app to choose, so this refusal has its own reason.
+    if (app.id === 'custom' && checkLauncher(launcher) !== null) {
+      throw new DomainError('TERMINAL_NOT_AVAILABLE', `No launcher is set on ${host}`, { reason: 'noLauncher', ...names });
     }
 
     const own = (loop.executorConfig as { resumeCommand?: string | null } | null)?.resumeCommand;

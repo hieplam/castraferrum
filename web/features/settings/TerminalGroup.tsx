@@ -94,7 +94,7 @@ function TerminalFields({ saved }: { saved: TerminalSettingsDto }) {
       <RowCell>
         <span className="cell-main">
           <span className="cell-meta" data-testid="settings-terminal-host">
-            {t.node('settings.terminal.where', { host: <span className="data">{saved.host}</span> })}
+            {t.node('settings.terminal.where', { host: <span className="data is-wrap">{saved.host}</span> })}
           </span>
         </span>
         <Button variant="primary" data-testid="settings-terminal-save" disabled={save.isPending || !!commandIssue || !!launcherError} onClick={onSave}>

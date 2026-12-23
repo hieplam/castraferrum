@@ -190,6 +190,31 @@ test('settings: only the apps found are listed, and a saved app that is gone is 
   await expect(warning).toHaveCount(0);
 });
 
+test('settings: a long host name breaks before it reaches Save, on the desktop and the phone', async ({ page }) => {
+  const real = await stored();
+  let host = '';
+  await page.route('**/api/settings/terminal', (route) => route.fulfill({ json: { ...real, host } }));
+  const past: Record<string, { underSave: number; pageScrollsSideways: number }> = {};
+  // The name of issue 571 (a name that macOS makes), and the longest one label of a host name, with no hyphen and no dot.
+  for (const name of ['Alexanders-MacBook-Pro-16-inch-2.local', 'h'.repeat(63)]) {
+    host = name;
+    for (const width of [1440, 390, 360, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page);
+      const shown = page.getByTestId('settings-terminal-host').getByText(name, { exact: true });
+      await expect(shown).toBeVisible();
+      const save = (await page.getByTestId('settings-terminal-save').boundingBox())!;
+      const end = await shown.evaluate((el) => Math.max(...[...el.getClientRects()].map((r) => r.right)));
+      past[`${name.length} characters at ${width} px`] = {
+        underSave: Math.max(0, Math.round(end - save.x)),
+        pageScrollsSideways: await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      };
+    }
+  }
+  expect(past).toEqual(Object.fromEntries(Object.keys(past).map((k) => [k, { underSave: 0, pageScrollsSideways: 0 }])));
+  expect(Object.keys(past)).toHaveLength(8);
+});
+
 // ── the Resume command of a loop (OT6, goal G3) ───────────────────
 
 type Loop = { id: string; description: string; version: number; executor: { kind: string; config: { resumeCommand?: string | null } } };
@@ -454,4 +479,73 @@ test.describe('open a run in a terminal', () => {
       }
     });
   }
+});
+
+/** An app that is not there is named; Custom with no launcher was never there (issue 569). */
+test('Open in terminal with no launcher: the toast says that none is set and names Settings; an app that is gone keeps its text', async ({ page }) => {
+  // Windows always has Command Prompt and macOS always has Terminal, so only Linux can have no known app.
+  test.skip(process.platform !== 'linux', 'every other platform has a terminal app that is always there');
+  test.setTimeout(90_000);
+  const run = await claudeRun();
+  const empty = mkdtempSync(join(tmpdir(), 'lc-no-terminals-'));
+  const path = `${bin}${delimiter}${process.env.PATH ?? ''}`;
+  const toast = page.locator('.toast.is-err');
+  await sp.shutdown();
+  sp.setEnv('PATH', empty);
+  try {
+    await sp.start();
+    // An untouched database on a machine with no known app: the app is Custom and its launcher is empty.
+    expect(await stored()).toMatchObject({ app: 'custom', launcher: '' });
+    await page.goto(`${sp.baseUrl}/runs/${run.id}`);
+    await page.getByTestId('run-open-terminal').click();
+    await expect(toast).toBeVisible();
+    await expect(toast).not.toContainText('no longer');
+    await expect(toast).not.toContainText('another terminal app');
+    await expect(toast).toContainText(t('settings.terminal.launcher'));
+    await expect(toast).toContainText(t('nav.settings'));
+    await expect(toast).toHaveText(t('toast.openTerminalFailed.noLauncher', { host: hostname() }));
+
+    // An app of the list that this machine no longer has.
+    expect((await sp.api('PUT', '/api/settings/terminal', { app: PLATFORM.pick, command: DEFAULT_COMMAND, launcher: '' })).status).toBe(200);
+    await page.reload();
+    await page.getByTestId('run-open-terminal').click();
+    const label = (await stored()).apps.find((a) => a.id === PLATFORM.pick)!.label;
+    await expect(toast).toHaveText(t('toast.openTerminalFailed.notAvailable', { app: label, host: hostname() }));
+    expect(windows()).toEqual([]);
+  } finally {
+    await sp.shutdown();
+    sp.setEnv('PATH', path);
+    await sp.start();
+    rmSync(empty, { recursive: true, force: true });
+  }
+});
+
+test.describe('the toast of the copied command', () => {
+  test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
+
+  test('the copied toast keeps a long command inside itself and on the screen, on the desktop and the phone', async ({ page }) => {
+    test.setTimeout(90_000);
+    // 180 characters with no break point (issue 570).
+    const own = `claude --resume {sessionId} --append-system-prompt=${'x'.repeat(180)} --model opus`;
+    const run = await claudeRun({ resumeCommand: own });
+    const copied = t('run.copiedResume', { cmd: own.replace('{sessionId}', run.sessionId!) });
+    const past: Record<number, { textPastToast: number; offLeft: number; offRight: number }> = {};
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${sp.baseUrl}/runs/${run.id}`);
+      await page.getByTestId('run-resume-copy').click();
+      const toast = page.locator('.toast');
+      await expect(toast).toHaveText(copied);
+      past[width] = await toast.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return {
+          textPastToast: el.scrollWidth - el.clientWidth,
+          offLeft: Math.max(0, Math.round(-box.left)),
+          offRight: Math.max(0, Math.round(box.right - document.documentElement.clientWidth)),
+        };
+      });
+    }
+    const inside = { textPastToast: 0, offLeft: 0, offRight: 0 };
+    expect(past).toEqual({ 1440: inside, 390: inside });
+  });
 });
