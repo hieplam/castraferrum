@@ -38,7 +38,7 @@ import { HookTerminalLauncher } from './adapters/terminal/hook-launcher';
 import { SpawnTerminalLauncher, type SpawnFn } from './adapters/terminal/spawn-launcher';
 import { ClaudeJsonlTranscriptSource } from './adapters/transcripts/claude-jsonl/claude-jsonl-transcript-source';
 import { CloudflaredRunner } from './adapters/tunnel/cloudflared-runner';
-import { terminalPlatform } from '../shared/domain/terminal-apps';
+import { terminalPlatform, type TerminalPlatform } from '../shared/domain/terminal-apps';
 import { defaultEpicScript } from './config';
 import { buildHttpApp, type HttpApp, type TestHooks } from './http/app';
 import type { Notifier } from './ports/notifier';
@@ -108,6 +108,8 @@ export type ComposeOptions = {
   terminalLauncher?: string;
   /** Says whether a program is on this machine, for the detection of the terminal apps. Defaults to the disk; only tests replace it. */
   terminalExists?: (path: string) => boolean;
+  /** The platform whose terminal apps the console has. Defaults to the one of this machine; only tests replace it. */
+  terminalPlatform?: TerminalPlatform;
   /** The `epic.mjs` of the epic-loop skill: the probe of a started goal card, and the goal check (`goals`). Defaults to the script of the skill. */
   epicScript?: string;
   /**
@@ -215,7 +217,7 @@ export async function composeServer(opts: ComposeOptions): Promise<ComposedServe
   const notices = new DefaultNoticeService({ notices: repos.notices, clock });
   const processService = new DefaultProcessService({ runs: repos.runs, gate: repos.gate, host: gitHost });
   const scoreboardService = new DefaultScoreboardService({ repos: repos.repos, runs: repos.runs, gate: repos.gate, reports: new FsReviewReports(), commands, clock });
-  const platform = terminalPlatform(process.platform);
+  const platform = opts.terminalPlatform ?? terminalPlatform(process.platform);
   const detect = () => detectApps({ platform, env: process.env, exists: opts.terminalExists ?? isOnDisk });
   const noWindowInTests: SpawnFn = () => {
     throw new Error('test mode opens no terminal: set LOOPS_TERMINAL_LAUNCHER');
