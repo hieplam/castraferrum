@@ -3,6 +3,7 @@ import { statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
 import type { ExecutionEvent, ExecutionInput, ExecutorDescriptor, LoopExecutor } from '../../../ports/executor';
+import { killTree } from '../../process/node-command-runner';
 
 // The command executor (kind `command`): one run is one command, started with no shell in the repo of the loop. It starts no model
 // session, so it never emits a `session` event. Each output line is a log line; the result carries the exit code and the last
@@ -164,7 +165,10 @@ export class CommandExecutor implements LoopExecutor {
     }
   }
 
-  /** SIGTERM to the process group, then SIGKILL after the grace time. A group that is gone already is not an error. */
+  /**
+   * SIGTERM to the process group, then SIGKILL after the grace time. A group that is gone already is not an error. Windows has no
+   * process groups and no SIGTERM (issue 614): there the whole tree of the command is killed at once.
+   */
   #killer(child: ChildProcess): { gently(): void; now(): void; done(): void } {
     let timer: NodeJS.Timeout | null = null;
     const send = (sig: NodeJS.Signals) => {
@@ -178,16 +182,22 @@ export class CommandExecutor implements LoopExecutor {
     return {
       gently: () => {
         if (timer) return;
+        if (process.platform === 'win32') return this.#killOnWindows(child);
         send('SIGTERM');
         timer = setTimeout(() => send('SIGKILL'), this.#killGraceMs);
         timer.unref();
       },
-      now: () => send('SIGKILL'),
+      now: () => (process.platform === 'win32' ? this.#killOnWindows(child) : send('SIGKILL')),
       done: () => {
         if (timer) clearTimeout(timer);
         timer = null;
       },
     };
+  }
+
+  /** The id of a process that ended can belong to another one, so only a command that still runs is killed. */
+  #killOnWindows(child: ChildProcess): void {
+    if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) killTree(child.pid);
   }
 }
 
