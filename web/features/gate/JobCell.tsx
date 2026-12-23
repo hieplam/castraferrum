@@ -31,11 +31,14 @@ const data = (text: string) => <span className="data">{text}</span>;
 export function JobCell({ job, repoId, tz, now, onRatify, busy }: { job: GateJobDto; repoId: string; tz: string; now: Date; onRatify(id: string): void; busy: boolean }) {
   const t = useT();
   const [tone, key] = JOB_PILL[job.state];
-  const title = job.title === null ? t('goalLoop.gate.prShort', { n: job.prNumber }) : t.node('goalLoop.gate.pr', { n: job.prNumber, title: <span data-raw="">{job.title}</span> });
+  // One string, so one text node, as the preview draws it: a title in pieces moves glyphs by a fraction of a pixel (castraferrum#579).
+  const title = job.title === null ? t('goalLoop.gate.prShort', { n: job.prNumber }) : t('goalLoop.gate.pr', { n: job.prNumber, title: job.title });
   return (
     <div className="cell" data-testid="gate-job" data-status={job.state} data-job-id={job.id}>
       <Link className="cell-main" to={`/repos/${repoId}/gate/jobs/${job.id}`}>
-        <span className="cell-title">{title}</span>
+        <span className="cell-title" data-raw={job.title === null ? undefined : ''}>
+          {title}
+        </span>
         <span className="cell-row">
           <Pill tone={tone}>{t(key)}</Pill>
           <span className="cell-meta">
