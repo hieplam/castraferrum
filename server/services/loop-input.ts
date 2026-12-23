@@ -1,5 +1,6 @@
 // Data rules of a loop (SPEC § Model): validation + defaults. Errors are grouped per field so the form reports them in the right place (UC-01).
 import { DomainError } from '../../shared/domain/errors';
+import type { RestartPolicy } from '../../shared/domain/goal-loop';
 import { isValidTimeZone, nextRuns, validate } from '../../shared/domain/schedule';
 import type { ExecutorRegistry } from '../ports/executor';
 import type { LoopInput, ValidationIssue } from './contracts';
@@ -21,6 +22,8 @@ export type CleanLoopInput = {
   timeoutSec: number | null;
   /** Maximum parallel runs, 1–10. */
   maxConcurrent: number;
+  /** Only when the input has it: the store has the default for a new loop, and an edit keeps the stored value. */
+  restartPolicy?: RestartPolicy;
   executorKind: string;
   executorConfig: unknown;
 };
@@ -96,6 +99,7 @@ export function cleanLoopInput(input: LoopInput, executors: ExecutorRegistry, re
     timezone,
     timeoutSec,
     maxConcurrent,
+    ...(input.restartPolicy ? { restartPolicy: input.restartPolicy } : {}),
     executorKind,
     executorConfig,
   };

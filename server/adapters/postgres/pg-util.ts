@@ -47,6 +47,7 @@ export function toLoop(r: Row): LoopRecord {
     timeoutSec: (r.timeout_sec as number | null) ?? null,
     overlapPolicy: r.overlap_policy as 'skip',
     maxConcurrent: r.max_concurrent as number,
+    restartPolicy: r.restart_policy as LoopRecord['restartPolicy'],
     executorKind: r.executor_kind as string,
     executorConfig: r.executor_config,
     status: r.status as LoopStatus,

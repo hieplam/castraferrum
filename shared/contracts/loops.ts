@@ -1,6 +1,7 @@
 // Request / response of the loop, execution, run, log, executor and schedule-preview API (SPEC section "API contract").
 // The server uses it to validate requests + encode responses; the web uses the same schemas to decode and to get the types.
 import { z } from 'zod';
+import { RESTART_POLICIES } from '../domain/goal-loop';
 import { RUN_STATUSES } from '../domain/run';
 import { isoDate, listOf, pageOf, pageQuery } from './common';
 import { repoDto } from './repos';
@@ -23,6 +24,8 @@ export const loopInputBody = z.object({
   timeoutSec: z.number().nullable().optional(),
   /** Maximum parallel runs, 1-10; empty / `null` = 1. */
   maxConcurrent: z.number().nullable().optional(),
+  /** What a restart of the server does with the loop while it is active; empty = `stop` on create, no change on edit. */
+  restartPolicy: z.enum(RESTART_POLICIES).optional(),
   executor: z.object({ kind: z.string(), config: z.unknown().optional() }).optional(),
 });
 export type LoopInputBody = z.input<typeof loopInputBody>;
@@ -139,6 +142,8 @@ export const loopDto = z.object({
   timeoutSec: z.number().int().nullable(),
   /** Maximum number of parallel runs. */
   maxConcurrent: z.number().int(),
+  /** The same field as `restartPolicy` of the probe, when the loop has one. */
+  restartPolicy: z.enum(RESTART_POLICIES),
   executor: z.object({ kind: z.string(), config: z.unknown() }),
   status: z.enum(['active', 'stopped']),
   nextRunAt: isoDate.nullable(),

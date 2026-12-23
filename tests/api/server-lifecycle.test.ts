@@ -144,6 +144,32 @@ describe('restart (UC-15)', () => {
     await resetApi(b);
   });
 
+  it('a cron loop with restartPolicy resume -> restart: loop active on the same execution, run interrupted, the cron starts the next run with no call', async () => {
+    const a = await boot();
+    await resetApi(a);
+    // As in the test above: the clock of `a` is 5 s past a minute, at or behind the wall time of the next server.
+    const offset = Math.floor((Date.now() - 5_000) / 60_000) * 60_000 + 5_000 - Date.now();
+    await call(a, 'POST', '/api/__test/clock', { advanceMs: offset });
+    const loop = (await call(a, 'POST', '/api/loops', loopBody({ cron: '* * * * *', restartPolicy: 'resume' }))).body;
+    const started = (await call(a, 'POST', `/api/loops/${loop.id}/start`)).body;
+    await stop(a);
+
+    const b = await boot();
+    expect(b.recovery).toMatchObject({ interruptedRuns: 1, closedExecutions: 0, stoppedLoops: 0 });
+    const view = (await call(b, 'GET', `/api/loops/${loop.id}`)).body;
+    expect(view).toMatchObject({ status: 'active', restartPolicy: 'resume', executionCount: 1 });
+    expect(view.currentExecution).toMatchObject({ id: started.currentExecution.id, seq: 1, endedAt: null, endReason: null });
+    expect((await call(b, 'GET', `/api/runs/${started.activeRun.id}`)).body.status).toBe('interrupted');
+
+    await call(b, 'POST', '/api/__test/clock', { advanceMs: 61_000 });
+    await vi.waitFor(async () => {
+      const db = await rows(`SELECT trigger, execution_id FROM runs WHERE loop_id = $1 AND trigger = 'schedule' AND status <> 'skipped'`, [loop.id]);
+      expect(db.length).toBeGreaterThanOrEqual(1);
+      expect(db[0]).toEqual({ trigger: 'schedule', execution_id: started.currentExecution.id });
+    }, { timeout: 5000 });
+    await resetApi(b);
+  });
+
   it('shut down the server while SSE streams are open → streams close (no end), shutdown does not hang', async () => {
     const s = await boot();
     const url = await s.listen();

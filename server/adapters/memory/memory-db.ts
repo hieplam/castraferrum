@@ -44,6 +44,9 @@ function restore<K, V>(target: Map<K, V>, from: Map<K, V>): void {
   for (const [k, v] of from) target.set(k, v);
 }
 
+/** A row of `loop_probes`: the restart policy is a column of `loops`. */
+export type ProbeRow = Omit<ProbeRecord, 'restartPolicy'>;
+
 const RUN_STATUS_SET: ReadonlySet<string> = new Set(RUN_STATUSES);
 
 export class MemoryDb {
@@ -52,7 +55,7 @@ export class MemoryDb {
   readonly executions = new Map<string, ExecutionRecord>();
   readonly runs = new Map<string, RunRecord>();
   readonly logs = new Map<string, LogLine[]>();
-  readonly probes = new Map<string, ProbeRecord>();
+  readonly probes = new Map<string, ProbeRow>();
   readonly claims = new Map<string, ClaimRecord>();
   readonly holds = new Map<string, HoldRecord>();
   readonly repoGates = new Map<string, RepoGate>();
@@ -175,6 +178,7 @@ export class MemoryDb {
     if (!this.repos.has(row.repoId)) throw new ConstraintViolation('foreign_key', 'loops_repo_id_repos_id_fk');
     if (row.timeoutSec !== null && (row.timeoutSec < 60 || row.timeoutSec > 86400)) throw new ConstraintViolation('check', 'loops_timeout_range');
     if (!(row.maxConcurrent >= 1 && row.maxConcurrent <= 10)) throw new ConstraintViolation('check', 'loops_max_concurrent_range');
+    if (!(RESTART_POLICIES as readonly string[]).includes(row.restartPolicy)) throw new ConstraintViolation('check', 'loops_restart_policy');
     if (row.archivedAt !== null && row.status !== 'stopped') {
       throw new ConstraintViolation('check', 'loops_archived_is_stopped');
     }
@@ -200,9 +204,8 @@ export class MemoryDb {
   // ------------------------------------------------------------------ loop_probes
 
   /** INSERT or UPDATE one loop_probes row, checking every table constraint before writing. */
-  writeProbe(row: ProbeRecord): void {
+  writeProbe(row: ProbeRow): void {
     if (!this.loops.has(row.loopId)) throw new ConstraintViolation('foreign_key', 'loop_probes_loop_id_loops_id_fk');
-    if (!(RESTART_POLICIES as readonly string[]).includes(row.restartPolicy)) throw new ConstraintViolation('check', 'loop_probes_restart_policy');
     if (!(PROBE_STATES as readonly string[]).includes(row.state)) throw new ConstraintViolation('check', 'loop_probes_state');
     this.probes.set(row.loopId, clone(row));
   }

@@ -2,9 +2,12 @@ import type pg from 'pg';
 import { DomainError } from '../../../shared/domain/errors';
 import type { ProbeRecord, ProbeSettings, ProbeState } from '../../../shared/domain/goal-loop';
 import type { LoopProbeRepository } from '../../ports/loop-probe-repository';
-import { json, violated } from './pg-util';
+import { json } from './pg-util';
 
 type Row = Record<string, unknown>;
+
+/** The restart policy is a column of the loop. */
+const SELECT = 'SELECT p.*, l.restart_policy FROM loop_probes p JOIN loops l ON l.id = p.loop_id';
 
 function toProbe(r: Row): ProbeRecord {
   return {
@@ -31,31 +34,33 @@ export class PgLoopProbeRepository implements LoopProbeRepository {
   }
 
   async get(loopId: string): Promise<ProbeRecord | null> {
-    const { rows } = await this.#pool.query('SELECT * FROM loop_probes WHERE loop_id = $1', [loopId]);
+    const { rows } = await this.#pool.query(`${SELECT} WHERE p.loop_id = $1`, [loopId]);
     return rows[0] ? toProbe(rows[0]) : null;
   }
 
   async list(): Promise<ProbeRecord[]> {
-    const { rows } = await this.#pool.query('SELECT * FROM loop_probes ORDER BY loop_id');
+    const { rows } = await this.#pool.query(`${SELECT} ORDER BY p.loop_id`);
     return rows.map(toProbe);
   }
 
   async upsert(loopId: string, s: ProbeSettings): Promise<ProbeRecord> {
-    try {
-      const { rows } = await this.#pool.query(
-        `INSERT INTO loop_probes (loop_id, command, claim, release, resources, lane_env, lane_base_port, restart_policy, token_budget)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    // One statement, so the policy and the probe change together. An unknown loop gives no row in `loop`, so nothing is inserted.
+    const { rows } = await this.#pool.query(
+      `WITH loop AS (
+         UPDATE loops SET restart_policy = $8 WHERE id = $1 RETURNING id, restart_policy
+       ), probe AS (
+         INSERT INTO loop_probes (loop_id, command, claim, release, resources, lane_env, lane_base_port, token_budget)
+         SELECT id, $2::jsonb, $3::jsonb, $4::jsonb, $5::jsonb, $6::jsonb, $7::integer, $9::bigint FROM loop
          ON CONFLICT (loop_id) DO UPDATE SET command = EXCLUDED.command, claim = EXCLUDED.claim, release = EXCLUDED.release,
            resources = EXCLUDED.resources, lane_env = EXCLUDED.lane_env, lane_base_port = EXCLUDED.lane_base_port,
-           restart_policy = EXCLUDED.restart_policy, token_budget = EXCLUDED.token_budget
-         RETURNING *`,
-        [loopId, json(s.command), json(s.claim), json(s.release), json(s.resources), json(s.laneEnv), s.laneBasePort, s.restartPolicy, s.tokenBudget],
-      );
-      return toProbe(rows[0]);
-    } catch (err) {
-      if (violated(err, '23503') === 'loop_probes_loop_id_loops_id_fk') throw new DomainError('LOOP_NOT_FOUND', `No loop ${loopId}`);
-      throw err;
-    }
+           token_budget = EXCLUDED.token_budget
+         RETURNING *
+       )
+       SELECT probe.*, loop.restart_policy FROM probe JOIN loop ON loop.id = probe.loop_id`,
+      [loopId, json(s.command), json(s.claim), json(s.release), json(s.resources), json(s.laneEnv), s.laneBasePort, s.restartPolicy, s.tokenBudget],
+    );
+    if (!rows[0]) throw new DomainError('LOOP_NOT_FOUND', `No loop ${loopId}`);
+    return toProbe(rows[0]);
   }
 
   async remove(loopId: string): Promise<void> {

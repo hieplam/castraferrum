@@ -36,6 +36,10 @@ export const PROBE_EVERY_SEC = 60;
 
 // ---------------------------------------------------------------- probe settings (table loop_probes)
 
+/**
+ * What a restart of the server does with an active loop: `stop` closes its execution, `resume` keeps it active. It is one field of the loop
+ * (`loops.restart_policy`), with or without a probe; the probe settings read and write the same field.
+ */
 export const RESTART_POLICIES = ['stop', 'resume'] as const;
 export type RestartPolicy = (typeof RESTART_POLICIES)[number];
 
@@ -57,6 +61,7 @@ export interface ProbeSettings {
   resources: ProbeResource[];
   laneEnv: Record<string, string>;
   laneBasePort: number | null;
+  /** Stored on the loop, not in `loop_probes`. */
   restartPolicy: RestartPolicy;
   /** The tokens that the runs of the loop can use. `null` has no limit. */
   tokenBudget: number | null;

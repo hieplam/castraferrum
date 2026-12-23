@@ -113,6 +113,84 @@ describe('restart_policy', () => {
     expect(boot.commands.calls).toEqual([]);
   });
 
+  it('no-probe loop with resume: stays active on the same execution, and its cron starts the next run with no call from a person', async () => {
+    const old = makeKit();
+    const { id } = await old.loopService.create(old.input({ restartPolicy: 'resume' })); // every 5 minutes
+    await old.loopService.start(id);
+    await flush();
+    const execution = executionOf(old, id);
+    await old.repos.heartbeat.beat(at(40 * SEC));
+
+    const boot = bootAt(old, 50 * SEC);
+    const report = await boot.recovery.recover();
+
+    expect(report).toEqual({ at: at(50 * SEC), lastHeartbeatAt: at(40 * SEC), interruptedRuns: 1, closedExecutions: 0, stoppedLoops: 0 });
+    expect(boot.db.loops.get(id)).toMatchObject({ status: 'active', nextRunAt: at(5 * MIN) });
+    expect(executionOf(boot, id)).toMatchObject({ id: execution.id, endedAt: null, endReason: null });
+    expect(runsOf(boot, id)).toEqual([expect.objectContaining({ status: 'interrupted', finishedAt: at(50 * SEC), durationMs: 40 * SEC })]);
+
+    await boot.tickAt(at(4 * MIN)); // before the cron mark: the interrupted run is not started again
+    expect(boot.scripted.calls).toEqual([]);
+    await boot.tickAt(at(5 * MIN));
+    expect(runsOf(boot, id).map((r) => [r.status, r.trigger, r.executionId])).toEqual([
+      ['interrupted', 'start', execution.id],
+      ['running', 'schedule', execution.id],
+    ]);
+  });
+
+  it('no-probe loop with resume: cron marks that passed while the server was down give one run, not one for each mark', async () => {
+    const old = makeKit();
+    const { id } = await old.loopService.create(old.input({ restartPolicy: 'resume' }));
+    await old.loopService.start(id);
+    await flush();
+
+    const boot = bootAt(old, HOUR + MIN);
+    await boot.recovery.recover();
+    await boot.tickAt(at(HOUR + MIN));
+    await boot.tickAt(at(HOUR + MIN + SEC));
+
+    expect(runsOf(boot, id).map((r) => [r.status, r.trigger])).toEqual([
+      ['interrupted', 'start'],
+      ['running', 'schedule'],
+    ]);
+    expect(boot.db.loops.get(id)?.nextRunAt).toEqual(at(HOUR + 5 * MIN));
+  });
+
+  it('no-probe loop with resume that a person stopped: stays stopped', async () => {
+    const old = makeKit();
+    const { id } = await old.loopService.create(old.input({ restartPolicy: 'resume' }));
+    await old.loopService.start(id);
+    await flush();
+    await old.loopService.stop(id);
+
+    const boot = bootAt(old, 50 * SEC);
+    await boot.recovery.recover();
+    await boot.tickAt(at(HOUR));
+
+    expect(boot.db.loops.get(id)).toMatchObject({ status: 'stopped', nextRunAt: null });
+    expect(executionOf(boot, id).endReason).toBe('stopped');
+    expect(boot.scripted.calls).toEqual([]);
+  });
+
+  it('one policy for each loop: the loop and its probe read and write the same value', async () => {
+    const k = makeKit();
+    const loop = await k.loopService.create(k.input());
+    expect(loop.restartPolicy).toBe('stop');
+
+    await k.probeService.save(loop.id, { command: ['probe'], restartPolicy: 'resume' });
+    expect(await k.loopService.get(loop.id)).toMatchObject({ restartPolicy: 'resume', version: loop.version });
+
+    await k.loopService.update(loop.id, k.input({ restartPolicy: 'stop' }), loop.version);
+    expect(await k.probeService.get(loop.id)).toMatchObject({ restartPolicy: 'stop' });
+  });
+
+  it('an edit with no restartPolicy keeps the stored one, and a copy takes it', async () => {
+    const k = makeKit();
+    const loop = await k.loopService.create(k.input({ restartPolicy: 'resume' }));
+    expect(await k.loopService.update(loop.id, k.input(), loop.version)).toMatchObject({ restartPolicy: 'resume' });
+    expect(await k.loopService.duplicate(loop.id)).toMatchObject({ restartPolicy: 'resume' });
+  });
+
   it('stopped resume loop: stays stopped, and its closed execution does not change', async () => {
     const old = makeKit();
     const id = await probeLoop(old, 'resume');

@@ -412,15 +412,25 @@ sequenceDiagram
 
 ### Startup recovery (`RecoveryService`, before the ticker and HTTP)
 
-`t = heartbeat.last() ?? now`. The restart policy is per loop: `restartPolicy` in `loop_probes`, default `stop`.
-A loop stays active only when it was active with an open execution and has a probe with `restartPolicy` `resume`.
+`t = heartbeat.last() ?? now`. The restart policy is per loop: `loops.restart_policy`, default `stop`. It is one field for a loop with
+a probe and a loop with none: `restartPolicy` of the loop API and of the probe API read and write the same column.
+A loop stays active only when it was active with an open execution and has `restartPolicy` `resume`.
 Every `running` run of any loop becomes `interrupted` (its executor lived in the dead process), and so does every
 `held` run of a loop that stops; the duration is measured up to `t`. Each loop that stops closes its open execution
 as `server_down` at `max(t, startedAt)`, which is within 10 seconds of the real stop, and is set to Stopped. Then a
-heartbeat is written. A kept loop keeps its open execution and its `held` runs with their hold rows, so the same
-session resumes after the reset. A stopped loop stays stopped for every policy. For each loop that stops, and each
-loop with no probe, running again is always a person pressing Start. The first probe tick of a process treats each
-probe as due, because `last_probe_at` survives the restart, so a kept loop starts its next task with no HTTP call.
+heartbeat is written. A kept loop keeps its open execution, its `next_run_at` and its `held` runs with their hold rows, so
+the same session resumes after the reset. A stopped loop stays stopped for every policy. For each loop that stops,
+running again is always a person pressing Start.
+
+What starts the next work of a kept loop, with no HTTP call:
+
+- **With a probe:** the first probe tick of a process treats each probe as due, because `last_probe_at` survives the restart.
+- **With no probe:** the schedule tick, at `next_run_at`. The interrupted run is not started again. Marks that passed while the
+  server was down give one run at the first tick, because the tick computes the next mark from now.
+
+The execution of a kept loop stays open, and is not closed as `server_down` with a new one after it. An execution is one
+Start-to-Stop span, and nobody pressed Stop or Start. The `interrupted` run in it shows the restart, and its elapsed time
+includes the time the server was down.
 
 ### Parallel runs
 
@@ -449,7 +459,8 @@ take an empty one).
   time limit of the loop still holds too, through the abort signal.
 - A stop (Stop, the time limit of the loop, a shutdown) sends SIGTERM to the process group and SIGKILL one second
   later, so no child of the command is left behind. A console that is killed (no graceful shutdown) cannot stop
-  the command: it runs to its end by itself, and recovery marks its run `interrupted` as for every running run.
+  the command: it runs to its end by itself, and recovery marks its run `interrupted` as for every running run. With `restartPolicy`
+  `resume` the next cron run can then start beside it, so a command that must not overlap itself needs its own lock.
 
 The other rules of a loop do not change: the schedule, `max_concurrent` and the skipped run when one is still
 busy are those of the run service and the database trigger.
@@ -667,13 +678,13 @@ is committed and applied at startup):
 | Table | Holds | Key constraints |
 |---|---|---|
 | `repos` | registered repositories: id, name, path | unique lower(name); unique path (real path at registration) |
-| `loops` | configuration, status, `next_run_at`, counters (`run_counter`, `execution_counter`), `version`, `max_concurrent`, `timeout_sec` (null = no limit), `archived_at` | unique live name; `archived_at` only when stopped; `next_run_at` only when active; FK to `repos` |
+| `loops` | configuration, status, `next_run_at`, counters (`run_counter`, `execution_counter`), `version`, `max_concurrent`, `timeout_sec` (null = no limit), `restart_policy` (`stop` or `resume`), `archived_at` | unique live name; `archived_at` only when stopped; `next_run_at` only when active; FK to `repos` |
 | `loop_executions` | one Start-to-Stop span: `seq`, `started_at`, `ended_at`, `end_reason` (`stopped`, `server_down` or `goal_met`) | unique (loop, seq); at most one open per loop |
 | `runs` | one firing: `iteration`, `trigger` (`start`, `schedule` or `probe`), `status`, `skip_reason`, timestamps, `deadline_at`, `duration_ms`, prompt and executor snapshot, `summary`, `error`, `cost_usd`, `session_id`, `task_key`, `slot`, `end_result`, `end_pr`, `exit_code` (a `command` run), `resume_count` | trigger `runs_max_concurrent_per_loop` (lock the loop row, count `running`, reject at `max_concurrent`); unique (loop, iteration) |
 | `run_logs` | lines of a run: `seq`, `at`, `level`, `message`, `data` | primary key (run, seq) |
 | `resource_holds` | a stop on a resource: `resource`, `reason`, `opened_at`, `until` (null when the end is not known), `checked_at`, `closed_at`, `opened_by_run_id`, `trial_run_id` (no FK: a hold outlives its run) | primary key `id`; partial unique index: one open row for each `resource` |
 | `run_claims` | the claim of a task for one run: `task_key`, `run_id` (no FK: the row comes before the run), `opened_at`, `closed_at`, `close_reason`, `kind` (`task`, or `plan` for a row with no label), `owner` (`run` or `gate`, decision 4), `gate_job_id` (set when the gate owns the row) | primary key `id`; FK to `loops` and to `gate_jobs`; partial unique index: one open row for each `loop_id` and `task_key`; a row has `gate_job_id` exactly when its owner is `gate` |
-| `loop_probes` | the probe of a loop: argv commands (`command`, `claim`, `release`), `resources`, lane settings, `restart_policy`, `state`, `last_line`, `last_probe_at` | primary key `loop_id`; FK to `loops` |
+| `loop_probes` | the probe of a loop: argv commands (`command`, `claim`, `release`), `resources`, lane settings, `state`, `last_line`, `last_probe_at` | primary key `loop_id`; FK to `loops` |
 | `goal_cards` | one row for each `goal-card` issue: `github_repo`, `issue_number`, `title`, `door` (`one-way` or `two-way`, the stored door), `card` (jsonb), `state` (`proposed`, `accepted`, `refused`, `started`), `start_after`, `changed`, `epic_number`, `pr_number`, `loop_id`, `created_at`, `decided_at` | one `proposed` row for each repository, one row for each issue; FK to `repos` (deleted with it) |
 | `repo_gate` | the merge gate of a repository: `enabled` (default false: the gate is off until a person turns it on), `github_repo`, `check_command` (argv), `updated_at` | primary key `repo_id`; FK to `repos` (deleted with it) |
 | `gate_jobs` | one PR head in the gate queue: `repo_id`, `pr_number`, `head_sha`, `task_key`, `state`, `failed_step`, `queued_at`, `started_at`, `finished_at`, `ratified_at` | partial unique index `gate_jobs_one_running`: at most one `running` job; partial unique index `gate_jobs_one_live_per_head`: at most one `queued` or `running` row for each repo, PR and head commit; FK to `repos` |
@@ -823,7 +834,7 @@ The decision records that matter most have their own files in [adr/](adr/). The 
 | SSE, not WebSocket | one direction is enough |
 | Smallest schedule unit is a minute | enough for agent loops and avoids burning money |
 | An execution entity (Start to Stop) groups runs, and every run stores its session id | measures how long a loop has run and groups session ids for analysis, cancelled runs included |
-| Restart closes executions as `server_down` at the last heartbeat and stops the loop, by a per-loop `restartPolicy`, default `stop`; a probe with `resume` keeps the loop active | running again is a person's choice, and `resume` is that choice made once; the heartbeat bounds the error to 10 seconds |
+| Restart closes executions as `server_down` at the last heartbeat and stops the loop, by a per-loop `restartPolicy`, default `stop`; `resume` keeps the loop active on the same execution, with or without a probe | running again is a person's choice, and `resume` is that choice made once; the heartbeat bounds the error to 10 seconds |
 | Only Start and Stop; Stop cancels running and held runs | simplicity: a hold pauses runs for a resource, and a person has no pause or resume and no one-off runs |
 | Cancellation writes the database first, signals second | Stop is `cancelled` within 5 seconds regardless of the executor |
 | Composition root split in two (`compose.ts`, `main.ts`) | API tests must run the real wiring without importing `main.ts` |

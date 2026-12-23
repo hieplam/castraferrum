@@ -183,6 +183,15 @@ export function repositoryContract(env: () => ContractEnv): void {
       await expect(r.loops.insert(newLoop({ timeoutSec: 30 }))).rejects.toMatchObject({ constraint: 'loops_timeout_range' });
     });
 
+    it('restartPolicy: stop by default, stored on insert and update, kept by an update without it; another word is refused', async () => {
+      expect((await r.loops.insert(newLoop())).restartPolicy).toBe('stop');
+      const loop = await r.loops.insert(newLoop({ restartPolicy: 'resume' }));
+      expect((await r.loops.findById(loop.id))?.restartPolicy).toBe('resume');
+      expect((await r.loops.update(loop.id, { prompt: 'new', updatedAt: at(7) }, 1)).restartPolicy).toBe('resume');
+      expect((await r.loops.update(loop.id, { restartPolicy: 'stop', updatedAt: at(8) }, 2)).restartPolicy).toBe('stop');
+      await expect(r.loops.insert(newLoop({ restartPolicy: 'always' as 'stop' }))).rejects.toMatchObject({ constraint: 'loops_restart_policy' });
+    });
+
     it('insert: a new loop is always stopped, version 1, counters 0, executor_config keeps its JSON as is', async () => {
       const input = newLoop({ executorConfig: { durationSec: 3, tags: ['a', 'b'], nested: { x: null } } });
       const loop = await r.loops.insert(input);
@@ -968,6 +977,15 @@ export function repositoryContract(env: () => ContractEnv): void {
         lastLine: '{"v":1,"action":"wait"}',
         lastProbeAt: at(50),
       });
+    });
+
+    it('restartPolicy is the one of the loop: upsert writes it there with no new version, and get and list read it there', async () => {
+      const loop = await r.loops.insert(newLoop());
+      await r.probes.upsert(loop.id, settings({ restartPolicy: 'resume' }));
+      expect(await r.loops.findById(loop.id)).toEqual({ ...loop, restartPolicy: 'resume' });
+      await r.loops.update(loop.id, { restartPolicy: 'stop', updatedAt: at(9) }, 1);
+      expect((await r.probes.get(loop.id))?.restartPolicy).toBe('stop');
+      expect((await r.probes.list()).map((p) => p.restartPolicy)).toEqual(['stop']);
     });
 
     it('upsert for an unknown loop -> LOOP_NOT_FOUND and no row', async () => {

@@ -82,6 +82,7 @@ const LOOP: LoopDto = {
   timezone: TZ,
   timeoutSec: 900,
   maxConcurrent: 1,
+  restartPolicy: 'stop',
   executor: { kind: 'mock', config: { durationSec: 100, failRate: 5 } },
   status: 'stopped',
   nextRunAt: null,

@@ -86,3 +86,33 @@ describe('migration 0002_repo: a phase 1 DB with Mock loops -> wiped, repo added
     ]);
   });
 });
+
+describe('migration 0018_loop_restart_policy: the policy moves from the probe to the loop', () => {
+  it('a loop with a resume probe keeps resume; a loop with a stop probe or no probe gets stop; the probe keeps its other settings', async () => {
+    await query('DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
+    const idx = journal.entries.findIndex((e) => e.tag === '0018_loop_restart_policy');
+    expect(idx).toBe(18);
+    const pool = new pg.Pool({ connectionString: testUrl });
+    try {
+      await migrate(drizzle({ client: pool }), { migrationsFolder: firstMigrations(idx) });
+      await pool.query(`
+        INSERT INTO repos (id, name, path, created_at) VALUES ('00000000-0000-4000-8000-000000000009', 'r', '/r', now());
+        INSERT INTO loops (id, name, prompt, repo_id, cron, timezone, executor_kind, status, created_at, updated_at)
+        SELECT ('00000000-0000-4000-8000-00000000000' || n)::uuid, name, 'p', '00000000-0000-4000-8000-000000000009', '*/5 * * * *', 'UTC', 'command',
+               'stopped', now(), now() FROM (VALUES (1, 'resume probe'), (2, 'stop probe'), (3, 'no probe')) AS v(n, name);
+        INSERT INTO loop_probes (loop_id, command, restart_policy)
+        VALUES ('00000000-0000-4000-8000-000000000001', '["a"]', 'resume'), ('00000000-0000-4000-8000-000000000002', '["b"]', 'stop');`);
+    } finally {
+      await pool.end();
+    }
+
+    await (await openDb(testUrl)).close();
+
+    expect(await query('SELECT l.name, l.restart_policy, p.command FROM loops l LEFT JOIN loop_probes p ON p.loop_id = l.id ORDER BY l.id')).toEqual([
+      { name: 'resume probe', restart_policy: 'resume', command: ['a'] },
+      { name: 'stop probe', restart_policy: 'stop', command: ['b'] },
+      { name: 'no probe', restart_policy: 'stop', command: null },
+    ]);
+    expect(await query(`SELECT table_name FROM information_schema.columns WHERE column_name = 'restart_policy'`)).toEqual([{ table_name: 'loops' }]);
+  });
+});

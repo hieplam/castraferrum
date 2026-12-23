@@ -7,6 +7,7 @@ export interface LoopProbeRepository {
   list(): Promise<ProbeRecord[]>;
   /**
    * Inserts the row with state `active`, or replaces the settings of the existing row.
+   * `restartPolicy` goes to the loop (`loops.restart_policy`), and every read takes it from there. The version of the loop does not change.
    * An existing row keeps its state, last line and last probe time. Throws `LOOP_NOT_FOUND` for an unknown loop.
    */
   upsert(loopId: string, settings: ProbeSettings): Promise<ProbeRecord>;
