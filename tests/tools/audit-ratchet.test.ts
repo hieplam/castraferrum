@@ -21,7 +21,7 @@ function run(saved: unknown) {
 }
 
 describe('audit ratchet', () => {
-  it('moderate advisories alone pass', () => {
+  it('without a moderate limit, moderate advisories alone pass', () => {
     expect(checkAudit(limits, report(0, 0, 4))).toEqual({ ok: true, lines: ['audit critical: 0 (max 0)', 'audit high: 0 (max 0)'] });
   });
 
@@ -47,7 +47,8 @@ describe('audit ratchet', () => {
     expect(above.stdout).toContain('audit critical: 2 (max 0)');
     expect(above.stdout).toContain('audit high: 2 (max 0)');
     expect(above.status).toBe(1);
-    expect(run(report(0, 0, 4)).status).toBe(0);
+    expect(run(report(0, 0, 0)).status).toBe(0);
+    expect(run(report(0, 0, 1)).status).toBe(1);
   });
 
   it('the committed limits are zero, may not be raised, and CI runs the command', () => {
