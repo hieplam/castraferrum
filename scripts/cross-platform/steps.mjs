@@ -14,6 +14,7 @@ export const OUT = join(ROOT, 'reports', 'cross-platform');
 
 const REAL_CLAUDE = 'it runs the real Claude Code, which needs a login; a runner has none';
 const BEYOND_LOOPBACK = 'it listens on 0.0.0.0; nothing on the runner may listen beyond 127.0.0.1';
+const PRIVATE_SCRIPT = 'it runs the real epic.mjs of agent-plugins, a private repository; a runner has no credential for it';
 
 /** What a hosted runner cannot run, whatever the system. The summary names each one, so nothing is left out in silence. */
 export const LEFT_OUT = [
@@ -24,9 +25,15 @@ export const LEFT_OUT = [
   { step: 'test:e2e', uc: 'UC-33', why: BEYOND_LOOPBACK },
   { step: 'test:e2e', project: 'iphone-lan', why: BEYOND_LOOPBACK },
   { step: 'test:api', test: 'a server started with --remote and no credentials', why: BEYOND_LOOPBACK },
+  { step: 'test:api', test: 'the real goal check', why: PRIVATE_SCRIPT },
+  { step: 'test:api', test: 'the goal service reads the committed result of', why: PRIVATE_SCRIPT },
+  { step: 'test:api', test: 'the test double prints the line of the real epic.mjs', why: PRIVATE_SCRIPT },
 ];
 /** The Playwright projects that run: all but the ones of LEFT_OUT. */
 export const PROJECTS = ['chromium', 'webkit-phone', 'visual'];
+
+/** Not a step of `verify`: what other thresholds of the visual tests would find on this system (issue 580). It reads the pictures of test:e2e. */
+export const VISUAL_THRESHOLD = { name: 'visual-threshold', command: 'node --import tsx scripts/visual-threshold.mts' };
 
 const ucs = LEFT_OUT.filter((l) => l.uc).map((l) => l.uc);
 
@@ -39,14 +46,20 @@ export function verifySteps(verify) {
   });
 }
 
-/** The command of a step on the runner: as in `verify`, without the tests of LEFT_OUT. */
-export function runnerCommand({ name, command }, ucCount) {
+/**
+ * The command of a step on the runner: as in `verify`, without the tests of LEFT_OUT. The two filters hold a |, which does not survive
+ * the way through npm and the .cmd file of a package on Windows, so these two steps run the text of their npm script, with node
+ * in place of the .cmd file.
+ */
+export function runnerCommand({ name, command }, scripts, ucCount) {
   if (name === 'test:e2e') {
-    return `${command} -- ${PROJECTS.map((p) => `--project=${p}`).join(' ')} --grep-invert "@(${ucs.join('|')})"`;
+    const direct = scripts[name].replace(/\bplaywright test$/, 'node node_modules/@playwright/test/cli.js test');
+    return `${direct} ${PROJECTS.map((p) => `--project=${p}`).join(' ')} --grep-invert "@(${ucs.join('|')})"`;
   }
   if (name === 'test:api') {
+    const direct = scripts[name].replace(/^vitest /, 'node node_modules/vitest/vitest.mjs ');
     const tests = LEFT_OUT.filter((l) => l.step === name).map((l) => l.test);
-    return `${command} -- -t "^(?!.*(${tests.join('|')}))"`;
+    return `${direct} -t "^(?!.*(${tests.join('|')}))"`;
   }
   // Every use case that is not left out must be green. The floor of `verify` allows one that is not.
   if (name === 'uc-coverage') return command.replace(/--min \d+/, `--min ${ucCount - ucs.length}`);
@@ -54,12 +67,13 @@ export function runnerCommand({ name, command }, ucCount) {
 }
 
 const fileName = (step) => step.replaceAll(':', '-');
-const plan = () => verifySteps(JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts.verify);
+const scripts = () => JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts;
+const plan = () => [...verifySteps(scripts().verify), VISUAL_THRESHOLD];
 
 function run(name) {
   const step = plan().find((s) => s.name === name);
-  if (!step) throw new Error(`verify has no step ${name}`);
-  const command = runnerCommand(step, readUcIds(readFileSync(DEFAULT_SPECS[0], 'utf8')).length);
+  if (!step) throw new Error(`there is no step ${name}`);
+  const command = runnerCommand(step, scripts(), readUcIds(readFileSync(DEFAULT_SPECS[0], 'utf8')).length);
   mkdirSync(OUT, { recursive: true });
   const log = createWriteStream(join(OUT, `${fileName(name)}.log`));
   console.log(`> ${command}`);

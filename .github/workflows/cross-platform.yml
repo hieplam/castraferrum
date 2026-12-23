@@ -1,6 +1,6 @@
 # Runs "npm run verify", step by step, and "open in terminal" with the real launcher on Windows and macOS (issue 563).
 # Started only by hand, so it costs nothing unless someone starts it:
-#   gh workflow run cross-platform.yml --ref <branch> [-f system=windows-latest]
+#   gh workflow run cross-platform.yml --ref <branch> [-f system=windows-latest] [-f part=terminal]
 #
 # A failed step does not hide the next one: the step "Result of verify" prints one table and fails the job when a step failed.
 # scripts/cross-platform/steps.mjs has the steps, and the list of the tests that no hosted runner can run, each with its reason.
@@ -15,12 +15,17 @@ on:
         type: choice
         options: [both, windows-latest, macos-latest]
         default: both
+      part:
+        description: What to run
+        type: choice
+        options: [all, verify, terminal]
+        default: all
 
 permissions:
   contents: read
 
 concurrency:
-  group: cross-platform-${{ github.ref }}-${{ inputs.system }}
+  group: cross-platform-${{ github.ref }}-${{ inputs.system }}-${{ inputs.part }}
   cancel-in-progress: true
 
 jobs:
@@ -66,57 +71,57 @@ jobs:
         run: node --version
 
       - name: verify / design:states
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run design:states
       - name: verify / typecheck
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run typecheck
       - name: verify / lang-scan
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run lang-scan
       - name: verify / arch
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run arch
       - name: verify / ratchets
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run ratchets
       - name: verify / design:fit
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run design:fit
       - name: verify / rule-lint
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run rule-lint
       - name: verify / test:unit
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 20
         run: node scripts/cross-platform/steps.mjs run test:unit
       - name: verify / test:contract
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 20
         run: node scripts/cross-platform/steps.mjs run test:contract
       - name: verify / test:api
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 45
         run: node scripts/cross-platform/steps.mjs run test:api
       - name: verify / api-smoke
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run api-smoke
@@ -126,38 +131,38 @@ jobs:
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run build
       - name: verify / test:e2e
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 75
         run: node scripts/cross-platform/steps.mjs run test:e2e
       - name: verify / phone:check
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run phone:check
       - name: verify / uc-coverage
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
         run: node scripts/cross-platform/steps.mjs run uc-coverage
-      - name: visual-threshold (reads the pictures of test:e2e)
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+      - name: visual-threshold
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node --import tsx scripts/visual-threshold.mts
+        run: node scripts/cross-platform/steps.mjs run visual-threshold
 
       - name: Open in terminal with the real launcher
         id: terminal
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'verify' }}
         continue-on-error: true
         timeout-minutes: 20
         run: node --import tsx scripts/cross-platform/terminal-check.mjs
 
       - name: Result of verify
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         run: node scripts/cross-platform/steps.mjs summary
       - name: Result of the terminal check
-        if: ${{ !cancelled() && steps.terminal.outcome != 'success' }}
+        if: ${{ !cancelled() && steps.terminal.outcome == 'failure' }}
         run: exit 1
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}

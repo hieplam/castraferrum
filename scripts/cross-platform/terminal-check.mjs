@@ -24,9 +24,14 @@ const OUT = join(ROOT, 'reports', 'cross-platform', 'terminal');
 const PROOF = fileURLToPath(new URL('proof.mjs', import.meta.url));
 const PROOF_LIMIT_MS = 30_000;
 
-/** The launcher of the app Custom. Windows gets a console window; elsewhere the shell has no window and no terminal device. */
+/**
+ * The launcher of the app Custom. Windows gets mintty, the terminal of Git for Windows: like the terminals that Custom is for, it is a
+ * program with a window of its own. Elsewhere the shell has no window and no terminal device.
+ */
 export const customLauncher = (platform) =>
-  platform === 'win32' ? 'conhost.exe powershell.exe -NoExit -Command "{command}"' : 'bash -c "{command}; sleep 5"';
+  platform === 'win32'
+    ? '"C:\\Program Files\\Git\\usr\\bin\\mintty.exe" -e powershell.exe -NoExit -Command "{command}"'
+    : 'bash -c "{command}; sleep 5"';
 
 /** The commands of one app: the plain one, one with a double quote, one with a semicolon, and two commands in one line. */
 export function commandsOf(app, node, proof, fileOf) {

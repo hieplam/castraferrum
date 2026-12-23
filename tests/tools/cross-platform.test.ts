@@ -1,13 +1,14 @@
 // The scripts of .github/workflows/cross-platform.yml (issue 563): the workflow runs every step of `npm run verify`, leaves nothing out in
 // silence, and its terminal check does not call a window good that is not. No test here opens a terminal.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEFT_OUT, runnerCommand, summarize, verifySteps } from '../../scripts/cross-platform/steps.mjs';
 import { commandsOf, judge } from '../../scripts/cross-platform/terminal-check.mjs';
 
 type Step = { name: string; command: string };
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const verify = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts.verify!;
+const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts;
+const verify = scripts.verify!;
 const workflow = read('.github/workflows/cross-platform.yml');
 
 describe('the workflow', () => {
@@ -20,34 +21,41 @@ describe('the workflow', () => {
 
   it('runs every step of verify, in its order, and a failed one does not stop the next', () => {
     const steps = workflow.split(/^ {6}- /m).filter((s) => s.includes('steps.mjs run '));
-    expect(steps.map((s) => /steps\.mjs run (\S+)/.exec(s)![1])).toEqual(verifySteps(verify).map((s: Step) => s.name)); // source: package.json
+    expect(steps.map((s) => /steps\.mjs run (\S+)/.exec(s)![1])).toEqual([...verifySteps(verify).map((s: Step) => s.name), 'visual-threshold']); // source: package.json, and issue 563
     for (const step of steps) expect(step).toContain('continue-on-error: true');
   });
 });
 
 describe('the steps on the runner', () => {
   it('a step runs the command of verify; only the three with a named reason differ', () => {
-    const changed = verifySteps(verify).filter((s: Step) => runnerCommand(s, 44) !== s.command);
+    const changed = verifySteps(verify).filter((s: Step) => runnerCommand(s, scripts, 44) !== s.command);
     expect(changed.map((s: Step) => s.name)).toEqual(['test:api', 'test:e2e', 'uc-coverage']); // source: LEFT_OUT, and the coverage that follows from it
     expect(new Set(LEFT_OUT.map((l) => l.step))).toEqual(new Set(['test:api', 'test:e2e']));
     for (const l of LEFT_OUT) expect(l.why.length).toBeGreaterThan(20);
   });
 
   it('leaves out the use cases of LEFT_OUT and asks for every other one', () => {
-    const of = (name: string) => runnerCommand(verifySteps(verify).find((s: Step) => s.name === name)!, 44);
-    expect(of('test:e2e')).toBe('npm run test:e2e -- --project=chromium --project=webkit-phone --project=visual --grep-invert "@(UC-22|UC-26|UC-27|UC-30|UC-33)"');
+    const of = (name: string) => runnerCommand(verifySteps(verify).find((s: Step) => s.name === name)!, scripts, 44);
+    expect(of('test:e2e')).toBe('node scripts/install-webkit.mjs --check && node node_modules/@playwright/test/cli.js test --project=chromium --project=webkit-phone --project=visual --grep-invert "@(UC-22|UC-26|UC-27|UC-30|UC-33)"');
     expect(of('uc-coverage')).toBe('npm run uc-coverage -- --min 39'); // source: 44 use cases, 5 left out
   });
 
-  it('the name filter of test:api leaves out one test that exists', () => {
-    const filter = new RegExp(/-t "(.*)"$/.exec(runnerCommand(verifySteps(verify).find((s: Step) => s.name === 'test:api')!, 44))![1]!);
-    const names = [...read('tests/api/sign-in-startup.test.ts').matchAll(/^ {2}it\('(.*)', async/gm)].map((m) => m[1]!);
-    expect(names.filter((n) => !filter.test(`sign-in startup lines (spec D12) ${n}`))).toEqual(['a server started with --remote and no credentials prints the warning followed by the hint']);
+  it('the name filter of test:api leaves out exactly the tests of LEFT_OUT, and each of them exists', () => {
+    const command = runnerCommand(verifySteps(verify).find((s: Step) => s.name === 'test:api')!, scripts, 44);
+    expect(command).toMatch(/^node node_modules\/vitest\/vitest\.mjs run --project api -t "/);
+    const filter = new RegExp(/-t "(.*)"$/.exec(command)![1]!);
+    const files = readdirSync(new URL('../api/', import.meta.url)).filter((f) => f.endsWith('.test.ts'));
+    const names = files.flatMap((f) => [...read(`tests/api/${f}`).matchAll(/^\s*it\(\s*(['"`])(.*?)\1, /gm)].map((m) => m[2] ?? ''));
+    expect(names.length).toBeGreaterThan(300);
+    const out = names.filter((n) => !filter.test(`describe ${n}`));
+    const wanted = LEFT_OUT.flatMap((l) => l.test ?? []);
+    expect(out).toHaveLength(wanted.length);
+    for (const w of wanted) expect(out.some((n) => n.includes(w)), w).toBe(true);
   });
 
   it('every Playwright project runs or is in LEFT_OUT', () => {
     const projects = [...read('playwright.config.ts').matchAll(/\{ name: '([\w-]+)'/g)].map((m) => m[1]!);
-    const e2e = runnerCommand(verifySteps(verify).find((s: Step) => s.name === 'test:e2e')!, 44);
+    const e2e = runnerCommand(verifySteps(verify).find((s: Step) => s.name === 'test:e2e')!, scripts, 44);
     expect(projects.filter((p) => !e2e.includes(`--project=${p} `))).toEqual(LEFT_OUT.flatMap((l) => ('project' in l ? [l.project] : [])));
   });
 
