@@ -14,7 +14,8 @@ for (const [status, code] of [
     );
     await page.goto('/settings');
     await page.getByTestId('settings-terminal-save').click();
-    // source: issue 566 (a text of the catalogue); error.NETWORK is the text that the app already gives a code with no text of its own
-    await expect(page.locator('.toast')).toHaveText(t('toast.failed', { msg: t('error.NETWORK') }));
+    // source: issue 566 (a text of the catalogue) and issue 584 (the text of the code, not of an unreachable server)
+    await expect(page.locator('.toast')).toHaveText(t('toast.failed', { msg: t(`error.${code}`) }));
+    await expect(page.locator('.toast')).not.toContainText(t('error.NETWORK'));
   });
 }

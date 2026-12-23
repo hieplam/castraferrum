@@ -116,18 +116,18 @@ export const vi: Record<MessageKey, string> = {
   'error.RUN_HAS_NO_SESSION': 'Lượt này không có phiên Claude',
   'error.INVALID_CRON': 'Cron không hợp lệ',
   'error.NETWORK': 'Không gọi được server',
-  // A code with no wording of its own reads an existing text (issue 566), so a toast never shows "✗ undefined".
-  'error.NOTICE_NOT_FOUND': 'Không gọi được server',
-  'error.REPO_DIR_MISSING': 'Không gọi được server',
-  'error.TERMINAL_NOT_AVAILABLE': 'Không gọi được server',
-  'error.TERMINAL_FAILED': 'Không gọi được server',
+  // Every API error code has a text, so a toast never shows "✗ undefined" (issues 566 and 584).
+  'error.NOTICE_NOT_FOUND': 'Thông báo này không còn — tải lại trang',
+  'error.REPO_DIR_MISSING': 'Thư mục repo không còn — đưa thư mục trở lại rồi thử lại',
+  'error.TERMINAL_NOT_AVAILABLE': 'Không dùng được ứng dụng terminal — chọn ứng dụng khác trong Cài đặt',
+  'error.TERMINAL_FAILED': 'Terminal không mở — kiểm tra cài đặt Terminal',
   'error.UNAUTHENTICATED': 'Đăng nhập để dùng console này.',
   'error.INVALID_CREDENTIALS': 'Sai tên đăng nhập hoặc mật khẩu.',
-  'error.TOO_MANY_ATTEMPTS': 'Không gọi được server',
-  'error.AUTH_NOT_CONFIGURED': 'Không gọi được server',
-  'error.NOT_FOUND': 'Không gọi được server',
-  'error.BAD_REQUEST': 'Không gọi được server',
-  'error.INTERNAL_ERROR': 'Không gọi được server',
+  'error.TOO_MANY_ATTEMPTS': 'Thử sai quá nhiều lần — chờ vài phút rồi thử lại',
+  'error.AUTH_NOT_CONFIGURED': 'Console này không bật đăng nhập — tải lại trang',
+  'error.NOT_FOUND': 'Server không nhận ra yêu cầu này — tải lại trang',
+  'error.BAD_REQUEST': 'Server từ chối yêu cầu — tải lại trang rồi thử lại',
+  'error.INTERNAL_ERROR': 'Server gặp lỗi — xem log của server',
 
   // ── Trạng thái ──────────────────────────────────────────────
   'run.status.running': 'Đang chạy',
