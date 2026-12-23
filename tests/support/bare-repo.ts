@@ -13,7 +13,7 @@
 // A test file that seeds the same repository for each test can seed it once and call `repo.copy()` for each test.
 // Always call `repo.dispose()` (an afterEach) - it deletes the bare repository and every clone.
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -38,7 +38,7 @@ function git(cwd: string, args: string[]): string {
 }
 
 function newRoot(): { root: string; bare: string } {
-  const root = mkdtempSync(join(tmpdir(), 'lc-fake-bare-'));
+  const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'lc-fake-bare-'))); // git prints the real path; on macOS the temporary folder is a link
   return { root, bare: join(root, 'world.bare') };
 }
 

@@ -1,6 +1,6 @@
 // Server-side phase 2 service tests: registered repos (UC-19, UC-20), loops tied to a repo (UC-21, UC-25), runs
 // inside the right repo folder, a repo vanishing during a run (UC-23), loops without a timeout (UC-24). Memory repository + real temp folders.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, sep } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -14,7 +14,7 @@ beforeEach(() => {
   k = makeKit();
 });
 
-const tmpDir = () => mkdtempSync(join(tmpdir(), 'lc23-'));
+const tmpDir = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'lc23-'))); // the console stores the real path; on macOS the temporary folder is a link
 
 async function issuesOf(p: Promise<unknown>): Promise<string[]> {
   const err = (await p.then(

@@ -74,6 +74,8 @@ function puts(page: Page): string[] {
 
 test('settings: the Terminal group saves the app and the command, and both survive a server restart', async ({ page }) => {
   test.setTimeout(90_000);
+  // On macOS Terminal can be the only app. The setting then starts at Custom, so that the choice below changes it.
+  if ((await stored()).app === PLATFORM.pick) expect((await sp.api('PUT', '/api/settings/terminal', { ...CUSTOM, command: DEFAULT_COMMAND })).status).toBe(200);
   await open(page);
   const sent = puts(page);
   const before = await stored();
@@ -88,10 +90,11 @@ test('settings: the Terminal group saves the app and the command, and both survi
   await expect(command).toHaveValue(DEFAULT_COMMAND);
   await expect(line).toHaveText(`claude --resume ${SAMPLE_ID}`);
   await expect(page.getByTestId('settings-terminal-host')).toHaveText(t('settings.terminal.where', { host: before.host }));
-  await expect(page.getByTestId('settings-terminal-launcher')).toHaveCount(0);
+  await expect(page.getByTestId('settings-terminal-launcher')).toHaveCount(before.app === 'custom' ? 1 : 0);
 
   expect(before.app).not.toBe(PLATFORM.pick);
   await app.selectOption(PLATFORM.pick);
+  await expect(page.getByTestId('settings-terminal-launcher')).toHaveCount(0);
   await command.fill(VERBOSE);
   await expect(line).toHaveText(`claude --resume ${SAMPLE_ID} --verbose`);
   expect(sent).toEqual([]); // nothing is saved before Save
