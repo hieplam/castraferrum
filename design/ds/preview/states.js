@@ -95,6 +95,8 @@ window.PV_SCREENS = [
     { id: 'run-resume-copied', screen: 'run', title: 'Toast after Copy command', fixed: true, requires: RUN.concat('run-resume') },
     { id: 'run-open-terminal', screen: 'run', title: 'An ended run: the resume command with Open in terminal and Copy command', requires: OPEN },
     { id: 'run-open-terminal-opened', screen: 'run', title: 'Toast after Open in terminal: the app and the computer it opened on', fixed: true, requires: OPEN },
+    { id: 'run-open-terminal-loading', screen: 'run', title: 'The command of Settings is not read yet: a skeleton in its place, Copy command disabled', requires: OPEN.filter((x) => x !== 'run-resume-cmd').concat('run-resume-loading') },
+    { id: 'run-open-terminal-unread', screen: 'run', title: 'The command of Settings cannot be read: the standard command, and a warning that says so', requires: OPEN.concat('run-resume-unread') },
     { id: 'run-open-terminal-failed', screen: 'run', title: 'Error toast when the terminal did not start: the reason and the fix', fixed: true, requires: OPEN },
     { id: 'run-held', screen: 'run', title: 'A run held by the usage limit: Held, the same session resumes after the reset, no resume command', requires: ['run-header', 'run-facts', 'run-session', 'run-banner', 'run-transcript', 'run-log'] },
     { id: 'run-not-found', screen: 'run', title: 'RUN_NOT_FOUND' },
@@ -124,6 +126,7 @@ window.PV_SCREENS = [
     { id: 'form-repo-pick', screen: 'form', title: 'The repo picker open (menu on desktop, sheet on phone), a repo whose folder is gone', fixed: true, requires: ['f-repo', 'repo-opt-name*4', 'repo-manage'] },
     { id: 'form-edit-claude', screen: 'form', title: 'Haiku, low, 600 seconds', requires: FORM.concat('hint-f-timeout') },
     { id: 'form-exec-mock', screen: 'form', title: 'Test mode: the Mock executor', requires: FORM.filter((x) => x !== 'f-model' && x !== 'f-effort').concat('f-executor', 'f-duration', 'f-fail') },
+    { id: 'editor-resume-command-unread', screen: 'form', title: 'The command of Settings cannot be read: no placeholder, a warning under the Resume command', requires: FORM.concat('loop-resume-command', 'resume-command-unread') },
     { id: 'editor-resume-command', screen: 'form', title: 'The Agent group with the optional Resume command, empty, the default of Settings as its placeholder', requires: FORM.concat('loop-resume-command') },
     { id: 'vi-form-errors', screen: 'form', title: 'form-errors in Vietnamese', lang: 'vi', requires: ERRORS },
     { id: 'repos-list', screen: 'repos', title: 'The four sample repos, one whose folder is gone', requires: REPOS },
@@ -145,6 +148,8 @@ window.PV_SCREENS = [
     { id: 'settings-terminal', screen: 'settings', title: 'The Terminal group: the app, the command with its line for a sample session id, the computer it opens on, Save', requires: TERMINAL.concat('settings-terminal-preview') },
     { id: 'settings-terminal-custom', screen: 'settings', title: 'The app is Custom: the Launcher field', requires: TERMINAL.concat('settings-terminal-preview', 'settings-terminal-launcher') },
     { id: 'settings-terminal-err', screen: 'settings', title: 'A command without {sessionId}: the error under the field, Save disabled', requires: TERMINAL.concat('error-settings-terminal-command') },
+    { id: 'settings-terminal-loading', screen: 'settings', title: 'The Terminal group while its values are read: placeholder cells under its caption', requires: SETTINGS.concat('settings-terminal-loading') },
+    { id: 'settings-terminal-failed', screen: 'settings', title: 'The values of the Terminal group cannot be read: one cell with Retry', requires: SETTINGS.concat('settings-terminal-failed', 'settings-terminal-retry') },
     { id: 'gate-queue', screen: 'gate', title: 'The merge gate of a repo, on: the switch, every job state (Running, Queued, Needs ratification with Ratify, Merged, Failed)', requires: GATE.concat('gate-job*5', 'gate-ratify') },
     { id: 'gate-failed', screen: 'gate', title: 'The record of a failed job: Failed, the failed step, each step, the output of the failed step, Queue again', requires: ['gate-job-status', 'gate-failed-step', 'gate-steps', 'gate-step*8', 'gate-output', 'gate-requeue'] },
     { id: 'goal-rows', screen: 'goals', title: 'The goal figure, the goal rows that pass and fail, the standing goals, the loops that stopped on a budget or a bad probe', requires: ['goal-figures', 'goal-rows', 'goal-row*8', 'standing-goals', 'standing-row*2', 'goal-loops', 'goal-loop-row*2'] },
@@ -160,7 +165,7 @@ window.PV_SCREENS = [
   const PHONE = ['frame-loading', 'frame-disconnected', 'not-found', 'loops-empty', 'loops-overview', 'loops-repo-filter', 'loops-stop-confirm', 'vi-loops-overview',
     'loop-running', 'loop-last-failed', 'loop-never-run', 'loop-stop-confirm', 'loop-help', 'loop-menu', 'loop-runs', 'loop-settings', 'period-running',
     'run-running', 'run-succeeded', 'run-transcript-running', 'form-new', 'form-sched-daily', 'form-sched-weekly', 'form-errors', 'form-repo-pick',
-    'repos-list', 'repos-add', 'repos-delete-confirm', 'settings', 'settings-terminal', 'run-open-terminal',
+    'repos-list', 'repos-add', 'repos-delete-confirm', 'settings', 'settings-terminal', 'settings-terminal-loading', 'settings-terminal-failed', 'run-open-terminal', 'run-open-terminal-loading', 'run-open-terminal-unread',
     'probe-waiting', 'probe-held', 'probe-blocked', 'probe-complete', 'run-held', 'gate-queue', 'gate-failed', 'goal-rows', 'scoreboard', 'card-two-way', 'card-one-way',
     'signin', 'signin-error', 'signin-locked', 'signin-topbar', 'vi-signin'];
   const byId = Object.fromEntries(desktop.map((s) => [s.id, s]));
@@ -170,6 +175,14 @@ window.PV_SCREENS = [
   });
   // vi-settings is a phone-only state (spec 5.8): Settings in Vietnamese, drawn by its base settings.
   phone.push({ id: 'phone-vi-settings', screen: 'settings', title: 'Settings in Vietnamese (phone)', vp: [390, 844], lang: 'vi', base: 'settings', requires: SETTINGS });
+  // States of a phone only, in both languages and also on the narrowest phone (320 px, `narrow-`): what does not fit moves to its own line, nothing is cut.
+  const EXECUTORS = FORM.concat('f-executor', 'f-executor-claude', 'f-executor-mock', 'f-executor-command');
+  for (const [prefix, size, width] of [['phone-', 'phone', 390], ['narrow-', '320 px', 320]]) {
+    for (const [l, lang, language] of [['', undefined, ''], ['vi-', 'vi', ' in Vietnamese']]) {
+      phone.push({ id: prefix + l + 'form-executors', screen: 'form', title: `Three executors, dates with their year, no time limit${language} (${size})`, vp: [width, 844], lang, base: 'form-executors', requires: EXECUTORS });
+      if (width === 320) phone.push({ id: prefix + l + 'settings-terminal', screen: 'settings', title: `Settings with a long terminal app${language} (${size})`, vp: [width, 844], lang, base: 'settings-terminal-long', requires: TERMINAL.concat('settings-terminal-preview') });
+    }
+  }
   window.PV_STATES = desktop.concat(phone).map((s) => {
     const frame = s.frame === false ? [] : (s.vp ? s.vp[0] : 1440) >= 640 ? ['topbar'] : PUSHED.includes(s.screen) ? [] : ['tabbar'];
     return Object.assign({}, s, { requires: (s.requires || []).concat(frame) });

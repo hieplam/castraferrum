@@ -392,7 +392,7 @@ body {
   .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
   .toolbar .search { grid-column: 1; grid-row: 1; max-width: none; }
   .toolbar > .iconbtn { grid-column: 2; grid-row: 1; }
-  .toolbar > .seg { grid-column: 1 / -1; grid-row: 2; grid-auto-columns: minmax(max-content, 1fr); }
+  .toolbar > .seg { grid-column: 1 / -1; grid-row: 2; }
   .toolbar > .seg button { padding: 0 var(--space-1h); }
 }
 @media (min-width: 1024px) {
@@ -565,7 +565,8 @@ body {
   transition: border-color var(--dur-fast) var(--ease);
 }
 .input, .select { height: var(--size-control); }
-.input.is-data { font-family: var(--font-data); }
+/* A command or a path longer than its field ends with an ellipsis until the field has the focus. */
+.input.is-data { font-family: var(--font-data); text-overflow: ellipsis; }
 .textarea {
   min-height: var(--size-textarea); padding: var(--space-2) var(--space-3); resize: vertical;
   font-family: var(--font-data);
@@ -640,6 +641,8 @@ button.select { display: block; overflow: hidden; text-overflow: ellipsis; white
   color: var(--text); text-align: center; -moz-appearance: textfield; appearance: textfield;
 }
 .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; appearance: none; }
+/* The label of a stepper row wraps: the stepper keeps its width, and the label is never cut. */
+.cell:has(> .stepper) .cell-title { white-space: normal; }
 .stepper input:focus-visible { outline-offset: calc(-1 * var(--focus-w)); }
 .field > .stepper { align-self: flex-start; }
 .chip {
@@ -677,22 +680,33 @@ button.select { display: block; overflow: hidden; text-overflow: ellipsis; white
 .fcell .input.is-err, .fcell .textarea.is-err, .fcell .select.is-err { box-shadow: none; }
 .fcell .count { align-self: flex-end; }
 /* A row of a group: the label at the start, the value (the control, right-aligned) and a chevron at the end; a hint
-   wraps under the row. */
-.fcell.is-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-3); min-height: var(--size-row-sm); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); }
-.fcell.is-row > .label { flex: none; color: var(--text); font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-regular); }
-.fcell.is-row .input, .fcell.is-row .select { flex: 1; width: auto; color: var(--text-muted); text-align: right; text-align-last: right; }
-.fcell.is-row .select { padding-right: 0; background-image: none; }
+   wraps under the row. A value that is wider than the room next to its label moves under the label as a whole: the control is as
+   wide as its text (field-sizing) and grows to the end of its line. A browser without field-sizing keeps it next to the label. A
+   value that is wider than the whole row ends with an ellipsis. The chevron lies on the end padding of the control, so it always
+   stays on the line of its value. */
+.fcell.is-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0 var(--space-3); min-height: var(--size-row-sm); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); }
+.fcell.is-row > .label { flex: 0 1 auto; color: var(--text); font-size: var(--fs-body); line-height: var(--lh-body); font-weight: var(--fw-regular); }
+.fcell.is-row .input, .fcell.is-row .select {
+  flex: 1; width: auto; padding-right: calc(var(--size-icon) + var(--space-2)); color: var(--text-muted); text-align: right; text-align-last: right;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fcell.is-row .select { background-image: none; }
+@supports (field-sizing: content) {
+  .fcell.is-row .input, .fcell.is-row .select { flex: 1 1 auto; field-sizing: content; }
+}
 .fcell.is-row .input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .fcell.is-row .input::-webkit-inner-spin-button, .fcell.is-row .input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; appearance: none; }
-.fcell.is-row > .chev { margin-left: calc(-1 * var(--space-1)); }
-.fcell.is-row > .hint { flex: 1 0 100%; }
+.fcell.is-row > .chev { margin-left: calc(-1 * (var(--size-icon) + var(--space-3))); }
+.fcell.is-row > .hint { flex: 1 0 100%; margin-top: var(--space-3); }
 .form-foot {
   display: flex; justify-content: flex-end; align-items: center; gap: var(--space-2); padding-top: var(--space-4);
   border-top: var(--border-w) solid var(--border);
 }
 .sched-desc { margin: 0; font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: var(--fw-bold); }
 .next-runs { list-style: none; margin: var(--space-1) 0 0; padding: 0; font-family: var(--font-data); font-size: var(--fs-data); line-height: var(--lh-data); }
-.next-runs li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-1h) 0; border-top: var(--border-w) dashed var(--border); }
+/* The date and the time to it never break inside: when both do not fit on one line, the time to it moves under the date. */
+.next-runs li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); padding: var(--space-1h) 0; border-top: var(--border-w) dashed var(--border); }
+.next-runs li span { white-space: nowrap; }
 .next-runs li span:last-child { color: var(--text-subtle); }
 @media (hover: hover) and (pointer: fine) {
   .input:hover, .input.is-hover, .textarea:hover, .textarea.is-hover, .select:hover, .select.is-hover, .search:hover, .search.is-hover { border-color: var(--text-muted); }
@@ -705,7 +719,10 @@ button.select { display: block; overflow: hidden; text-overflow: ellipsis; white
   .chip.is-on:hover { background: var(--selected); }
 }
 @media (max-width: 639.98px) {
-  .seg { display: grid; padding: var(--space-0h); }
+  /* The segments are equally wide; one whose label needs more takes it from the others, and those that still do not fit on the
+     line go to the next one. A label is never cut and never runs into the next segment. */
+  .seg { display: flex; flex-wrap: wrap; padding: var(--space-0h); }
+  .seg button { flex: 1 1 0; min-width: max-content; }
   /* Every target on the phone is at least --size-touch (SYSTEM.md, iOS): a segment and a stepper button take the whole
      44px, not 44px less the frame; the link of a group caption is 44px tall; a chip is never narrower than it is tall; a
      value in a row cell is 44px tall, and the row's padding gives back what it adds. */
@@ -715,6 +732,7 @@ button.select { display: block; overflow: hidden; text-overflow: ellipsis; white
   .chip { height: var(--size-control); min-width: var(--size-touch); justify-content: center; }
   .fcell.is-row { min-height: var(--size-row); padding-top: var(--space-1h); padding-bottom: var(--space-1h); }
   .fcell.is-row .input, .fcell.is-row .select { min-height: var(--size-touch); }
+  .fcell.is-row > .label { padding: var(--space-1) 0; }
   .form-foot { display: none; }
 }
 
@@ -861,6 +879,8 @@ button.select { display: block; overflow: hidden; text-overflow: ellipsis; white
 .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font: inherit; }
 .cmd.is-wrap { flex-direction: column; align-items: flex-start; gap: var(--space-1); padding: var(--space-3); background: var(--surface); }
 .cmd.is-wrap code { align-self: stretch; overflow-x: visible; white-space: normal; overflow-wrap: anywhere; }
+/* What the reader must know about the command (it is not the one of Settings): words, so the UI font. */
+.cmd .hint { font-family: var(--font-ui); }
 /* Two actions of one command (Open in terminal, Copy command): the main one first, side by side; on the phone one under the other, full width. */
 .cmd-actions { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
 @media (max-width: 639.98px) {

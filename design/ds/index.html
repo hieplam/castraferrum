@@ -559,6 +559,11 @@
       <div class="cell"><span class="cell-main"><span class="cell-title is-plain">Runs at the same time</span><span class="cell-meta">at most</span></span><div class="stepper"><button type="button" aria-label="Fewer" disabled>-</button><input type="number" value="1" aria-label="Runs at the same time"><button type="button" aria-label="More">+</button></div></div>
       <div class="fcell is-row"><label class="label" for="f-limit">Time limit per run</label><input class="input" id="f-limit" type="number" placeholder="None"><svg class="chev icon"><use href="#i-chev"/></svg><p class="hint">seconds, empty for none</p></div>
     </div>
+    <p class="ds-cap">A value that does not fit next to its label moves under it as a whole; one that is wider than the row ends with an ellipsis. On the phone a segment is at least as wide as its label, and segments that do not fit go to a second line.</p>
+    <div class="group">
+      <div class="fcell is-row"><label class="label" for="f-long">The terminal app that opens a session on the computer of the console</label><select class="select" id="f-long"><option>x-terminal-emulator, the default terminal of this computer</option></select><svg class="chev icon"><use href="#i-chev"/></svg></div>
+      <div class="fcell"><span class="label">Executor</span><div class="seg" role="radiogroup" aria-label="Executor"><button class="is-on" type="button" role="radio" aria-checked="true">Claude</button><button type="button" role="radio" aria-checked="false">Mock (simulated)</button><button type="button" role="radio" aria-checked="false">Command</button></div></div>
+    </div>
     <p class="ds-cap">Combobox: .combo holds a select-like button (button.select, the text at the start) and its menu, as wide as the field.</p>
     <div class="ds-stage"><div class="ds-pad"><div class="group">
       <div class="fcell"><label class="label" for="f-repo">Repo</label>
@@ -576,6 +581,11 @@
     <div class="card is-pad">
       <p class="sched-desc">Every 30 minutes</p>
       <ol class="next-runs"><li><span>Sun 18/10 14:30</span><span>in 29 min</span></li><li><span>Sun 18/10 15:00</span><span>in 59 min</span></li></ol>
+    </div>
+    <p class="ds-cap">.next-runs: neither part of a line breaks inside; without room for both, the time to the run moves under its date.</p>
+    <div class="card is-pad">
+      <p class="sched-desc">At 09:00 on day 31 of the month</p>
+      <ol class="next-runs"><li><span>Sat 31/10/2026 · 09:00</span><span>in 12 days 18 hours</span></li><li><span>Sun 31/01/2027 · 09:00</span><span>in 104 days 18 hours</span></li></ol>
     </div>
     <div class="form-foot"><button class="btn ghost" type="button">Cancel</button><button class="btn primary" type="button">Create loop</button></div>
   </section>
@@ -602,8 +612,26 @@
       <div class="fcell"><label class="label" for="ds-term-cmd3">Command</label><input class="input is-data is-err" id="ds-term-cmd3" value="claude --continue" aria-invalid="true"><p class="hint is-err">Add {sessionId}. Without it, the command cannot open the session of a run.</p></div>
       <div class="cell"><span class="cell-main"><span class="cell-meta">The terminal opens on <span class="data is-wrap">DESKTOP-1</span>, the computer that runs the console.</span></span><button class="btn primary" type="button" disabled>Save</button></div>
     </div>
+    <p class="ds-cap">While the values are read: placeholder cells under the caption. When they cannot be read: one cell with .hint.is-err and Retry.</p>
+    <p class="group-cap">Terminal</p>
+    <div class="group" aria-busy="true">
+      <div class="cell"><span class="cell-main"><span class="skeleton is-line"></span><span class="skeleton is-line"></span></span></div>
+      <div class="cell"><span class="cell-main"><span class="skeleton is-line"></span><span class="skeleton is-line"></span></span></div>
+      <div class="cell"><span class="cell-main"><span class="skeleton is-line"></span><span class="skeleton is-line"></span></span></div>
+    </div>
+    <p class="group-cap">Terminal</p>
+    <div class="group">
+      <div class="cell"><span class="cell-main"><p class="hint is-err">The terminal settings cannot be read.</p></span><button class="btn" type="button">Retry</button></div>
+    </div>
+    <p class="ds-cap">The editor when the command of Settings cannot be read: no placeholder, and a .hint.is-warn under the help.</p>
+    <div class="group">
+      <div class="fcell"><label class="label" for="ds-term-resume">Resume command</label><input class="input is-data" id="ds-term-resume" value=""><p class="hint">Opens a session of this loop in a terminal. Empty uses the command from Settings.</p><p class="hint is-warn">The command from Settings cannot be read now. An empty field still uses it.</p></div>
+    </div>
     <p class="ds-cap">The run page: .cmd.is-wrap with .cmd-actions, the main action first.</p>
     <div class="cmd is-wrap"><code>claude --resume 55418851-0c1d-4b7e-9f2a-3e6d0b1c89d3</code><span class="cmd-actions"><button class="btn primary" type="button">Open in terminal</button><button class="btn plain" type="button">Copy command</button></span></div>
+    <p class="ds-cap">Until the command of Settings is read: a skeleton in its place, Copy command disabled. When it cannot be read: the standard command and a .hint.is-warn.</p>
+    <div class="cmd is-wrap" aria-busy="true"><span class="skeleton is-line"></span><span class="cmd-actions"><button class="btn primary" type="button">Open in terminal</button><button class="btn plain" type="button" disabled>Copy command</button></span></div>
+    <div class="cmd is-wrap"><code>claude --resume 55418851-0c1d-4b7e-9f2a-3e6d0b1c89d3</code><p class="hint is-warn">The command from Settings cannot be read now. This is the standard one.</p><span class="cmd-actions"><button class="btn primary" type="button">Open in terminal</button><button class="btn plain" type="button">Copy command</button></span></div>
     <p class="ds-cap">The toasts of Open in terminal: opened, then one for each reason of a failure. The app shows one at a time.</p>
     <div class="ds-stage is-xl">
       <div class="toast-stack">

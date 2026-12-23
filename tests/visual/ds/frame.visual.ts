@@ -29,6 +29,15 @@ async function openSettings(page: Page, baseUrl: string) {
 const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 
 const settingsRegions = () => [regions.topbar(), regions.page(['settings-address', 'settings-version'])];
+const phoneSettings = () => [regions.page(['settings-address', 'settings-version']), regions.tabbar()];
+
+/** Settings with the read of the terminal settings held (`loading`) or refused (`failed`: the page asks once more, then says so). */
+async function terminalUnread(page: Page, baseUrl: string, how: 'loading' | 'failed') {
+  await page.route('**/api/settings/terminal', (route) => (how === 'loading' ? undefined : route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'x' } } })));
+  await page.goto(`${baseUrl}/settings`);
+  await settled(page);
+  await expect(page.getByTestId(`settings-terminal-${how}`)).toBeVisible();
+}
 
 /** One server for a describe block; `world()` = a clean DB with the new preview's world and the clocks at PREVIEW_NOW. */
 function useServer() {
@@ -103,6 +112,15 @@ test.describe('desktop frame, Settings and Not found against the preview', () =>
     await blur(page);
     await expect(page.getByTestId('settings-terminal-save')).toBeDisabled();
     await snap(page, 'settings-terminal-err', 'A command without {sessionId}: the error, Save disabled', settingsRegions());
+  });
+
+  test('the Terminal group while its values are read, and when they cannot be read', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ctx.world(page);
+    await terminalUnread(page, ctx.sp.baseUrl, 'loading');
+    await snap(page, 'settings-terminal-loading', 'The Terminal group while its values are read', settingsRegions());
+    await terminalUnread(page, ctx.sp.baseUrl, 'failed');
+    await snap(page, 'settings-terminal-failed', 'The values of the Terminal group cannot be read: Retry', settingsRegions());
   });
 
   test('loading', async ({ page }) => {
@@ -217,6 +235,15 @@ test.describe('phone frame, Settings and Not found against the preview', () => {
     await snap(page, 'phone-not-found', 'Unknown URL on the phone', [regions.page(), regions.tabbar()]);
   });
 
+  test('the Terminal group while its values are read, and when they cannot be read', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ctx.world(page);
+    await terminalUnread(page, ctx.sp.baseUrl, 'loading');
+    await snap(page, 'phone-settings-terminal-loading', 'The Terminal group on the phone while its values are read', phoneSettings());
+    await terminalUnread(page, ctx.sp.baseUrl, 'failed');
+    await snap(page, 'phone-settings-terminal-failed', 'The values of the Terminal group cannot be read: Retry, on the phone', phoneSettings());
+  });
+
   test('loading', async ({ page }) => {
     test.setTimeout(120_000);
     await ctx.world(page);
@@ -240,5 +267,24 @@ test.describe('phone frame, Settings and Not found against the preview', () => {
     await expect(page.getByTestId('banner-disconnected')).toContainText(tEn('banner.lostRetry', { n: 3, s: 4 }), { timeout: 10_000 });
     await snap(page, 'phone-frame-disconnected', 'Lost connection on the phone: banner and tab bar', [regions.banner(), regions.tabbar()], 'phone-frame-bar-disconnected');
     await ctx.sp.start();
+  });
+});
+
+test.describe('Settings on the narrowest phone (320 px) against the preview', () => {
+  test.describe.configure({ mode: 'serial' });
+  test.use({ ...PHONE_VIEW, viewport: { width: 320, height: 844 } });
+  const ctx = useServer();
+
+  test('a long terminal app, in English and Vietnamese', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ctx.world(page);
+    await openSettings(page, ctx.sp.baseUrl);
+    for (const [lang, id] of [['en', 'narrow-settings-terminal'], ['vi', 'narrow-vi-settings-terminal']] as const) {
+      await setLang(page, lang);
+      await settled(page);
+      await page.getByTestId('settings-terminal-app').selectOption('powershell');
+      await blur(page);
+      await snap(page, id, 'The chosen terminal app under its label (320 px)', phoneSettings());
+    }
   });
 });

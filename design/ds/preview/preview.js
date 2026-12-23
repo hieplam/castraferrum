@@ -672,8 +672,11 @@
     // Resume only once the run has ended: resuming a session that is still working would tangle it (D-UI12).
     // Open in terminal (o.terminal, open-in-terminal spec D13) starts the terminal on the computer of the console; Copy command stays next to it.
     const terminal = o.terminal || BUILT.run;
-    const copy = `<button class="btn plain" type="button" data-testid="run-resume-copy">${t('run.copyCommand')}</button>`;
-    const resume = s && !running && !held ? `<p class="group-cap">${t('run.reopen')}</p><div class="cmd is-wrap" data-testid="run-resume"><code data-testid="run-resume-cmd">${esc(resumeOf(D.terminal.command, s))}</code>` +
+    const copy = `<button class="btn plain" type="button" data-testid="run-resume-copy"${o.command === 'loading' ? ' disabled' : ''}>${t('run.copyCommand')}</button>`;
+    // o.command: 'loading' = the command of Settings is not read yet (no command, Copy command disabled); 'unread' = it cannot be read (the standard one).
+    const command = o.command === 'loading' ? '<span class="skeleton is-line" data-testid="run-resume-loading"></span>'
+      : `<code data-testid="run-resume-cmd">${esc(resumeOf(D.terminal.command, s))}</code>` + (o.command === 'unread' ? `<p class="hint is-warn" data-testid="run-resume-unread">${t('run.commandUnread')}</p>` : '');
+    const resume = s && !running && !held ? `<p class="group-cap">${t('run.reopen')}</p><div class="cmd is-wrap" data-testid="run-resume"${o.command === 'loading' ? ' aria-busy="true"' : ''}>${command}` +
       (terminal ? `<span class="cmd-actions"><button class="btn primary" type="button" data-testid="run-open-terminal">${t('run.openTerminal')}</button>${copy}</span>` : copy) + '</div>' : '';
     const tx = transcript(r, s, o.tx || (s ? { mode: running ? 'following' : 'ended', data: key + r.n } : { mode: 'noSession' }));
     const lines = skipped ? [] : serverLines(key, r);
@@ -915,7 +918,8 @@
   }
 
   // The editor (spec 5.6). o: mode new | edit, key (the loop edited), v (values), s (schedule), errs, banner, saving,
-  // noRepos, repoPick, mock (test mode: the executor choice and the Mock fields), resume (the optional Resume command field).
+  // noRepos, repoPick, mock (test mode: the executor choice and the Mock fields), executors (the executors of the choice, with Claude chosen), resume
+  // (the optional Resume command field; 'unread' = the command of Settings cannot be read: no placeholder, and a hint says so).
   function formApp(o) {
     const v = o.v, s = o.s, e = o.errs || {}, edit = o.mode === 'edit';
     const title = edit ? t('editor.edit', { name: esc(v.name) }) : t('editor.new');
@@ -931,13 +935,14 @@
     const limitHints = [['', t('editor.limitHint')]].concat(v.timeout != null && !e.timeout ? [['', durLong(v.timeout), 'hint-f-timeout']] : []);
     const limit = rowFld('f-timeout', t('editor.limit'), input('f-timeout', v.timeout == null ? '' : v.timeout, { type: 'number', ph: t('editor.noLimit'), err: !!e.timeout }), { err: e.timeout, hints: limitHints });
     // Empty by default: the placeholder is the command of Settings, which the loop then uses (open-in-terminal spec D4).
-    const resumeFld = fld('loop-resume-command', t('editor.resumeCommand'), input('loop-resume-command', '', { data: true, ph: D.terminal.command }), { hints: [['', t('editor.resumeCommandHint')]] });
+    const resumeFld = fld('loop-resume-command', t('editor.resumeCommand'), input('loop-resume-command', '', { data: true, ph: o.resume === 'unread' ? '' : D.terminal.command }),
+      { hints: [['', t('editor.resumeCommandHint')]].concat(o.resume === 'unread' ? [['is-warn', t('editor.resumeCommandUnread'), 'resume-command-unread']] : []) });
     const parallel = stepRow('f-max-concurrent', t('editor.parallel'), t('editor.atMost'), v.parallel);
     const agent = section(t('editor.agent'), o.mock
       ? segFld('f-executor', t('form.executor'), ['claude', 'mock'], 'mock', (x) => t('form.executor.' + x)) + parallel + limit +
         rowFld('f-duration', t('editor.mockDur'), input('f-duration', 10, { type: 'number' }), { hints: [['', t('editor.mockDurHint')]] }) +
         rowFld('f-fail', t('editor.mockFail'), input('f-fail', 0, { type: 'number' }), { hints: [['', t('editor.mockFailHint')]] })
-      : segFld('f-model', t('editor.model'), MODELS, v.model) + effortFld(v.effort) + parallel + limit + (o.resume || BUILT.editor ? resumeFld : ''),
+      : (o.executors ? segFld('f-executor', t('form.executor'), o.executors, 'claude', (x) => t('form.executor.' + x)) : '') + segFld('f-model', t('editor.model'), MODELS, v.model) + effortFld(v.effort) + parallel + limit + (o.resume || BUILT.editor ? resumeFld : ''),
     o.mock ? `<p class="note">${t('editor.mockHint')}</p>` : '');
     // The Probe group of a loop that exists (goal-driven loop, task P15): the switch, off here because the sample loops have no probe. A loop that
     // works now gets it disabled with the hint to stop it first; a copy is stopped, so its switch works.
@@ -1112,6 +1117,20 @@
       `<div class="cell"><span class="cell-main"><span class="cell-meta" data-testid="settings-terminal-host">${where}</span></span>` +
       `<button class="btn primary" type="button" data-testid="settings-terminal-save"${o.err ? ' disabled' : ''}>${t('settings.terminal.save')}</button></div>`;
   }
+  // The group while its values are read (o.read 'loading': placeholder cells, as in every list) and when they cannot be read ('failed': one cell that says so,
+  // with Retry). Both keep the caption, so the page says what is missing.
+  function terminalSection(o = {}) {
+    const cap = `<p class="group-cap">${t('settings.terminal')}</p>`;
+    if (o.read === 'loading') {
+      return cap + '<div class="group" data-testid="settings-terminal-loading" aria-busy="true">' +
+        [0, 1, 2].map(() => '<div class="cell"><div class="cell-main"><span class="skeleton is-line"></span><span class="skeleton is-line"></span></div></div>').join('') + '</div>';
+    }
+    if (o.read === 'failed') {
+      return cap + `<div class="group"><div class="cell" data-testid="settings-terminal-failed" role="alert"><span class="cell-main"><p class="hint is-err">${t('settings.terminal.loadFailed')}</p></span>` +
+        `<button class="btn" type="button" data-testid="settings-terminal-retry">${t('folder.retry')}</button></div></div>`;
+    }
+    return cap + `<div class="group">${terminalGroup(o)}</div>`;
+  }
   function settingsPage(o = {}) {
     const fcell = (label, control) => `<div class="fcell"><span class="label">${label}</span>${control}</div>`;
     const value = (id, label, dot, text) => `<div class="cell" data-testid="${id}"><span class="cell-main"><span class="cell-title is-plain">${label}</span></span><span class="cell-value"><span class="dot ${dot}"></span>${text}</span></div>`;
@@ -1127,7 +1146,7 @@
       `<button class="btn" type="button" data-testid="settings-signout">${t('signin.signOut')}</button></div>`;
     const about = `<div class="cell" data-testid="settings-version"><span class="cell-main"><span class="cell-title is-plain">${t('settings.version')}</span></span><span class="cell-value is-data">${esc(D.console.version)}</span></div>`;
     return `<div class="page-head"><h1 class="${PHONE ? 'large-title' : 'page-title'}">${t('settings.title')}</h1></div>` +
-      (PHONE && o.user ? group(t('settings.account'), account) : '') + group(t('settings.appearance'), appearance) + (o.terminal || BUILT.settings ? group(t('settings.terminal'), terminalGroup(o.terminal)) : '') + group(t('settings.connection'), connection) + (PHONE ? group(t('settings.device'), device) : '') + group(t('settings.about'), about);
+      (PHONE && o.user ? group(t('settings.account'), account) : '') + group(t('settings.appearance'), appearance) + (o.terminal || BUILT.settings ? terminalSection(o.terminal) : '') + group(t('settings.connection'), connection) + (PHONE ? group(t('settings.device'), device) : '') + group(t('settings.about'), about);
   }
   const settingsTabApp = (o = {}) => app({ tab: 'settings', loopCount: D.counts.all, narrow: true, conn: o.dbDown ? 'db' : 'ok', banner: o.dbDown ? 'db' : '', user: o.user, page: settingsPage(o) });
 
@@ -1201,6 +1220,8 @@
     'run-resume-copied': () => runApp('pilot', 68, { overlay: toast('', BUILT.run ? t('run.copiedResume', { cmd: esc(resumeOf(D.terminal.command, sid('pilot', 68))) }) : t('run.copiedCommand', { id: sid('pilot', 68) })) }),
     'run-open-terminal': () => runApp('pilot', 68, { terminal: true }),
     'run-open-terminal-opened': () => runApp('pilot', 68, { terminal: true, overlay: toast('', t('toast.openedTerminal', { app: esc(D.terminal.label), host: esc(D.terminal.host) })) }),
+    'run-open-terminal-loading': () => runApp('pilot', 68, { terminal: true, command: 'loading' }),
+    'run-open-terminal-unread': () => runApp('pilot', 68, { terminal: true, command: 'unread' }),
     'run-open-terminal-failed': () => runApp('pilot', 68, { terminal: true, overlay: toast('is-err', t('toast.openTerminalFailed.' + D.terminal.failed, { app: esc(D.terminal.label), host: esc(D.terminal.host) })) }),
     'run-not-found': () => notFoundApp(t('error.RUN_NOT_FOUND')),
     'run-loading': () => loadingApp(),
@@ -1229,6 +1250,9 @@
     'form-repo-pick': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.daily, repoPick: true }),
     'form-edit-claude': () => formApp({ mode: 'edit', key: 'wiki', v: valuesOf('wiki', { model: 'haiku', effort: 'low', timeout: 600 }), s: SCHED.hours }),
     'form-exec-mock': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.daily, mock: true }),
+    // Test mode has three executors; the date of each next run has its year; the time limit is empty. Phone states only.
+    'form-executors': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.monthly, executors: ['claude', 'mock', 'command'] }),
+    'editor-resume-command-unread': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.daily, resume: 'unread' }),
     'editor-resume-command': () => formApp({ mode: 'new', v: sampleNew(), s: SCHED.daily, resume: true }),
     'repos-list': () => reposApp(),
     'repos-empty': () => reposApp({ empty: true, set: { repos: {}, order: [], loops: false } }),
@@ -1247,6 +1271,9 @@
     'settings-terminal': () => settingsTabApp({ terminal: {} }),
     'settings-terminal-custom': () => settingsTabApp({ terminal: D.terminal.custom }),
     'settings-terminal-err': () => settingsTabApp({ terminal: D.terminal.bad }),
+    'settings-terminal-loading': () => settingsTabApp({ terminal: { read: 'loading' } }),
+    'settings-terminal-failed': () => settingsTabApp({ terminal: { read: 'failed' } }),
+    'settings-terminal-long': () => settingsTabApp({ terminal: { app: 'powershell' } }),
     'probe-waiting': () => loopApp(probeKey('waiting'), { loopCount: PROBE_LOOPS }),
     'probe-held': () => loopApp(probeKey('held'), { banner: 'hold', loopCount: PROBE_LOOPS }),
     'probe-blocked': () => loopApp(probeKey('blocked'), { loopCount: PROBE_LOOPS }),

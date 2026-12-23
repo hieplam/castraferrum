@@ -103,6 +103,11 @@ async function openRun(page: Page, base: string, id: string, o: { status: string
   await away(page);
 }
 
+/** The read of the terminal settings held (`loading`) or refused (`unread`): the run page has no command, or the standard one. */
+async function readSettings(page: Page, how: 'loading' | 'unread') {
+  await page.route('**/api/settings/terminal', (route) => (how === 'loading' ? undefined : route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'x' } } })));
+}
+
 test.describe('desktop run page against the preview', () => {
   test.describe.configure({ mode: 'serial' });
   test.use({ ...PREVIEW_VIEW, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -158,6 +163,16 @@ test.describe('desktop run page against the preview', () => {
     await away(page);
     await snap(page, 'run-open-terminal-failed', 'Error toast when the terminal did not start', [regions.page(), regions.toast()]);
     await page.unroute(openTerminal);
+
+    // The command of Settings while it is read, and when it cannot be read (castraferrum#559).
+    for (const how of ['loading', 'unread'] as const) {
+      await readSettings(page, how);
+      await openRun(page, base, RUN.pilot68, { status: 'succeeded', logLines: 2, entries: tx('pilot68') });
+      await expect(page.getByTestId(`run-resume-${how}`)).toBeVisible();
+      await scrollTxTop(page);
+      await snap(page, `run-open-terminal-${how}`, `The command of Settings: ${how}`, [regions.page()]);
+    }
+    await page.unroute('**/api/settings/terminal');
 
     // Run 104 ended with 52 entries, more than a page of 50: the last page, the older page held, so "Loading older entries".
     await page.route('**/transcript?before=*', () => undefined); // never answers
@@ -279,5 +294,12 @@ test.describe('phone run page against the preview', () => {
     await snap(page, 'phone-run-succeeded', 'Succeeded on the phone', phone());
     await expect(page.getByTestId('run-open-terminal')).toBeVisible();
     await snap(page, 'phone-run-open-terminal', 'The two buttons of the resume command on the phone', phone());
+    for (const how of ['loading', 'unread'] as const) {
+      await readSettings(page, how);
+      await openRun(page, base, RUN.pilot68, { status: 'succeeded', logLines: 2, entries: tx('pilot68') });
+      await expect(page.getByTestId(`run-resume-${how}`)).toBeVisible();
+      await scrollTxTop(page);
+      await snap(page, `phone-run-open-terminal-${how}`, `The command of Settings on the phone: ${how}`, phone());
+    }
   });
 });
