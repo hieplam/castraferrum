@@ -240,7 +240,7 @@ describe('gate_workspace', { timeout: 60_000 }, () => {
   it('the tree is locked with the id of the process, so no prune takes it while the job runs', async () => {
     const tree = await preparedTree(openPr({ 'pr.txt': 'x' }));
     const listing = git(repoPath, ['worktree', 'list', '--porcelain']);
-    expect(listing).toContain(`worktree ${tree.dir}`);
+    expect(listing).toContain(`worktree ${tree.dir.replaceAll('\\', '/')}`); // git prints / on Windows too
     expect(listing).toContain(`locked castraferrum gate, pid ${process.pid}`);
     git(repoPath, ['worktree', 'prune']);
     expect(worktreeCount()).toBe(2);

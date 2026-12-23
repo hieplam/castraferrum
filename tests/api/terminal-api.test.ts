@@ -129,14 +129,6 @@ describe('POST /api/runs/:id/terminal', () => {
     expect(windows()).toEqual([]);
   });
 
-  it('409 TERMINAL_NOT_AVAILABLE with reason noLauncher for Custom with no launcher, on a machine with no known app (issue 569)', async () => {
-    const run = await startRun(call);
-    gone = () => true; // the untouched database of this test: with no app found, the app is Custom and its launcher is empty
-    expect((await call('GET', '/api/settings/terminal')).body).toMatchObject({ app: 'custom', launcher: '' });
-    expect(await press(run.id)).toMatchObject({ status: 409, code: 'TERMINAL_NOT_AVAILABLE', details: { reason: 'noLauncher', app: 'Custom', host: hostname() } });
-    expect(windows()).toEqual([]);
-  });
-
   it('502 TERMINAL_FAILED with the reason when the terminal does not start', async () => {
     const run = await startRun(call);
     await call('PUT', '/api/settings/terminal', SETTINGS);
@@ -146,6 +138,19 @@ describe('POST /api/runs/:id/terminal', () => {
 
   it('404 RUN_NOT_FOUND for an unknown run', async () => {
     for (const id of [MISSING, 'xyz']) expect(await press(id)).toMatchObject({ status: 404, code: 'RUN_NOT_FOUND' });
+  });
+});
+
+describe('a machine with no known app', () => {
+  it('409 TERMINAL_NOT_AVAILABLE with reason noLauncher for Custom with no launcher (issue 569)', async () => {
+    // Windows always has Command Prompt (spec D6), so this machine is a Linux on every system that runs the test.
+    await server.shutdown();
+    server = await startApi({ terminalLauncher: FAKE_TERMINAL, terminalPlatform: 'linux', terminalExists: () => false }, { ticker: false });
+    await resetApi(server);
+    const run = await startRun(call);
+    expect((await call('GET', '/api/settings/terminal')).body).toMatchObject({ platform: 'linux', app: 'custom', launcher: '' }); // no app found: Custom, with an empty launcher
+    expect(await press(run.id)).toMatchObject({ status: 409, code: 'TERMINAL_NOT_AVAILABLE', details: { reason: 'noLauncher', app: 'Custom', host: hostname() } });
+    expect(windows()).toEqual([]);
   });
 });
 
