@@ -935,3 +935,170 @@ bde1095, which has the per-pixel colour threshold 0.05 of the visual tests (cast
 preview sources stayed the same. The full `npm run verify` on the rebased head is reported in pull request 577.
 
 Ratchet: none (new behaviour).
+
+## OT9
+
+The final verify and the agent acceptance, the second attempt, on 2026-12-23. Every run is on main 5928c5c (the branch only adds documents), Linux, Node 26. The first attempt, on main 9c3bb68, found the three defects of the section above; nothing of it is carried over. The host name of the machine is written as `<host>`, because this repository is public.
+
+**Result: every goal row is green, every stub is red, and the acceptance found no open defect.**
+
+### Part 1: the goal rows
+
+| Goal | What the user sees | Command on main, and its literal result | The oracle ran on | Stub that the oracle failed | Ratchet |
+|---|---|---|---|---|---|
+| G1 | The button opens the command of the loop in the repo folder, on the computer of the console | `npx playwright test tests/e2e/terminal.spec.ts` -> `14 passed (14.3s)`, both `@UC-44` cases in it; `npx vitest run --project api tests/api/terminal-api.test.ts` -> `Tests  12 passed (12)`; three real windows on Linux in "OT8" | the real build and server with the fake launcher; OT8: real windows, not run again here | the button only shows a toast: `2 failed`; the server answers 200 and starts nothing: `2 failed`, and `6 failed \| 6 passed (12)` of the API | none |
+| G2 | Settings has a Terminal group, and its values survive a restart | the same e2e file, "both survive a server restart" -> passed; `npx playwright test --project=visual` -> the four settings states at ratio 0 | the real server, stopped and started, and a real database | Save shows its toast and calls no API: `Expected: "konsole"`, `Received: "gnome-terminal"`, `1 failed` | none |
+| G3 | A loop has its own command; empty uses the default | the same e2e file, the five editor cases and `@UC-44` -> passed | the real server with the fake launcher | the editor does not send the field: `3 failed`, `2 passed`; the server ignores the command of the loop: `2 failed` | none |
+| G4 | A bad command or launcher is refused under its field | `npx vitest run --project api tests/api/settings-api.test.ts` -> `Tests  18 passed (18)`; the e2e case "a command without {sessionId}" -> passed | the real API and page | every text is accepted: `13 failed \| 5 passed (18)`, and the e2e case `1 failed` | none |
+| G5 | A failure names the reason and the fix, and Copy command still works | `@UC-44` with `FAKE_TERMINAL_FAIL=notFound` and "Open in terminal with no launcher" -> passed; `npx vitest run --project unit server/adapters/terminal server/services/terminal-service.test.ts shared/domain/resume-command.test.ts web/features/loop-detail/terminal-text.test.ts` -> `Tests  96 passed (96)` | the fake launcher; the unit tests map `-1743` and `ENOENT` | a failure shows the success toast: `2 failed`; a missing launcher is named as an app that is gone: `1 failed` | none |
+| G6 | The new parts match the approved preview, on the desktop and the phone, light and dark | `npx playwright test --project=visual` -> `89 passed (3.5m)`, `"pairs": 332, "worstRatio": 0.00086` (limit 0.001, per-pixel threshold 0.05); `npm run ratchets -- --base main` -> `ratchets: ok` | the real build next to the live approved preview | Save is not the primary button: `settings-terminal-light · page: 0.35 % off`; a class that the system does not define: `unknown classes: 1`; the toast without its wrap rule and the host name without its wrap rule: `1 failed` each | none |
+
+Red is not applicable: this task builds nothing. The stubs ran in a throwaway second worktree, each after its own `npm run build`; the worktree is removed.
+
+The ten states of the epic, light and dark, in `reports/compare/ds/report.json`: 0.00003 or less in every region.
+
+`npm run verify`, one command, **exit 0**:
+
+```text
+states with shots: 162/162
+baseline check: ok
+dependency-cruiser: 0 violations
+arch-fixtures: 25/25 violations caught
+ratchets: ok
+rule-lint: ok (rule lines 18, without a check 7, new 0)
+      Tests  1654 passed | 4 skipped (1658)
+      Tests  282 passed (282)
+      Tests  523 passed | 2 skipped (525)
+  2 skipped
+  219 passed (9.2m)
+phone overflow: 0/12
+UCs with a green e2e: 44/44
+EXIT 0
+```
+
+The run on the head of the pull request, with this section in it, is in the body of that pull request.
+
+`epic.mjs check <n> --dry-run` answers PASS for 141 (pull request 558), 142 (550), 143 (560), 144 (553), 146 (561), 147 (564), 148 (565), 149 (567), 538 (545), 546 (548), 549 (552), 555 (557), and 569, 570 and 571 (577). It answers FAIL, "no merged pull request closes it", for three issues that have none by design: 145 (closed by the approval of the owner), 540 (closed with the output of verify) and 554 (a duplicate of 555).
+
+### Part 2: the acceptance journey
+
+The real build, a second console on its own port and its own `_test` database, the fake launcher and the fake Claude, at 1440 x 900 and 390 x 844, light and dark. The journey sets the default command in Settings, gives one loop its own command in the editor, opens an ended run of both loops, and makes the terminal fail. Then it takes away the saved app, the repo folder and every known terminal app, and does the fix that the last toast names. What the fake terminal got, once for each loop and size:
+
+```text
+{"app":"custom","argv":["mytty","--cwd","<repo>","-e","claude --resume <session id> --dangerously-skip-permissions"],"cwd":"<repo>"}
+{"app":"custom","argv":["mytty","--cwd","<repo>","-e","claude --resume <session id> --verbose"],"cwd":"<repo>"}
+```
+
+A failure added no entry. With no known app the toast is "No terminal app is set up on <host>. Fill in the Launcher in Settings."; after the Launcher was saved, the same button opened a window. Signed out, the three routes answer 401.
+
+The three fixed cases, in pixels:
+
+```text
+the Copied toast of a command with 180 characters in one word
+1440: text past the toast 0, left 976, right 1416
+ 390: text past the toast 0, left  16, right  374
+the host name in Settings       ends   Save starts
+38 characters at 1440            848           971
+38 characters at  390            261           297
+38 characters at  320            212           227
+63 characters at 1440            900           971
+63 characters at  390            283           297
+63 characters at  320            212           227
+```
+
+Each of the 132 images was opened and judged, next to its state of the preview or its rule. `{light,dark}` names two images.
+
+| Image | State or rule | Verdict |
+|---|---|---|
+| `desktop-01-settings-terminal-{light,dark}` | `settings-terminal` | as drawn |
+| `desktop-02-settings-terminal-custom-{light,dark}` | `settings-terminal-custom` | as drawn |
+| `desktop-03-settings-terminal-err-{light,dark}` | `settings-terminal-err` | as drawn |
+| `desktop-04-settings-terminal-saved-{light,dark}` | `settings-terminal` | as drawn |
+| `desktop-05-editor-resume-command-{light,dark}` | `editor-resume-command` | as drawn |
+| `desktop-06-editor-resume-command-err-{light,dark}` | `editor-resume-command` | as drawn |
+| `desktop-07-editor-resume-command-typed-{light,dark}` | `editor-resume-command` | as drawn |
+| `desktop-08-loop-own-command-{light,dark}` | SYSTEM.md, "Terminal" | as drawn |
+| `desktop-09-loop-settings-resume-command-{light,dark}` | `loop-settings-resume-command` | as drawn |
+| `desktop-10-loop-settings-default-{light,dark}` | SYSTEM.md, "Terminal" | as drawn |
+| `desktop-11-run-open-terminal-default-{light,dark}` | `run-open-terminal` | as drawn |
+| `desktop-12-run-open-terminal-opened-default-{light,dark}` | `run-open-terminal-opened` | as drawn |
+| `desktop-13-run-open-terminal-own-{light,dark}` | `run-open-terminal` | as drawn |
+| `desktop-14-run-open-terminal-opened-own-{light,dark}` | `run-open-terminal-opened` | as drawn |
+| `desktop-15-run-resume-copied-{light,dark}` | `run-resume-copied` | as drawn |
+| `desktop-16-run-running-{light,dark}` | SYSTEM.md, "Terminal": no button while running | as drawn |
+| `desktop-17-run-long-command-1440-{light,dark}` | `run-open-terminal` | as drawn |
+| `desktop-18-run-long-command-1024-{light,dark}` | `run-open-terminal` | as drawn |
+| `desktop-19-run-long-command-768-{light,dark}` | `run-open-terminal` | as drawn |
+| `desktop-20-run-resume-copied-long-{light,dark}` | SYSTEM.md, "Toast" | the text stays in the toast, the toast on the screen; castraferrum#570 is fixed |
+| `desktop-21-run-open-terminal-failed-{light,dark}` | `run-open-terminal-failed` | as drawn |
+| `desktop-22-settings-terminal-app-gone-{light,dark}` | `settings-terminal` | as drawn |
+| `desktop-23-run-open-terminal-not-available-{light,dark}` | `design/ds/index.html`, the failure toasts | as drawn |
+| `desktop-24-vi-settings-terminal-{light,dark}` | `settings-terminal` | as drawn |
+| `desktop-25-vi-editor-resume-command-{light,dark}` | `editor-resume-command` | as drawn |
+| `desktop-26-vi-run-open-terminal-opened-{light,dark}` | `run-open-terminal-opened` | as drawn |
+| `desktop-27-settings-terminal-host-38-1440-{light,dark}` | `settings-terminal` | the name wraps and ends before Save; castraferrum#571 is fixed |
+| `desktop-28-settings-terminal-host-63-1440-{light,dark}` | `settings-terminal` | the name wraps and ends before Save; castraferrum#571 is fixed |
+| `desktop-29-run-open-terminal-repo-missing-{light,dark}` | `design/ds/index.html`, the failure toasts | as drawn |
+| `desktop-30-settings-terminal-no-app-{light,dark}` | `settings-terminal-custom` | as drawn, with an empty Launcher |
+| `desktop-31-run-open-terminal-no-launcher-{light,dark}` | `design/ds/index.html`, the failure toasts | as approved; castraferrum#569 is fixed |
+| `desktop-32-vi-run-open-terminal-no-launcher-{light,dark}` | `design/ds/index.html`, the failure toasts | as approved; castraferrum#569 is fixed |
+| `phone-01-settings-terminal-{light,dark}` | `phone-settings-terminal` | as drawn |
+| `phone-02-settings-terminal-custom-{light,dark}` | `phone-settings-terminal` | as drawn |
+| `phone-03-settings-terminal-err-{light,dark}` | `phone-settings-terminal` | as drawn |
+| `phone-04-settings-terminal-saved-{light,dark}` | `phone-settings-terminal` | as drawn |
+| `phone-05-editor-resume-command-{light,dark}` | `phone-form-new` | as drawn; the Executor choice of the test mode overlaps (castraferrum#572, outside the epic) |
+| `phone-06-editor-resume-command-err-{light,dark}` | `phone-form-new` | as drawn; the Executor choice of the test mode overlaps (castraferrum#572, outside the epic) |
+| `phone-07-editor-resume-command-typed-{light,dark}` | `phone-form-new` | as drawn; the Executor choice of the test mode overlaps (castraferrum#572, outside the epic) |
+| `phone-08-loop-own-command-{light,dark}` | SYSTEM.md, "Terminal" | as drawn |
+| `phone-09-loop-settings-resume-command-{light,dark}` | `loop-settings-resume-command` | as drawn |
+| `phone-10-loop-settings-default-{light,dark}` | SYSTEM.md, "Terminal" | as drawn |
+| `phone-11-run-open-terminal-default-{light,dark}` | `phone-run-open-terminal` | as drawn |
+| `phone-12-run-open-terminal-opened-default-{light,dark}` | `run-open-terminal-opened`, phone width | as drawn |
+| `phone-13-run-open-terminal-own-{light,dark}` | `phone-run-open-terminal` | as drawn |
+| `phone-14-run-open-terminal-opened-own-{light,dark}` | `run-open-terminal-opened`, phone width | as drawn |
+| `phone-15-run-resume-copied-{light,dark}` | `run-resume-copied` | as drawn |
+| `phone-16-phone-run-more-menu-{light,dark}` | no state; as before the epic | as drawn |
+| `phone-17-run-running-{light,dark}` | SYSTEM.md, "Terminal": no button while running | as drawn |
+| `phone-18-run-long-command-390-{light,dark}` | `phone-run-open-terminal` | as drawn |
+| `phone-19-run-long-command-320-{light,dark}` | `phone-run-open-terminal` | as drawn |
+| `phone-20-run-resume-copied-long-{light,dark}` | SYSTEM.md, "Toast" | the text stays in the toast, the toast on the screen; castraferrum#570 is fixed |
+| `phone-21-run-open-terminal-failed-{light,dark}` | `run-open-terminal-failed` | as drawn |
+| `phone-22-settings-terminal-app-gone-{light,dark}` | `phone-settings-terminal` | as drawn |
+| `phone-23-run-open-terminal-not-available-{light,dark}` | `design/ds/index.html`, the failure toasts | as drawn |
+| `phone-24-vi-settings-terminal-{light,dark}` | `phone-vi-settings` | as drawn |
+| `phone-25-vi-editor-resume-command-{light,dark}` | `phone-form-new` | as drawn; two older rows are cut or wrap (castraferrum#572, outside the epic) |
+| `phone-26-vi-run-open-terminal-opened-{light,dark}` | `run-open-terminal-opened`, phone width | as drawn |
+| `phone-27-settings-terminal-host-38-390-{light,dark}` | `phone-settings-terminal` | the name wraps and ends before Save; castraferrum#571 is fixed |
+| `phone-28-settings-terminal-host-38-320-{light,dark}` | `phone-settings-terminal` | the name wraps and ends before Save; castraferrum#571 is fixed. "Automatic" of the older Theme control is wider than its segment at 320 px (castraferrum#576, outside the epic) |
+| `phone-29-settings-terminal-host-63-390-{light,dark}` | `phone-settings-terminal` | the name wraps and ends before Save; castraferrum#571 is fixed |
+| `phone-30-settings-terminal-host-63-320-{light,dark}` | `phone-settings-terminal` | the name wraps and ends before Save; castraferrum#571 is fixed. "Automatic" of the older Theme control is wider than its segment at 320 px (castraferrum#576, outside the epic) |
+| `phone-31-run-open-terminal-repo-missing-{light,dark}` | `design/ds/index.html`, the failure toasts | as drawn |
+| `phone-32-settings-terminal-no-app-{light,dark}` | `phone-settings-terminal` | as drawn, with an empty Launcher |
+| `phone-33-run-open-terminal-no-launcher-{light,dark}` | `design/ds/index.html`, the failure toasts | as approved; castraferrum#569 is fixed |
+| `phone-34-vi-run-open-terminal-no-launcher-{light,dark}` | `design/ds/index.html`, the failure toasts | as approved; castraferrum#569 is fixed |
+
+### Earlier decisions, judged here
+
+- **The 44 px check of the phone (OT5).** The label (18 px), a gap of 4 px and the input (32 px) make a target of 54 px. A tap on the label or the input gives the focus; a tap in the gap does nothing. The approved preview draws exactly this, and `tests/e2e/phone.spec.ts` measures every control the same way. No defect.
+- **No placeholder, or the factory command, until the settings are read (OT6, OT7).** No goal row speaks of it; the gap is castraferrum#559, outside the epic.
+- **The texts of `RUN_NOT_ENDED` and `RUN_HAS_NO_SESSION` (OT7).** Reached only in a race; they follow the rule of every refused action. No defect.
+- **The button when the repo folder is gone (OT7).** The press names the reason and the fix with the approved text. No defect.
+
+### Before and after
+
+Ratchet: none (new behaviour). Against OT0 (main fb1ca56):
+
+| Count | OT0 | main 5928c5c |
+|---|---|---|
+| unit | 1537 passed, 4 skipped | 1654 passed, 4 skipped |
+| contract | 278 passed | 282 passed |
+| api | 486 passed, 2 skipped | 523 passed, 2 skipped |
+| Playwright, every project | 204 passed, 2 skipped | 219 passed, 2 skipped |
+| uc-coverage | 43/43 | 44/44 |
+| states | 162/162 | 162/162 |
+
+### What no agent could prove
+
+- No real window on Windows or macOS was opened (castraferrum#563).
+- No real `claude --resume` conversation was opened: OT8 ran a harmless command in its real windows on Linux.
+- No person looked at the screens of the finished app.
