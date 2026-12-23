@@ -1,0 +1,22 @@
+# Runs the checks of this repository on Windows and macOS. Started only by hand:
+#   gh workflow run cross-platform.yml --ref <branch>
+# GitHub starts a workflow by hand only when a file of this name is on the default branch. This is the skeleton for that; the steps
+# come with the next pull request.
+name: cross-platform
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  skeleton:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - run: node --version
