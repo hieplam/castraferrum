@@ -12,7 +12,7 @@ the approved reference it was built from. Every UI change starts here (CLAUDE.md
 | [`ds/required-tokens.json`](ds/required-tokens.json), [`ds/contrast-pairs.json`](ds/contrast-pairs.json) | The token list and the contrast pairs `npm run design:tokens` checks | `verify`, CI |
 | [`ds/components.css`](ds/components.css) | Every component class, reading only tokens | the app (`web/ui/kit/` is the React shell around these classes), the preview |
 | [`ds/fonts.css`](ds/fonts.css) | Be Vietnam Pro and JetBrains Mono, self-hosted from `node_modules` (the app loads the same files through `web/ui/kit/fonts.ts`) | the design-system page, the preview |
-| [`ds/index.html`](ds/index.html) | The design-system page: every component in both themes side by side, and two phone frames (`?frame=1&theme=light\|dark`) | reference |
+| [`ds/index.html`](ds/index.html) | The design-system page: every component in both themes side by side, and two phone frames (`?frame=1&theme=light\|dark`). `npm run design:fit`, part of `verify`, checks that every demo fits its frame | reference |
 | [`ds/STATES.md`](ds/STATES.md) | The state list of the preview (one row = one state) | `npm run design:states` |
 | [`ds/preview/index.html`](ds/preview/index.html) | Index of every state with its approved light and dark shots | side-by-side review |
 | [`ds/preview/app.html`](ds/preview/app.html) | Draws one state: `app.html?state=<id>&theme=light\|dark[&lang=vi]` | live view, shooting |
