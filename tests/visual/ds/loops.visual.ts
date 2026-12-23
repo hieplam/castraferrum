@@ -240,6 +240,7 @@ test.describe('phone Loops page against the preview', () => {
 
     await row(page, L().pilot!.name).getByTestId('row-stop').tap();
     await expect(page.getByTestId('stop-dialog')).toContainText(tEn('stop.body', { n: 69, d: '0:42', k: 3 }));
+    await away(page);
     await snap(page, 'phone-loops-stop-confirm', 'Stop confirmation on the phone: a sheet', [regions.page(), regions.sheet()]);
     await page.getByTestId('stop-cancel').tap();
     await expect(page.getByTestId('stop-dialog')).toHaveCount(0);

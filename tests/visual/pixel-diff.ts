@@ -9,9 +9,13 @@ import { PNG } from 'pngjs';
 /** Mismatch threshold per region (mismatched pixels / compared pixels), for every visual comparison. Ratchet: may only go down. */
 export const MAX_RATIO = 0.001;
 
+/** The colour distance (0 to 1, YIQ) up to which pixelmatch counts two pixels as equal. Ratchet: may only go down. At 0.1 a
+ *  near colour passed (issue 551); design/README.md has the measurements behind the value. */
+export const PIXEL_THRESHOLD = 0.05;
+
 export type Rect = { x: number; y: number; width: number; height: number };
 export type Region = { name: string; rect: Rect; mask?: Rect[] };
-export type RegionResult = { name: string; rect: Rect; pixels: number; mismatched: number; ratio: number };
+export type RegionResult = { name: string; rect: Rect; mask: Rect[]; pixels: number; mismatched: number; ratio: number };
 
 const round = (r: Rect): Rect => ({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) });
 const inside = (x: number, y: number, r: Rect) => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
@@ -27,8 +31,9 @@ function crop(png: PNG, r: Rect): Buffer {
   return out;
 }
 
-/** Compares `actualPath` (app) with `expectedPath` (preview) on the regions; writes the diff image to `diffPath`. */
-export function compareRegions(expectedPath: string, actualPath: string, regions: Region[], diffPath: string): RegionResult[] {
+/** Compares `actualPath` (app) with `expectedPath` (preview) on the regions; writes the diff image to `diffPath`.
+ *  `threshold` is for the measurement of scripts/visual-threshold.mts; no test passes it. */
+export function compareRegions(expectedPath: string, actualPath: string, regions: Region[], diffPath: string, threshold = PIXEL_THRESHOLD): RegionResult[] {
   const exp = PNG.sync.read(readFileSync(expectedPath));
   const act = PNG.sync.read(readFileSync(actualPath));
   const diff = new PNG({ width: act.width, height: act.height });
@@ -56,7 +61,7 @@ export function compareRegions(expectedPath: string, actualPath: string, regions
       }
     }
     const out = Buffer.alloc(r.width * r.height * 4);
-    const mismatched = pixelmatch(a, b, out, r.width, r.height, { threshold: 0.1, includeAA: false, alpha: 0.2 });
+    const mismatched = pixelmatch(a, b, out, r.width, r.height, { threshold, includeAA: false, alpha: 0.2 });
     for (let y = 0; y < r.height; y++) {
       for (let x = 0; x < r.width; x++) {
         const gx = r.x + x;
@@ -72,7 +77,7 @@ export function compareRegions(expectedPath: string, actualPath: string, regions
       }
     }
     const pixels = r.width * r.height - maskedPx;
-    results.push({ name: region.name, rect: r, pixels, mismatched, ratio: pixels ? mismatched / pixels : 0 });
+    results.push({ name: region.name, rect: r, mask: masks, pixels, mismatched, ratio: pixels ? mismatched / pixels : 0 });
   }
   writeFileSync(diffPath, PNG.sync.write(diff));
   return results;

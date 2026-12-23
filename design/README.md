@@ -43,6 +43,27 @@ the PNG files. For each state, the test opens `ds/preview/app.html?state=<id>&th
 and compares them region by region. The limit is 0.1 % of the pixels of a region. Both pictures come from one text rasteriser, so the tests give
 the same answer on Windows and on Linux (issue 546).
 
+One pixel counts as equal up to a colour distance of `PIXEL_THRESHOLD` (`tests/visual/pixel-diff.ts`, pixelmatch's YIQ `threshold`,
+0 to 1). The value is 0.05 and may only go down. It was 0.1, and then an accent of `#0f5a96` in the app next to the preview's `#0f766e`
+passed (issue 551). Measured on Linux with all visual tests (332 picture pairs), three runs of the unchanged tree, which gave the same
+numbers, and one run with that accent in the app only:
+
+| Threshold | Unchanged tree: worst region | Regions over 0.1 % | Near colour in the app: worst region | Regions over 0.1 % |
+|---|---|---|---|---|
+| 0.1 | 0.059 % | 0 | 0.059 % | 0 (not seen) |
+| 0.07 | 0.076 % | 0 | 5.363 % | 104 |
+| **0.05** | **0.086 %** | **0** | **5.366 %** | **105** |
+| 0.04 | 0.091 % | 0 | 5.366 % | 115 |
+| 0.03 | 0.100 % (1 pixel under) | 0 | 5.367 % | 124 |
+| 0.02 | 0.115 % | 2 | 5.367 % | 125 |
+| 0 | 0.143 % | 2 | 5.371 % | 125 |
+
+0.05 is the lowest of these that keeps at least a tenth of the limit free on the unchanged tree. Windows is not measured. To measure again,
+run the visual project, then `node --import tsx scripts/visual-threshold.mts [threshold ...]`.
+
+A state is shot with the pointer parked away from the page's controls: a hover or pressed colour is near the colour at rest, and the
+preview draws the state at rest.
+
 The sources of the preview are the reference, so a change of one of them needs an approval. [`APPROVED.md`](APPROVED.md) holds the hash of the
 approved sources in the last line that starts with `- **Preview sources:**`. It covers `ds/tokens.css`, `ds/components.css`, `ds/fonts.css`, the
 four files of `ds/preview/` that draw a state (`app.html`, `data.js`, `states.js`, `preview.js`), the texts and the schedule sentences that the
