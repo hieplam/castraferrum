@@ -7,6 +7,7 @@ import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import { databaseUrl, loadDotEnv } from '../../server/config';
 import { nextRuns } from '../../shared/domain/schedule';
+import { clockClearOfAHalfHourMark } from '../support/half-hour';
 import { ensureTestRepo } from '../support/test-repo';
 import { t } from '../support/ui-text';
 import { gotoApp, statValue } from '../support/ui';
@@ -97,6 +98,7 @@ async function rawRun(loopId: string, executionId: string, iteration: number | n
 test.describe('list screen', () => {
   test('UC-03: every row + overview bar + count on each tab match the DB; live update within 2 seconds without F5; search + filter', { tag: '@UC-03' }, async ({ page, request }) => {
     test.setTimeout(60_000);
+    await clockClearOfAHalfHourMark(request, page);
     const a = await createLoop(request, 'Alpha running');
     const b = await createLoop(request, 'Beta stopped', { cron: '0 9 * * *' });
     const c = await createLoop(request, 'Gamma new');
@@ -248,6 +250,7 @@ test.describe('list screen', () => {
   test('UC-04: Start from a row -> new execution, the first run trigger=start runs at once, the next run on the exact cron boundary; while running there is no Start (LOOP_ALREADY_ACTIVE)', { tag: '@UC-04' }, async ({ page, request, browser }) => {
     test.setTimeout(60_000);
     const id = await createLoop(request, 'Loop Start');
+    await clockClearOfAHalfHourMark(request, page);
     await gotoApp(page, '/');
     const r = row(page, 'Loop Start');
     await expect(r.locator('[data-testid="row-status"][data-status="stopped"]')).toBeVisible();
@@ -314,6 +317,7 @@ test.describe('list screen', () => {
   test('UC-05: Stop from a row -> asks when a run is going (D-UI1) -> run cancelled <= 5 seconds, execution closed stopped when pressed, no more scheduled runs', { tag: '@UC-05' }, async ({ page, request }) => {
     test.setTimeout(60_000);
     const id = await createLoop(request, 'Loop Stop');
+    const ahead = await clockClearOfAHalfHourMark(request, page); // the server times below are compared with a time taken here
     expect(await post(request, `/api/loops/${id}/start`)).toBe(200);
     await gotoApp(page, '/');
     const stoppedWord = t('status.stopped');
@@ -332,7 +336,7 @@ test.describe('list screen', () => {
     expect((await one<{ status: string }>(`SELECT status FROM loops WHERE id = $1`, [id])).status).toBe('active');
 
     await r.getByTestId('row-stop').click();
-    const clickedAt = Date.now();
+    const clickedAt = Date.now() + ahead;
     await page.getByTestId('stop-confirm').click();
     await expect(r.locator('[data-testid="row-status"][data-status="stopped"]')).toHaveText(stoppedWord, { timeout: 5_000 });
 
