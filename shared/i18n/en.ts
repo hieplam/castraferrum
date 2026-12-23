@@ -105,6 +105,18 @@ export const en = {
   'error.RUN_HAS_NO_SESSION': 'The run has no Claude session',
   'error.INVALID_CRON': 'Invalid cron expression',
   'error.NETWORK': 'Cannot reach the server',
+  // A code with no wording of its own reads an existing text (issue 566), so a toast never shows "✗ undefined".
+  'error.NOTICE_NOT_FOUND': 'Cannot reach the server',
+  'error.REPO_DIR_MISSING': 'Cannot reach the server',
+  'error.TERMINAL_NOT_AVAILABLE': 'Cannot reach the server',
+  'error.TERMINAL_FAILED': 'Cannot reach the server',
+  'error.UNAUTHENTICATED': 'Sign in to use this console.',
+  'error.INVALID_CREDENTIALS': 'Wrong username or password.',
+  'error.TOO_MANY_ATTEMPTS': 'Cannot reach the server',
+  'error.AUTH_NOT_CONFIGURED': 'Cannot reach the server',
+  'error.NOT_FOUND': 'Cannot reach the server',
+  'error.BAD_REQUEST': 'Cannot reach the server',
+  'error.INTERNAL_ERROR': 'Cannot reach the server',
 
   'run.status.running': 'Running',
   'run.status.succeeded': 'Succeeded',
