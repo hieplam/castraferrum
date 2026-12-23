@@ -70,7 +70,7 @@ export class SpawnTerminalLauncher implements TerminalLauncher {
 
   async open(request: TerminalRequest): Promise<void> {
     const launch = launchOf(request, this.#d.detect());
-    // Detached, so the window lives on without the console; on Windows it also gives the child a console window of its own.
+    // Detached, so the window lives on without the console. On Windows such a child has no console window: argv.ts opens one (issue 613).
     const options: SpawnOptions = { cwd: launch.cwd, detached: true, windowsHide: false, windowsVerbatimArguments: launch.verbatim ?? false };
     // -1743: macOS does not let the console control the app (System Settings > Privacy & Security > Automation).
     await startProgram(this.#d.spawn, launch, options, (stderr) => (stderr.includes('-1743') ? 'automationDenied' : 'exited'));

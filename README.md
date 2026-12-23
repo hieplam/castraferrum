@@ -98,7 +98,8 @@ command.
   `{sessionId}` at least once and no other word in braces.
 - **Launcher** shows for Custom: a program and its arguments, for a terminal that the list does not have. `{command}`
   is the command above and must be in an argument, `{cwd}` is the repo folder. The program starts with no shell, so
-  let the line start a shell that stays open. This line for Ptyxis was run on Ubuntu:
+  let the line start a shell that stays open. On Windows the program must have a window of its own (a terminal app, not
+  `powershell.exe`). This line for Ptyxis was run on Ubuntu:
 
   ```text
   ptyxis --working-directory={cwd} -- bash -lc "{command}; exec bash"

@@ -79,7 +79,10 @@ describe('POST /api/runs/:id/terminal', () => {
     const command = `claude --resume ${run.sessionId}`; // source: spec D3
     expect(await press(run.id)).toMatchObject({ status: 200, body: { app: first.id, label: first.label, host: hostname(), command } });
     expect(windows()).toEqual([{ app: first.id, argv: expect.any(Array), cwd: repo }]);
-    expect(windows()[0]!.argv.join(' ')).toContain(command);
+    // The first app of Windows is Windows Terminal, whose PowerShell gets the command in Base64 of UTF-16LE (spec D6).
+    const argv = windows()[0]!.argv as string[];
+    const ran = argv.includes('-EncodedCommand') ? Buffer.from(argv.at(-1)!, 'base64').toString('utf16le') : argv.join(' ');
+    expect(ran).toContain(command);
   });
 
   it('the saved app and launcher are used', async () => {
