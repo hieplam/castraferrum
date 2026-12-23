@@ -579,7 +579,32 @@ function scanTree(root, acc, opts, { content, prefix }) {
   }
 }
 
+/**
+ * Coupling in the staged files, as `--history` will read them: the whole new blob, not only the added lines, with the
+ * same skips (locale file, binary files, the blob entries of the history allow list).
+ */
+function scanStagedCoupling(root, acc, opts) {
+  const historyAllow = loadHistoryAllowlist(root);
+  const raw = git(root, ['diff', '--cached', '--raw', '--no-abbrev', '--no-renames', '--diff-filter=ACMRT', '--relative', '-z']).toString('utf8').split('\0');
+  for (let i = 0; i + 1 < raw.length; i += 2) {
+    const [, mode, , sha] = raw[i].split(' ');
+    const rel = raw[i + 1];
+    if (mode === '160000' || SKIP_PATHS.includes(rel) || isBinaryPath(rel)) continue;
+    const body = git(root, ['cat-file', 'blob', sha]);
+    if (isBinaryBuffer(body)) continue;
+    body
+      .toString('utf8')
+      .split(/\r?\n/)
+      .forEach((text, n) => {
+        const c = findCoupling(text, opts.localPatterns);
+        if (c && !historyAllow.has(`blob|${sha}|${n + 1}|coupling`))
+          acc.hits.push({ folder: folderOf(rel), path: rel, line: n + 1, cls: 'coupling', kind: c.kind, match: c.match, coupling: true, text });
+      });
+  }
+}
+
 function scanStaged(root, acc, opts) {
+  if (opts.coupling) scanStagedCoupling(root, acc, opts);
   const names = git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z', '--relative']).toString('utf8').split('\0').filter(Boolean);
   for (const rel of names) if (!SKIP_PATHS.includes(rel)) scanName(rel, folderOf(rel), acc);
   const diff = git(root, ['diff', '--cached', '-U0', '--no-color', '--no-ext-diff', '--diff-filter=ACMR', '--relative']).toString('utf8');
@@ -598,7 +623,7 @@ function scanStaged(root, acc, opts) {
       continue;
     }
     if (cur && !SKIP_PATHS.includes(cur) && line.startsWith('+')) {
-      scanLines(cur, folderOf(cur), [line.slice(1)], acc, opts, lineNo);
+      scanLines(cur, folderOf(cur), [line.slice(1)], acc, { ...opts, coupling: false }, lineNo);
       lineNo++;
     }
   }
@@ -720,7 +745,8 @@ const HELP = `lang-scan: language and coupling scanner
   --tree (default)    tracked files of the working tree, contents and names
   --path <dir|file>   only tracked files under that path
   --names             path names only (together with --tree: contents and names)
-  --staged            added lines of the staged diff and staged path names (pre-commit)
+  --staged            added lines of the staged diff and staged path names (pre-commit); with --coupling, the whole
+                      of each staged file
   --message <file>    one commit message (commit-msg)
   --history           every blob, path and commit message reachable from any ref
   --pr-event <file>   a GitHub pull_request event: title, body, head branch

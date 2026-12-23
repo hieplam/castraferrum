@@ -1,3 +1,4 @@
 #!/bin/sh
-# Refuses a commit whose staged path names or added lines contain Vietnamese.
-exec node scripts/lang-scan.mjs --staged
+# Refuses a commit whose staged path names or added lines contain Vietnamese, or whose staged files hold coupling that
+# CI refuses (such as a bare issue number).
+exec node scripts/lang-scan.mjs --staged --coupling
