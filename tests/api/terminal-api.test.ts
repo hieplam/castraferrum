@@ -122,8 +122,18 @@ describe('POST /api/runs/:id/terminal', () => {
     const app = appsOf(terminalPlatform(process.platform))[1]!; // PowerShell 7, iTerm2 or Konsole
     expect((await call('PUT', '/api/settings/terminal', { ...SETTINGS, app: app.id })).status).toBe(200);
     gone = (path) => /pwsh|iTerm|konsole/.test(basename(path.replaceAll('\\', '/')));
-    expect(await press(run.id)).toMatchObject({ status: 409, code: 'TERMINAL_NOT_AVAILABLE', details: { app: app.label, host: hostname() } });
+    const refused = await press(run.id);
+    expect(refused).toMatchObject({ status: 409, code: 'TERMINAL_NOT_AVAILABLE' });
+    expect(refused.details).toEqual({ app: app.label, host: hostname() });
     expect((await call('GET', '/api/settings/terminal')).body.apps).toContainEqual({ ...app, found: false });
+    expect(windows()).toEqual([]);
+  });
+
+  it('409 TERMINAL_NOT_AVAILABLE with reason noLauncher for Custom with no launcher, on a machine with no known app (issue 569)', async () => {
+    const run = await startRun(call);
+    gone = () => true; // the untouched database of this test: with no app found, the app is Custom and its launcher is empty
+    expect((await call('GET', '/api/settings/terminal')).body).toMatchObject({ app: 'custom', launcher: '' });
+    expect(await press(run.id)).toMatchObject({ status: 409, code: 'TERMINAL_NOT_AVAILABLE', details: { reason: 'noLauncher', app: 'Custom', host: hostname() } });
     expect(windows()).toEqual([]);
   });
 

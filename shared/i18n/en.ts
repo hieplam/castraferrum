@@ -836,6 +836,7 @@ export const en = {
   'toast.openTerminalFailed.exited': '{app} stopped with an error before the session opened. Check the Terminal settings, or copy the command.',
   'toast.openTerminalFailed.timeout': '{app} did not answer within 10 seconds. Look for a question on the screen of {host}, then try again.',
   'toast.openTerminalFailed.notAvailable': '{app} is no longer on {host}. Choose another terminal app in Settings.',
+  'toast.openTerminalFailed.noLauncher': 'No terminal app is set up on {host}. Fill in the Launcher in Settings.',
   'toast.openTerminalFailed.repoMissing': 'The terminal did not open: the repo folder no longer exists on {host}. Put the folder back, then try again.',
 
   // Sign-in (remote access, spec D13): the sign-in screen, its errors, and the signed-in user with Sign out.

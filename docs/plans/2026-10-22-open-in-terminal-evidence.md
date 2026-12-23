@@ -845,3 +845,93 @@ To close the window the flag file was written. `ps -o pid,args -p 4034817,403488
 | a proof file that the test wrote itself | it would have no `/dev/pts` device and no shell that `ps` lists under a `ptyxis` process |
 
 Ratchet: none (new behaviour; documentation).
+
+## OT9 defects (569, 570, 571)
+
+Three faults that the agent acceptance of OT9 found on main 9c3bb68, fixed on one branch from main add3db2. Linux, Node 26. The lane
+database was `loops_ot9_defects_test` and the e2e port 7291. The name of the machine is replaced by `my-computer` in every output.
+
+It adds a toast text and two wrap rules and changes the hash of the preview sources, so it waited for the owner. The results under
+"Green" are those from before the approval, when three checks failed for the missing entry only.
+
+### Red
+
+The three e2e cases came first and ran before the first edit of the code (`npm run build`, then
+`npx playwright test tests/e2e/terminal.spec.ts -g "<name>"`):
+
+```text
+569  -g "no launcher"   Expected substring: not "no longer"
+                        "Custom is no longer on my-computer. Choose another terminal app in Settings."
+                        1 failed
+570  -g "copied toast"  "1440": textPastToast 1074, offLeft 0,  offRight 0     (expected 0, 0, 0)
+                        "390":  textPastToast 1074, offLeft 25, offRight 25    (expected 0, 0, 0)
+                        1 failed
+571  -g "long host"     underSave of 38 characters: 40 at 390 px, 70 at 360, 110 at 320       (expected 0)
+                        underSave of 63 characters: 240 at 390 px, 270 at 360, 310 at 320     (expected 0)
+                        1 failed
+```
+
+The faults are those of the issues. Two numbers differ: the text runs 1074 px past the toast, not 1043, and the 38-character name
+runs 40 px under Save at 390 px, not 32.
+
+The unit and API cases ran before the code too: `npx vitest run server/services/terminal-service.test.ts
+web/features/loop-detail/terminal-text.test.ts` gave `3 failed | 17 passed`, and `npx vitest run --project api
+tests/api/terminal-api.test.ts` gave `1 failed | 11 passed` (no `reason: "noLauncher"` in the details).
+
+### Green
+
+```text
+npx playwright test tests/e2e/terminal.spec.ts        14 passed
+npx vitest run --project api tests/api/terminal-api.test.ts   12 passed
+```
+
+Each step of `npm run verify`, one by one, before the approval and before the rebase:
+
+| Step | Result |
+|---|---|
+| `design:states` | **fails**: the preview sources have `sha256:6a644812ef4ee6e86476a5d24ec49dd0440758391dc9e24982b992112eb9755c`, not approved; `states with shots: 162/162` |
+| `typecheck`, `lang-scan --check-baseline`, `arch`, `ratchets`, `rule-lint` | exit 0 |
+| `test:unit` | **1 failed**, 1649 passed, 4 skipped: only `preview-guard.test.ts`, the same hash |
+| `test:contract` | 282 passed |
+| `test:api` | 523 passed, 2 skipped |
+| `api-smoke`, `build` | exit 0 |
+| Playwright, projects `chromium`, `webkit-phone`, `iphone-lan` | 130 passed, 2 skipped |
+| Playwright, project `visual` | **36 failed**, 22 passed, 31 did not run: all 36 failures are the guard of the preview sources |
+| `phone:check -- --max 0` | `phone overflow: 0/12` |
+| `uc-coverage -- --min 43` | `44/44` |
+
+To see that the visual tests fail for that reason only, a throwaway worktree of the same commit ran them with the guard changed to
+a warning (`tests/visual/ds/kit.ts`, not committed, the worktree removed): `89 passed`, `"pairs": 332, "worstRatio": 0.00059`
+(limit 0.001). This is a measurement, not an approval.
+
+### The older states do not change
+
+`npm run design:shots` on a worktree of main add3db2 and on the branch, on one machine, then a compare of the decoded pixels:
+`identical 324/324`. The committed shots were not written again.
+
+### Stub check
+
+| Stub | Result |
+|---|---|
+| the text of main for Custom with no launcher | Red 569 |
+| one new text for both cases | the e2e case fails at the app that is gone (`Expected: "Konsole is no longer on my-computer. ..."`), and `terminal-text.test.ts` gives `1 failed \| 10 passed` |
+| the CSS of main for the toast | Red 570 |
+| the CSS of main for the host name | Red 571 |
+
+### Decisions and differences
+
+- The toast has no new `max-width`. A first version had `max-width: min(var(--size-dialog), 100%)`; it moved some corner pixels in
+  5 of the 324 pictures (`identical 319/324`), because the percentage makes the stack wider. `overflow-wrap: anywhere` alone keeps
+  the toast inside its stack, which the case of 570 measures.
+- The wrap of the host name is a modifier, `.data.is-wrap`, so that no other `.data` breaks.
+- `TERMINAL_NOT_AVAILABLE` keeps its code; Custom with no launcher adds `details.reason: "noLauncher"` (docs/API.md).
+- The e2e case of 569 runs on Linux only: Windows always has Command Prompt and macOS always has Terminal.
+- A follow-up outside the epic: at 320 px the chosen value of the Terminal app list is cut off (castraferrum#576).
+
+### After the approval
+
+The owner answered "Approved as shown" on 2026-12-23; `design/APPROVED.md` has the entry. The branch was then rebased on main
+bde1095, which has the per-pixel colour threshold 0.05 of the visual tests (castraferrum#580), with no conflict. The hash of the
+preview sources stayed the same. The full `npm run verify` on the rebased head is reported in pull request 577.
+
+Ratchet: none (new behaviour).

@@ -548,3 +548,13 @@ The app now has Open in terminal on the run page (castraferrum#148), so the olde
 - **What changed:** `BUILT.run` is `true` in [`ds/preview/preview.js`](ds/preview/preview.js). Nine states now show Open in terminal next to Copy command, drawn as the approved `run-open-terminal`: `run-succeeded`, `run-failed`, `run-timed-out`, `run-cancelled`, `run-interrupted`, `run-resume-copied`, `run-transcript-missing`, `vi-run-transcript` and `phone-run-succeeded`. The toast of `run-resume-copied` comes from `run.copiedResume`, with the same words as before. Their 18 shots in [`ds/preview/shots/`](ds/preview/shots/) were shot again, on Linux.
 - **What did not change:** the other 306 of the 324 pictures of the preview, pixel for pixel on one machine with the switch off and on; the 10 states of the OT4 approval; every token, class and text that the preview shows; the limit of 0.1 %, the regions and the masks of the visual tests.
 - **Preview sources:** `sha256:a6212a228cdbdb2c570916940868918a8aba5ee26cfd55ecfb0280d50b858c0f`
+
+## a launcher that is not set, and long texts in a toast and on Settings (the OT9 defects), 2026-12-23
+
+The owner approved the three additions of pull request 577, which fixes the defects that the agent acceptance of OT9 found (castraferrum#569, castraferrum#570 and castraferrum#571).
+
+- **Owner's words:** "Approved as shown". This is an answer that the owner picked, not free text.
+- **Where:** the driving session of epic castraferrum#138, on 2026-12-23, as the answer to the question whether they approve the three additions of pull request 577. The question quoted the English and the Vietnamese text of the new toast, named the two wrap rules, and said that no preview picture changes (`identical 324/324`). The coordinator of the epic passed the answer on to the run that wrote this entry.
+- **What the approval covers:** the failure toast "No terminal app is set up on {host}. Fill in the Launcher in Settings." with its Vietnamese text (key `toast.openTerminalFailed.noLauncher` in `shared/i18n/vi.ts`), drawn with the other failure toasts on [`ds/index.html`](ds/index.html); and two wrap rules of [`ds/components.css`](ds/components.css): `.toast` breaks a long text anywhere, and the modifier `.data.is-wrap` breaks a name of any length (the host name in the Terminal group). Their rules are in [`ds/SYSTEM.md`](ds/SYSTEM.md).
+- **What did not change:** every picture of the preview, pixel for pixel (`identical 324/324` against main add3db2), so no shot was written again; every token; the limit of 0.1 %, the regions and the masks of the visual tests.
+- **Preview sources:** `sha256:6a644812ef4ee6e86476a5d24ec49dd0440758391dc9e24982b992112eb9755c`

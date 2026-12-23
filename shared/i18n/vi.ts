@@ -856,6 +856,7 @@ export const vi: Record<MessageKey, string> = {
   'toast.openTerminalFailed.exited': '{app} dừng vì lỗi trước khi phiên mở ra. Hãy kiểm tra cài đặt Terminal, hoặc sao chép lệnh.',
   'toast.openTerminalFailed.timeout': '{app} không trả lời trong 10 giây. Hãy xem màn hình của {host} có câu hỏi nào không, rồi thử lại.',
   'toast.openTerminalFailed.notAvailable': '{app} không còn trên {host}. Hãy chọn ứng dụng terminal khác trong Cài đặt.',
+  'toast.openTerminalFailed.noLauncher': 'Chưa thiết lập ứng dụng terminal nào trên {host}. Hãy điền Lệnh khởi chạy trong Cài đặt.',
   'toast.openTerminalFailed.repoMissing': 'Terminal không mở: thư mục repo không còn trên {host}. Hãy đưa thư mục trở lại, rồi thử lại.',
 
   // Đăng nhập (truy cập từ xa)

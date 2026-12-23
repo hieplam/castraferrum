@@ -11,7 +11,9 @@ const known = (key: string): key is MessageKey => key in MESSAGES.en;
 export function openTerminalFailure(t: (key: MessageKey, params?: Params) => string, err: unknown): string {
   const code = isApiError(err) ? err.code : 'NETWORK';
   const d = ((isApiError(err) ? err.details : null) ?? {}) as Details;
-  const kind = code === 'TERMINAL_FAILED' ? d.reason : code === 'TERMINAL_NOT_AVAILABLE' ? 'notAvailable' : code === 'REPO_DIR_MISSING' ? 'repoMissing' : undefined;
+  // TERMINAL_NOT_AVAILABLE has two cases: an app that is gone, and Custom with no launcher (`noLauncher`).
+  const notAvailable = d.reason === 'noLauncher' ? 'noLauncher' : 'notAvailable';
+  const kind = code === 'TERMINAL_FAILED' ? d.reason : code === 'TERMINAL_NOT_AVAILABLE' ? notAvailable : code === 'REPO_DIR_MISSING' ? 'repoMissing' : undefined;
   const failed = `toast.openTerminalFailed.${kind}`;
   if (known(failed)) return t(failed, { app: d.app ?? '', host: d.host ?? '' });
   const error = `error.${code}`;
