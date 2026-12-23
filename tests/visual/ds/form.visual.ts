@@ -482,6 +482,8 @@ for (const [size, prefix, width] of [['the phone', 'phone', 390], ['the narrowes
         await fill(page, 'sched-time', '09:00');
         await expect(page.getByTestId('sched-next').locator('li').last()).toContainText('31/05/2027');
         await still(page);
+        // Typing leaves a long prompt at its end; the preview draws it at its start.
+        await page.getByTestId('f-prompt').evaluate((el) => (el.scrollTop = 0));
         await snap(page, id, `Three executors, dates with their year, no time limit on ${size}`, [regions.navbar(), regions.page()]);
       }
     });
