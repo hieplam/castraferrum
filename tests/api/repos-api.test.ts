@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loopBody, resetApi, startApi, TEST_REPO_DIR, testPool, type ApiServer } from '../support/api-kit';
+import { clockPastAMinute, loopBody, resetApi, startApi, TEST_REPO_DIR, testPool, type ApiServer } from '../support/api-kit';
 
 let server: ApiServer;
 let pool: pg.Pool;
@@ -169,6 +169,7 @@ describe('Runs in the repo folder (UC-23, UC-24)', () => {
     const repo = (await call('POST', '/api/repos', { path: dir, name: 'will vanish' })).body;
     const loop = (await call('POST', '/api/loops', loopBody({ repoId: repo.id, cron: '* * * * *', executor: { kind: 'claude' } }))).body;
     rmSync(dir, { recursive: true }); // repo vanishes after registration - the executor checks before opening Claude Code, costing no quota
+    await clockPastAMinute(server);
     await call('POST', `/api/loops/${loop.id}/start`);
     const runsOf = () => rows('SELECT iteration, status, error, session_id FROM runs WHERE loop_id = $1 ORDER BY iteration', [loop.id]);
     await vi.waitFor(async () => expect((await runsOf())[0]?.status).toBe('failed'), { timeout: 5000 });

@@ -3,7 +3,7 @@
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InstanceLockTakenError } from '../../server/adapters/postgres/instance-lock';
-import { loopBody, openSse, resetApi, startApi, testPool, type ApiServer } from '../support/api-kit';
+import { clockPastAMinute, loopBody, openSse, resetApi, startApi, testPool, type ApiServer } from '../support/api-kit';
 
 let pool: pg.Pool;
 const live: ApiServer[] = [];
@@ -85,6 +85,7 @@ describe('real ticker (UC-12 via API)', () => {
     const s = await boot();
     await resetApi(s);
     const loop = (await call(s, 'POST', '/api/loops', loopBody({ cron: '* * * * *' }))).body;
+    await clockPastAMinute(s);
     const started = (await call(s, 'POST', `/api/loops/${loop.id}/start`)).body;
     await call(s, 'POST', '/api/__test/clock', { advanceMs: 61_000 });
     await vi.waitFor(async () => {
@@ -105,13 +106,17 @@ describe('restart (UC-15)', () => {
   it('graceful shutdown while running → restart: loop stopped, run interrupted, execution server_down at the shutdown heartbeat, no new run', async () => {
     const a = await boot();
     await resetApi(a);
+    // The clock of `a` goes back to 5 s past a minute, so no fire time of the loop passes before the shutdown. Back and not forward:
+    // the next server runs on the wall time, which then is not behind the times that `a` wrote.
+    const offset = Math.floor((Date.now() - 5_000) / 60_000) * 60_000 + 5_000 - Date.now();
+    await call(a, 'POST', '/api/__test/clock', { advanceMs: offset });
     const loop = (await call(a, 'POST', '/api/loops', loopBody({ cron: '* * * * *' }))).body;
     const started = (await call(a, 'POST', `/api/loops/${loop.id}/start`)).body;
     const runId = started.activeRun.id as string;
     await vi.waitFor(async () => expect((await call(a, 'GET', `/api/runs/${runId}`)).body.sessionId).toMatch(/^mock-/));
-    const beforeStop = Date.now();
+    const beforeStop = Date.now() + offset;
     await stop(a);
-    const afterStop = Date.now();
+    const afterStop = Date.now() + offset;
     // Graceful shutdown does not record a run result: the DB is left as if the server died, the next start handles it.
     expect((await rows('SELECT status FROM runs WHERE id = $1', [runId]))[0].status).toBe('running');
     const beats = await rows('SELECT beat_at FROM server_heartbeat');

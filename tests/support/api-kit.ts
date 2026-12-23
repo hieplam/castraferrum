@@ -192,26 +192,40 @@ function describe(events: SseEvent[]): string {
 }
 
 /**
+ * Moves the clock forward to 5 s past a minute and returns by how many ms. A test that counts the runs of a `* * * * *` loop calls it
+ * before Start: no minute boundary then passes on its own for 55 s, and a later move of 61 s passes exactly one.
+ */
+export async function clockPastAMinute(server: Pick<ComposedServer, 'app'>): Promise<number> {
+  const clock = async (advanceMs: number) => {
+    const res = await server.app.inject({ method: 'POST', url: '/api/__test/clock', payload: { advanceMs } });
+    expect(res.statusCode).toBe(200);
+    return Date.parse(res.json().now as string);
+  };
+  const now = await clock(0);
+  const ahead = (Math.floor(now / 60_000) + 1) * 60_000 + 5_000 - now;
+  await clock(ahead);
+  return ahead;
+}
+
+/**
  * Starts a `* * * * *` loop and moves the clock over exactly one fire time; returns the id of the one skipped run that this gives.
  * `running` is what the test does while the first run goes on, before the move.
  *
  * The schedule fires once for each minute boundary that the clock passes, so a fixed move from the wall time passes one or two of them,
  * as the second of the minute says. The helper therefore puts the clock at known places, forward only:
- * 1. before Start, to 5 s past a minute: the first fire time is 55 s away, so none passes on its own while the first run starts up;
+ * 1. before Start, to 5 s past a minute (`clockPastAMinute`): the first fire time is 55 s away, so none passes on its own while the first run starts up;
  * 2. after `running`, 61 s on: that passes this one fire time, and the next one is 54 s away, less the time that `running` took.
  *
  * Then it waits for two finished schedule ticks, not for a wall-clock limit on the skipped run: the first tick can have read the clock
  * before the move, the second one started after it. A slow ticker (a loaded full verify) so cannot fail the test by being late.
  */
-export async function startThenSkippedRun(server: Pick<ApiServer, 'inspect'>, base: string, loopId: string, running?: () => Promise<void>): Promise<string> {
+export async function startThenSkippedRun(server: Pick<ApiServer, 'app' | 'inspect'>, base: string, loopId: string, running?: () => Promise<void>): Promise<string> {
   const send = async <T>(method: string, url: string, body?: unknown): Promise<T> => {
     const res = await fetch(base + url, { method, ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
     expect(res.status, `${method} ${url}`).toBe(200);
     return (await res.json()) as T;
   };
-  const { now } = await send<{ now: string }>('POST', '/api/__test/clock', { advanceMs: 0 });
-  const pastAMinute = (Math.floor(Date.parse(now) / 60_000) + 1) * 60_000 + 5_000;
-  await send('POST', '/api/__test/clock', { at: new Date(pastAMinute).toISOString() });
+  await clockPastAMinute(server);
   await send('POST', `/api/loops/${loopId}/start`);
   await running?.();
   const from = server.inspect.ticks();
