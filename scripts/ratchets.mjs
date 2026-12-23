@@ -4,6 +4,7 @@
 //   - lint: scripts/design-lint.mjs with the maxima of `lint`;
 //   - e2e expects: the `expect(`, `expect.soft(` and `expect.poll(` calls of tests/e2e and tests/support, at least
 //     `e2eExpectsMin`.
+// The `audit` limits of that file belong to scripts/audit-ratchet.mjs, which needs the network; --base guards them here.
 // With --base, the same JSON at that ref (when it exists there) is the reference: a maximum may only go down, a minimum
 // only up, and an entry only disappears through a tombstone. A lowered `e2eExpectsMin` passes only with the note
 // `e2eExpectsLoweredBy: { task, from, classicBranchExpects }` where `from` is the base value and the new value is
@@ -43,6 +44,10 @@ export function compareRatchets(base, cur) {
   if (base.lint) {
     if (!cur.lint) errors.push('lint: section removed');
     else limits('lint', base.lint, cur.lint);
+  }
+  if (base.audit) {
+    if (!cur.audit) errors.push('audit: section removed');
+    else limits('audit', base.audit, cur.audit);
   }
   if (base.e2eExpectsMin !== undefined) {
     const b = base.e2eExpectsMin;

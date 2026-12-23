@@ -66,3 +66,14 @@ jobs:
       - run: npm run test:unit
       - run: npm run build
       - run: npm run test:contract
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Critical and high vulnerabilities
+        run: npm run audit:ratchet
