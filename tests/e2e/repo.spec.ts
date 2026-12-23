@@ -165,6 +165,10 @@ test.describe('repo + Claude executor (phase 2)', () => {
     const loop = await loopApi(request, { name: 'Repo-lost loop', repoId: repo.id, cron: '* * * * *', executor: { kind: 'claude', config: { model: 'haiku', effort: 'low' } } });
     rmSync(dir, { recursive: true }); // the folder is deleted / moved after registering
 
+    // A `* * * * *` loop also fires on its own when a minute mark passes. The clock goes on to the 5th second of a minute before Start:
+    // the next mark is then 55 s away, so the only new run is the one that the move below gives.
+    const t0 = new Date((await api<{ now: string }>(request, 'POST', '/api/__test/clock', { advanceMs: 0 })).body.now).getTime();
+    expect((await api(request, 'POST', '/api/__test/clock', { at: new Date((Math.floor(t0 / 60_000) + 1) * 60_000 + 5_000).toISOString() })).status).toBe(200);
     await page.goto(`/loops/${loop.id}`);
     await page.getByTestId('loop-start').click();
     // A state of the now card, which names the missing folder (spec 7.1).
@@ -190,10 +194,7 @@ test.describe('repo + Claude executor (phase 2)', () => {
     expect(api1).toMatchObject({ exists: false, loopCount: 1 });
 
     // The next tick still runs (a new run, same execution).
-    // The test clock keeps running in real time, so a real minute mark can pass during the poll and start a third run. Pin the clock
-    // to the 5th second of a minute first: the advance below ends in the 6th second, and the next mark is 54 s away.
-    const t0 = new Date((await api<{ now: string }>(request, 'POST', '/api/__test/clock', { advanceMs: 0 })).body.now).getTime();
-    expect((await api(request, 'POST', '/api/__test/clock', { at: new Date(Math.floor(t0 / 60_000) * 60_000 + 5_000).toISOString() })).status).toBe(200);
+    expect(await count('SELECT count(*) AS n FROM runs WHERE loop_id = $1', [loop.id])).toBe(1);
     expect((await api(request, 'POST', '/api/__test/clock', { advanceMs: 61_000 })).status).toBe(200);
     await expect.poll(async () => count('SELECT count(*) AS n FROM runs WHERE loop_id = $1', [loop.id]), { timeout: 10_000 }).toBe(2);
     expect(await count(`SELECT count(DISTINCT execution_id) AS n FROM runs WHERE loop_id = $1`, [loop.id])).toBe(1);

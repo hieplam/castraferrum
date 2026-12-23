@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loopBody, resetApi, startApi, startThenSkippedRun, testPool, type ApiServer } from '../support/api-kit';
+import { clockPastAMinute, loopBody, resetApi, startApi, startThenSkippedRun, testPool, type ApiServer } from '../support/api-kit';
 import { skipSingle } from '../support/server-text';
 
 let server: ApiServer;
@@ -104,6 +104,7 @@ describe('POST /api/loops with the executor kind command', () => {
 describe('a command loop runs', () => {
   it('Start, then the schedule: each fire runs the command; exit code 0 gives a succeeded run with the last line, and no run has a session', async () => {
     const loop = (await call('POST', '/api/loops', command(node("console.log('unit tests: 12 passed'); console.log('CHECK PASS fast 1s')"), { cron: '* * * * *' }))).body;
+    await clockPastAMinute(server);
     expect((await call('POST', `/api/loops/${loop.id}/start`)).status).toBe(200);
     await ended(loop.id, 1);
     await clock(61_000);
@@ -123,6 +124,7 @@ describe('a command loop runs', () => {
 
   it('a command that exits with 3: a failed run with exit code 3; the loop stays active and the next fire runs again', async () => {
     const loop = (await call('POST', '/api/loops', command(node("console.log('CHECK FAIL fast unit: 1 test failed'); process.exit(3)"), { cron: '* * * * *' }))).body;
+    await clockPastAMinute(server);
     await call('POST', `/api/loops/${loop.id}/start`);
     await ended(loop.id, 1);
     await clock(61_000);
