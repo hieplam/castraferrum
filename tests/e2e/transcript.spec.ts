@@ -7,9 +7,10 @@ import { mkdtempSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { findSessionFile, readFileEntries } from '../support/claude-transcript';
+import { finalAssistant, findSessionFile, readFileEntries } from '../support/claude-transcript';
 import { api, closeDb, createLoop, db, reset } from '../support/form-kit';
 import { MOCK_DONE_LOG } from '../support/server-text';
+import { expectFinalEntry } from '../support/transcript-screen';
 import { t } from '../support/ui-text';
 
 test.use({ timezoneId: 'Asia/Ho_Chi_Minh' });
@@ -70,10 +71,11 @@ test.describe.serial('real Claude transcript (haiku)', () => {
     sessionId = (await db().query('SELECT session_id FROM runs WHERE id = $1', [runId])).rows[0].session_id as string;
     expect(sessionId).toMatch(/^[0-9a-f-]{36}$/);
 
-    // The last entry of the file (the word "done") must be on screen - the stream drains one last time after the run ends.
+    // The final text of the file must be on screen - the stream drains one last time after the run ends.
     const file = findSessionFile(sessionId);
     expect(file, `~/.claude/projects/*/${sessionId}.jsonl`).not.toBeNull();
-    await expect(tx(page).locator('[data-kind=assistant]').last()).toContainText('done', { timeout: 10_000 });
+    const final = finalAssistant(readFileEntries(file!), (e) => e.kind === 'tool_result');
+    await expectFinalEntry(page, final);
 
     const seen = await page.evaluate(() => {
       const w = window as unknown as { __txOpenedAt: number; __txSeen: Record<string, { at: string | null; seen: number }> };
@@ -95,7 +97,8 @@ test.describe.serial('real Claude transcript (haiku)', () => {
     // A second tab at the same URL: its own stream (no blocking, no warning - D-UI32) -> also sees the last entry.
     const second = await context.newPage();
     await second.goto(`/runs/${runId}`);
-    await expect(tx(second).locator(`[data-cursor="${lastCursor}"]`)).toContainText('done');
+    await expectFinalEntry(second, final);
+    await expect(tx(second).locator('[data-kind=assistant]').last()).toHaveAttribute('data-cursor', lastCursor as string);
     await second.close();
   });
 
