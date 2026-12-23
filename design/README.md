@@ -58,6 +58,10 @@ numbers, and one run with that accent in the app only:
 | 0.02 | 0.115 % | 2 | 5.367 % | 125 |
 | 0 | 0.143 % | 2 | 5.371 % | 125 |
 
+The 0.143 % at threshold 0 was the titles of `phone-gate-queue`, which the app drew in four text nodes each (castraferrum#579). With one node
+per title, the worst region of the unchanged tree at threshold 0 is 0.062 % and no region is over the limit. The table and the value of the
+threshold are from before that fix.
+
 0.05 is the lowest of these that keeps at least a tenth of the limit free on the unchanged tree. Windows is not measured. To measure again,
 run the visual project, then `node --import tsx scripts/visual-threshold.mts [threshold ...]`.
 

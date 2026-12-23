@@ -84,6 +84,17 @@ test.describe('phone gate pages against the preview', () => {
     await page.goto(`${ctx.sp.baseUrl}${QUEUE}`);
     await expect(page.getByTestId('gate-job')).toHaveCount(5);
     await expect(page.getByTestId('tabbar')).toBeVisible();
+    // Each title is one text node, as in the preview: Chromium shapes each node on its own, so a title in pieces moves glyphs by a
+    // fraction of a pixel, which the per-pixel threshold lets through (castraferrum#579).
+    const nodes = await page.locator('[data-testid="gate-job"] .cell-title').evaluateAll((titles) =>
+      titles.map((title) => {
+        const walk = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+        let count = 0;
+        while (walk.nextNode()) count++;
+        return count;
+      }),
+    );
+    expect(nodes, 'text nodes in each title of the gate queue').toEqual([1, 1, 1, 1, 1]);
     await still(page, { x: 380, y: 830 });
     await snap(page, 'phone-gate-queue', 'The gate queue on the phone', [regions.navbar(), regions.page()]);
   });
