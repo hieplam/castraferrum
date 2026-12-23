@@ -307,6 +307,12 @@ plus one from its value on `main`).
 
 ## OT8 - Docs and the manual Windows check
 
+> **Note (2026-12-22, owner decision on [#138](https://github.com/hieplam/castraferrum/issues/138)):** the owner chose
+> "Agent accepts on Linux", because the driving machine is Linux (Ubuntu 26.04, GNOME on Wayland). The body of
+> [#149](https://github.com/hieplam/castraferrum/issues/149) replaces this section and is the contract: the real check
+> runs on Linux with a harmless command and a proof file. The checks on Windows and macOS are
+> [#563](https://github.com/hieplam/castraferrum/issues/563), outside the epic. The text below stays as a record.
+
 **Files:** `docs/ARCHITECTURE.md` (the `TerminalLauncher` port and the settings store), `README.md` (a short
 "Open a session in a terminal" section: Settings › Terminal, the per-loop override, and the macOS Automation
 prompt), the evidence log.
