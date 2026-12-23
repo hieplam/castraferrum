@@ -118,14 +118,23 @@ async function drawReference(page: Page, id: string, theme: Theme, path: string)
 type Shot = { id: string; theme: Theme; title: string; regions: RegionResult[] };
 const shots: Shot[] = [];
 
-/** Shoots state `id` in light then dark, compares each region with the same state of the approved preview, asserts the threshold. */
-export async function snap(page: Page, id: string, title: string, specs: RegionSpec[]): Promise<void> {
+/** The picture names of this worker (workers: 1, so all visual files share them). */
+const taken = new Set<string>();
+
+/**
+ * Shoots state `id` in light then dark, compares each region with the same state of the approved preview, asserts the threshold.
+ * `name` is the name of the pictures and of the row in the report. A second test of the same state passes its own, or the
+ * pictures of one test overwrite those of the other (castraferrum#578): a name used twice throws.
+ */
+export async function snap(page: Page, id: string, title: string, specs: RegionSpec[], name = id): Promise<void> {
   specs.forEach(checkMasks);
+  if (taken.has(name)) throw new Error(`the picture name "${name}" is used twice: pass another name to snap (castraferrum#578)`);
+  taken.add(name);
   for (const dir of ['reference', 'shots', 'diff']) mkdirSync(join(OUT, dir), { recursive: true });
   for (const theme of THEMES) {
     await setTheme(page, theme);
     await page.evaluate(() => document.fonts.ready);
-    const expected = join(OUT, 'reference', `${id}-${theme}.png`);
+    const expected = join(OUT, 'reference', `${name}-${theme}.png`);
     await drawReference(page, id, theme, expected);
     const { width, height } = PNG.sync.read(readFileSync(expected));
     // A reference exactly the size of the viewport = a viewport shot; otherwise stretch the page to the
@@ -140,14 +149,14 @@ export async function snap(page: Page, id: string, title: string, specs: RegionS
     await page.evaluate(() => window.scrollTo(0, 0));
     const midPage = fixed ? [] : await page.evaluate(midPageBars);
     expect.soft(midPage, `${id}-${theme}: fixed bars painted mid-page`).toEqual([]);
-    const actual = join(OUT, 'shots', `${id}-${theme}.png`);
+    const actual = join(OUT, 'shots', `${name}-${theme}.png`);
     await page.screenshot({ path: actual, fullPage: !fixed, animations: 'disabled', caret: 'hide' });
     const resolved = await resolveRegions(page, specs);
     if (grow) await page.setViewportSize(view);
     await page.evaluate(() => (document.body.style.minHeight = ''));
     if (fixed && view) for (const r of resolved) r.rect.height = Math.max(0, Math.min(r.rect.height, view.height - r.rect.y));
-    const result = compareRegions(expected, actual, resolved, join(OUT, 'diff', `${id}-${theme}.png`));
-    shots.push({ id, theme, title, regions: result });
+    const result = compareRegions(expected, actual, resolved, join(OUT, 'diff', `${name}-${theme}.png`));
+    shots.push({ id: name, theme, title, regions: result });
     for (const r of result) {
       expect.soft(r.ratio, `${id}-${theme} · ${r.name}: ${(r.ratio * 100).toFixed(2)} % off (${r.mismatched}/${r.pixels} px)`).toBeLessThanOrEqual(MAX_RATIO);
     }
