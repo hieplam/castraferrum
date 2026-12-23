@@ -172,15 +172,23 @@ function takePicture(file) {
   }
 }
 
-/** The lines in which the privacy service of macOS says, since `since`, that it asks a person about the control of an app. */
-function automationPrompts(since) {
+/**
+ * The lines of the privacy log of macOS that say that it asks a person about the control of an app: a request for Apple events whose stored
+ * answer is 1 (unknown). 0 is a refusal and 2 a permission, and then macOS answers at once.
+ */
+export const questionsIn = (log) => log.split('\n').filter((line) => /Handling access request: kTCCServiceAppleEvents:.*\bauthValue: 1\b/.test(line));
+
+/** The questions since `since`. `log show` leaves out the level info unless it is asked for. Every line about this permission goes to `file`. */
+function automationQuestions(since, file) {
   if (process.platform !== 'darwin') return [];
-  const start = `@${Math.floor(since / 1000)}`;
+  const args = ['show', '--info', '--debug', '--style', 'compact', '--start', `@${Math.floor(since / 1000)}`, '--predicate', 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "kTCCServiceAppleEvents"'];
   try {
-    const log = execFileSync('log', ['show', '--style', 'compact', '--start', start, '--predicate', 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "kTCCServiceAppleEvents"'], { encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
-    return log.split('\n').filter((line) => /prompt/i.test(line));
+    const text = execFileSync('log', args, { encoding: 'utf8', timeout: 120_000, maxBuffer: 256 * 1024 * 1024 });
+    writeFileSync(file, text);
+    return questionsIn(text);
   } catch (err) {
-    return [`log show failed: ${String(err.stderr || err.message).trim()}`];
+    writeFileSync(file, String(err.stderr || err.message));
+    return [];
   }
 }
 
@@ -213,6 +221,8 @@ async function main() {
   const run = await seedRun(url.toString(), folder);
   const real = await startConsole(url.toString(), {});
   const rows = [];
+  // macOS asks once and keeps the question open, so a later open of the same app counts on the same question.
+  const since = Date.now();
   try {
     const settings = await need(real.api('GET', '/api/settings/terminal'), 200, 'settings');
     writeFileSync(join(OUT, 'settings.json'), JSON.stringify(settings, null, 2));
@@ -226,7 +236,6 @@ async function main() {
       for (const { name, command, text } of commandsOf(app.id, process.execPath, PROOF, (n) => join(OUT, `${app.id}-${n}.json`))) {
         const launcher = app.id === 'custom' ? (values.launcher ?? customLauncher(process.platform)) : '';
         await need(real.api('PUT', '/api/settings/terminal', { app: app.id, command, launcher }), 200, `settings for ${app.id}`);
-        const since = Date.now();
         const answer = await real.api('POST', `/api/runs/${run.id}/terminal`);
         const file = join(OUT, `${app.id}-${name}.json`);
         for (const end = Date.now() + PROOF_LIMIT_MS; answer.status === 200 && !existsSync(file) && Date.now() < end; ) await sleep(200);
@@ -236,10 +245,10 @@ async function main() {
         const picture = takePicture(join(OUT, `${app.id}-${name}.png`));
         // The shell of the window that this check opened. A launcher can start the command with no shell between; then the parent is the console.
         if (shellStays && proof.shellPid !== real.pid && proof.shellPid !== process.pid && proof.shellPid > 1) process.kill(proof.shellPid);
-        const prompts = answer.status === 200 ? [] : automationPrompts(since);
-        const verdict = judge({ app: app.id, ...answer, proof, shellStays, asked: prompts.some((line) => /kTCCServiceAppleEvents/.test(line)) }, { folder, sessionId: run.sessionId, text });
+        const questions = answer.status === 200 ? [] : automationQuestions(since, join(OUT, 'privacy.log'));
+        const verdict = judge({ app: app.id, ...answer, proof, shellStays, asked: questions.length > 0 }, { folder, sessionId: run.sessionId, text });
         rows.push({ app: app.label, name, ...verdict });
-        appendFileSync(join(OUT, 'opens.jsonl'), `${JSON.stringify({ app: app.id, name, command, launcher, answer, proof, shellStays, prompts, picture, verdict })}\n`);
+        appendFileSync(join(OUT, 'opens.jsonl'), `${JSON.stringify({ app: app.id, name, command, launcher, answer, proof, shellStays, questions, picture, verdict })}\n`);
         console.log(`${verdict.ok === false ? 'FAIL' : verdict.ok ? 'ok  ' : 'n/a '} ${app.id} ${name}: ${verdict.text} (picture ${picture})`);
       }
     }
