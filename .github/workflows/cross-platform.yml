@@ -1,7 +1,10 @@
-# Runs the checks of this repository on Windows and macOS. Started only by hand:
+# Runs "npm run verify", step by step, and "open in terminal" with the real launcher on Windows and macOS (issue 563).
+# Started only by hand, so it costs nothing unless someone starts it:
 #   gh workflow run cross-platform.yml --ref <branch>
-# GitHub starts a workflow by hand only when a file of this name is on the default branch. This is the skeleton for that; the steps
-# come with the next pull request.
+#
+# A failed step does not hide the next one: the step "Result of verify" prints one table and fails the job when a step failed.
+# scripts/cross-platform/steps.mjs has the steps, and the list of the tests that no hosted runner can run, each with its reason.
+# No secret, no login, no real Claude, and nothing listens beyond 127.0.0.1.
 name: cross-platform
 
 on:
@@ -10,13 +13,151 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cross-platform-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  skeleton:
+  verify:
+    name: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 180
+    env:
+      # Below the temporary port range of both systems (49152 and up), so no outgoing connection can hold it.
+      LOOPS_PG_PORT: "15432"
     steps:
-      - run: node --version
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # ratchets and rule-lint compare with the branch main, which the checkout of another branch does not have.
+      - name: Give the branch main a local name
+        if: github.ref_name != 'main'
+        run: git branch main origin/main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The postinstall of npm ci leaves WebKit out when CI is set.
+      - run: npx playwright install webkit
+      - name: Find Postgres (Windows, part of the runner image)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "$PGBIN" >> "$GITHUB_PATH"
+      - name: Install Postgres (macOS, Homebrew)
+        if: runner.os == 'macOS'
+        run: |
+          brew install postgresql@18
+          echo "$(brew --prefix postgresql@18)/bin" >> "$GITHUB_PATH"
+      - name: Start Postgres on 127.0.0.1
+        run: node scripts/cross-platform/postgres.mjs
+      - name: Ready
+        id: ready
+        run: node --version
+
+      - name: verify / design:states
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run design:states
+      - name: verify / typecheck
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run typecheck
+      - name: verify / lang-scan
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run lang-scan
+      - name: verify / arch
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run arch
+      - name: verify / ratchets
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run ratchets
+      - name: verify / design:fit
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run design:fit
+      - name: verify / rule-lint
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run rule-lint
+      - name: verify / test:unit
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: node scripts/cross-platform/steps.mjs run test:unit
+      - name: verify / test:contract
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: node scripts/cross-platform/steps.mjs run test:contract
+      - name: verify / test:api
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 45
+        run: node scripts/cross-platform/steps.mjs run test:api
+      - name: verify / api-smoke
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run api-smoke
+      - name: verify / build
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run build
+      - name: verify / test:e2e
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 75
+        run: node scripts/cross-platform/steps.mjs run test:e2e
+      - name: verify / phone:check
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run phone:check
+      - name: verify / uc-coverage
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node scripts/cross-platform/steps.mjs run uc-coverage
+      - name: visual-threshold (reads the pictures of test:e2e)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: node --import tsx scripts/visual-threshold.mts
+
+      - name: Open in terminal with the real launcher
+        id: terminal
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 20
+        run: node --import tsx scripts/cross-platform/terminal-check.mjs
+
+      - name: Result of verify
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: node scripts/cross-platform/steps.mjs summary
+      - name: Result of the terminal check
+        if: ${{ !cancelled() && steps.terminal.outcome != 'success' }}
+        run: exit 1
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: cross-platform-${{ matrix.os }}
+          path: |
+            reports/
+            test-results/
+          retention-days: 14
