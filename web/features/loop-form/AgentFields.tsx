@@ -7,7 +7,7 @@ import type { ExecutorDto as ExecutorDescriptorDto } from '../../../shared/contr
 import { useTerminalSettings } from '../../data/settings';
 import { fmtDuration } from '../../prefs/format';
 import { useT } from '../../prefs/prefs';
-import { FieldCell, Input, Segmented, StepperCell, Textarea } from '../../ui/kit/Field';
+import { FieldCell, Input, Segmented, StepperCell, Textarea, type Hint } from '../../ui/kit/Field';
 import { Icon } from '../../ui/kit/Icon';
 import { useLayout } from '../../ui/kit/Layout';
 import { Menu } from '../../ui/kit/Overlay';
@@ -19,20 +19,23 @@ const MODEL_ORDER = ['haiku', 'sonnet', 'opus'] as const;
 
 /**
  * The resume command of a Claude loop (open-in-terminal spec D4, D13; SYSTEM.md "Terminal"): optional, with the default of
- * Settings as its placeholder (none until the server has answered). A typed text shows its sample line, or its error.
+ * Settings as its placeholder (none until the server has answered; when it cannot be read, a warning says so). A typed text shows its
+ * sample line, or its error.
  */
 function ResumeCommandField({ values, refused, onChange, formId }: { values: FormValues; refused?: string; onChange: (value: string) => void; formId: string }) {
   const t = useT();
-  const { data } = useTerminalSettings();
+  const { data, isError } = useTerminalSettings();
   const issue = resumeCommandIssue(values);
   const error = issue ? t(`settings.terminal.err.${issue}`) : refused;
   const typed = values.resumeCommand;
+  const empty: Hint[] = [{ text: t('editor.resumeCommandHint') }];
+  if (!data && isError) empty.push({ text: t('editor.resumeCommandUnread'), tone: 'warn', testId: 'resume-command-unread' });
   return (
     <FieldCell
       label={t('editor.resumeCommand')}
       htmlFor="loop-resume-command"
       error={error}
-      hints={error ? [] : typed.trim() === '' ? [{ text: t('editor.resumeCommandHint') }] : resumeLineHints(t, typed)}
+      hints={error ? [] : typed.trim() === '' ? empty : resumeLineHints(t, typed)}
     >
       <Input id="loop-resume-command" form={formId} data invalid={!!error} value={typed} placeholder={data?.command} onChange={onChange} />
     </FieldCell>

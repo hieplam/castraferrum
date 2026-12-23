@@ -3,8 +3,8 @@ import { useId, type ReactNode } from 'react';
 import { cx } from './cx';
 import { Icon } from './Icon';
 
-/** A caption (optional) above a rounded group of cells. The caption names the group for assistive technology. */
-export function Group({ caption, testId, children }: { caption?: ReactNode; testId?: string; children: ReactNode }) {
+/** A caption (optional) above a rounded group of cells. The caption names the group for assistive technology. `busy` = its cells are placeholders. */
+export function Group({ caption, testId, busy, children }: { caption?: ReactNode; testId?: string; busy?: boolean; children: ReactNode }) {
   const id = useId();
   return (
     <>
@@ -13,7 +13,7 @@ export function Group({ caption, testId, children }: { caption?: ReactNode; test
           {caption}
         </p>
       ) : null}
-      <div className="group" role="group" aria-labelledby={caption ? id : undefined} data-testid={testId}>
+      <div className="group" role="group" aria-labelledby={caption ? id : undefined} aria-busy={busy || undefined} data-testid={testId}>
         {children}
       </div>
     </>
@@ -22,11 +22,11 @@ export function Group({ caption, testId, children }: { caption?: ReactNode; test
 
 /**
  * A row of a group that the caller fills: a link or button for its main part, an action at the trailing edge (a loop of the Loops
- * page). `data` adds the `data-*` attributes the tests read.
+ * page). `data` adds the `data-*` attributes the tests read. `alert` = the row says that something failed.
  */
-export function RowCell({ testId, data, children }: { testId?: string; data?: Record<`data-${string}`, string | undefined>; children: ReactNode }) {
+export function RowCell({ testId, data, alert, children }: { testId?: string; data?: Record<`data-${string}`, string | undefined>; alert?: boolean; children: ReactNode }) {
   return (
-    <div className="cell" data-testid={testId} {...data}>
+    <div className="cell" data-testid={testId} role={alert ? 'alert' : undefined} {...data}>
       {children}
     </div>
   );

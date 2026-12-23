@@ -22,6 +22,7 @@ import { useT } from '../../prefs/prefs';
 import { Banner } from '../../ui/kit/Banner';
 import { Button, IconButton } from '../../ui/kit/Button';
 import { copyText } from '../../ui/kit/copy';
+import { HintLine } from '../../ui/kit/Field';
 import { Cell, Group } from '../../ui/kit/Group';
 import { Icon } from '../../ui/kit/Icon';
 import { Cols, useLayout } from '../../ui/kit/Layout';
@@ -93,7 +94,7 @@ function RunBody({ run: r, loop, period }: { run: RunDto; loop: LoopDetailDto; p
   const phone = useLayout() === 'phone';
   const offline = useSharedServerStatus().server === 'down';
   const [promptOpen, setPromptOpen] = useState(false);
-  const terminal = useTerminalSettings().data;
+  const terminal = useTerminalSettings();
   const openTerminal = useOpenTerminal();
   const tz = loop.timezone;
   const running = r.status === 'running';
@@ -190,11 +191,15 @@ function RunBody({ run: r, loop, period }: { run: RunDto; loop: LoopDetailDto; p
     );
 
   const copySession = (s: string) => void copyText(s).then((ok) => ok && toast.show(t.tn('period.copied', 1)));
-  // The command that Open in terminal runs: the one of the loop, or the one of Settings (open-in-terminal spec D4); the factory one
-  // until the settings are read, and when they cannot be, so Copy command always works. Only a UUID is a session of Claude Code.
+  // The command that Open in terminal runs: the one of the loop, or the one of Settings (open-in-terminal spec D4). Until the settings
+  // are read the page shows a skeleton and Copy command is disabled, so nobody copies a command that is about to change; when they cannot be
+  // read it shows the factory one and says so (issue 559). Only a UUID is a session of Claude Code.
   const ownCommand = loop.executor.kind === 'claude' ? (loop.executor.config as { resumeCommand?: string | null }).resumeCommand : null;
   const openable = sid !== null && isSessionId(sid);
-  const command = (s: string) => (openable ? resolveResumeCommand(ownCommand ?? terminal?.command ?? DEFAULT_RESUME_COMMAND, s) : `claude --resume ${s}`);
+  const command = (s: string) => (openable ? resolveResumeCommand(ownCommand ?? terminal.data?.command ?? DEFAULT_RESUME_COMMAND, s) : `claude --resume ${s}`);
+  const fromSettings = openable && ownCommand == null && !terminal.data;
+  const commandLoading = fromSettings && !terminal.isError;
+  const commandUnread = fromSettings && terminal.isError;
   const copyCommand = (s: string) => void copyText(command(s)).then((ok) => ok && toast.show(t('run.copiedResume', { cmd: command(s) })));
   const onOpenTerminal = () =>
     openTerminal.mutate(r.id, {
@@ -202,7 +207,7 @@ function RunBody({ run: r, loop, period }: { run: RunDto; loop: LoopDetailDto; p
       onError: (err) => toast.show(openTerminalFailure(t, err), 'err'),
     });
   const copyButton = (s: string) => (
-    <Button variant="plain" onClick={() => copyCommand(s)} data-testid="run-resume-copy">
+    <Button variant="plain" onClick={() => copyCommand(s)} disabled={commandLoading} data-testid="run-resume-copy">
       {t('run.copyCommand')}
     </Button>
   );
@@ -230,8 +235,9 @@ function RunBody({ run: r, loop, period }: { run: RunDto; loop: LoopDetailDto; p
     sid && !running && !held && r.executorKind === 'claude' ? (
       <>
         <p className="group-cap">{t('run.reopen')}</p>
-        <div className="cmd is-wrap" data-testid="run-resume">
-          <code data-testid="run-resume-cmd">{command(sid)}</code>
+        <div className="cmd is-wrap" data-testid="run-resume" aria-busy={commandLoading || undefined}>
+          {commandLoading ? <span className="skeleton is-line" data-testid="run-resume-loading" /> : <code data-testid="run-resume-cmd">{command(sid)}</code>}
+          {commandUnread ? <HintLine hint={{ text: t('run.commandUnread'), tone: 'warn', testId: 'run-resume-unread' }} /> : null}
           {openable ? (
             <span className="cmd-actions">
               <Button variant="primary" onClick={onOpenTerminal} disabled={openTerminal.isPending} data-testid="run-open-terminal">
@@ -277,7 +283,7 @@ function RunBody({ run: r, loop, period }: { run: RunDto; loop: LoopDetailDto; p
         phoneSheet="items"
         items={[
           { id: 'copy-session', label: t('run.copySession'), onSelect: () => copySession(sid) },
-          ...(resume ? [{ id: 'copy-command', label: t('run.copyCommand'), onSelect: () => copyCommand(sid) }] : []),
+          ...(resume ? [{ id: 'copy-command', label: t('run.copyCommand'), disabled: commandLoading, onSelect: () => copyCommand(sid) }] : []),
         ]}
         trigger={(p) => <IconButton icon="more" label={t('act.more')} tooltip={false} {...p} />}
       />

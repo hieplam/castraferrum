@@ -13,7 +13,13 @@ import {
   seedPreviewWorld,
 } from "../../support/preview-world";
 import { liveDbUrl, ServerProcess } from "../../support/server-process";
-import { PHONE_VIEW, PREVIEW_VIEW } from "./kit";
+import {
+  lineCounts,
+  rowFit,
+  segmentFit,
+  sideways,
+} from "../../support/text-fit";
+import { PHONE_VIEW, PREVIEW_VIEW, setLang } from "./kit";
 
 /**
  * One server for the whole file (it was one for each describe block: six starts, and under load each start can pass the 30 s default of a
@@ -475,4 +481,94 @@ test.describe("phone section heads (castraferrum#207)", () => {
         expect.soft(h.gap, `${path} "${h.name}": head to what it heads`).toBe(gap);
     }
   });
+});
+
+test.describe("phone editor: no text overlaps or is cut (castraferrum#572)", () => {
+  test.use(PHONE_VIEW);
+
+  for (const lang of ["en", "vi"] as const) {
+    test(`phone editor fits in ${lang} at 390 and 320 px: the executor choice, the rows and the next runs`, async ({
+      page,
+    }) => {
+      await ctx.world(page);
+      await page.goto(`${ctx.sp.baseUrl}/loops/new`);
+      await setLang(page, lang);
+      for (const width of [390, 320]) {
+        const at = `${lang} at ${width} px`;
+        await page.setViewportSize({ width, height: 844 });
+        // Test mode offers the three executors. Day 31: the next runs are far away, so each date has its year.
+        await expect(page.locator('[data-testid^="f-executor-"]')).toHaveCount(
+          3,
+        );
+        await page.getByTestId("sched-kind").selectOption("monthly");
+        await page.getByTestId("sched-day").fill("31");
+        await expect(page.getByTestId("sched-next-when").first()).toContainText(
+          "2026",
+        );
+        await page.evaluate(() => document.fonts.ready);
+
+        const segments = await segmentFit(page);
+        expect(segments.map((s) => s.name)).toEqual(
+          expect.arrayContaining([
+            "f-executor-claude",
+            "f-executor-mock",
+            "f-executor-command",
+            "f-model-opus",
+          ]),
+        );
+        expect
+          .soft(
+            segments.filter((s) => s.past > 0),
+            `${at}: labels over the edge of their segment`,
+          )
+          .toEqual([]);
+
+        // The time limit is empty: its placeholder is the value that the row shows.
+        await expect(page.getByTestId("f-timeout")).toHaveValue("");
+        const ids = [
+          "sched-kind",
+          "sched-day",
+          "sched-time",
+          "sched-tz",
+          "f-effort",
+          "f-timeout",
+        ];
+        // Every row of the page is measured.
+        await expect(page.locator(".fcell.is-row")).toHaveCount(ids.length);
+        const rows = await rowFit(page, ids);
+        expect
+          .soft(
+            rows.filter((r) => r.past > 0 || r.labelPast > 0 || r.chevronOff),
+            `${at}: values cut in their row`,
+          )
+          .toEqual([]);
+
+        // The labels of the other rows (the repo, the runs at the same time) are whole too.
+        const titles = await page.locator(".page .cell-title").evaluateAll(
+          (els) =>
+            els.map((el) => ({
+              text: el.textContent,
+              past: el.scrollWidth - el.clientWidth,
+            })),
+        );
+        expect(titles.length).toBeGreaterThanOrEqual(2);
+        expect
+          .soft(
+            titles.filter((l) => l.past > 0),
+            `${at}: labels cut next to their value`,
+          )
+          .toEqual([]);
+
+        const parts = await lineCounts(page, ".next-runs li > span");
+        expect(parts).toHaveLength(10);
+        expect
+          .soft(
+            parts.filter((p) => p.lines > 1),
+            `${at}: a date or a time to it broken in two`,
+          )
+          .toEqual([]);
+        expect.soft(await sideways(page), `${at}: sideways scroll`).toBe(0);
+      }
+    });
+  }
 });

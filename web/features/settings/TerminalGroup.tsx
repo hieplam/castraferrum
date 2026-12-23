@@ -2,15 +2,17 @@
 // console, then Custom), the command with its line for a sample session id, the launcher of Custom, the computer that the
 // terminal opens on, and Save. The server keeps the values for every device, so nothing changes before Save. The fields are
 // checked with the rules of the server (shared/domain/resume-command), and a refusal of the server shows under its field too.
+// While the values are read the group is a skeleton, and when they cannot be read it is one cell with Retry (issue 559).
 import { useState } from 'react';
 import type { TerminalSettingsDto } from '../../../shared/contracts/settings';
 import { checkLauncher, checkResumeCommand, type LauncherIssue, type ResumeCommandIssue } from '../../../shared/domain/resume-command';
 import { isApiError } from '../../api/loops-api';
+import { useSharedServerStatus } from '../../data/connection';
 import { useSaveTerminalSettings, useTerminalSettings } from '../../data/settings';
 import type { MessageKey } from '../../prefs/messages';
 import { useT } from '../../prefs/prefs';
 import { Button } from '../../ui/kit/Button';
-import { FieldCell, Input, Select } from '../../ui/kit/Field';
+import { FieldCell, HintLine, Input, Select } from '../../ui/kit/Field';
 import { Group, RowCell } from '../../ui/kit/Group';
 import { useToast } from '../../ui/toast';
 import { resumeLineHints } from './resume-line';
@@ -105,13 +107,46 @@ function TerminalFields({ saved }: { saved: TerminalSettingsDto }) {
   );
 }
 
-/** Nothing until the server has answered once: the values are on the server, and the system draws no waiting state for them. */
+/**
+ * The values once the server has answered: they stay when a later read fails. Before that a skeleton, or one cell with Retry when the
+ * read failed. With the database down the cell shows at once, never a skeleton that waits for it (SYSTEM.md, "Misc").
+ */
 export function TerminalGroup() {
   const t = useT();
-  const { data } = useTerminalSettings();
-  return data ? (
-    <Group caption={t('settings.terminal')}>
-      <TerminalFields saved={data} />
+  const status = useSharedServerStatus();
+  const { data, isError, refetch } = useTerminalSettings();
+  const caption = t('settings.terminal');
+  if (data) {
+    return (
+      <Group caption={caption}>
+        <TerminalFields saved={data} />
+      </Group>
+    );
+  }
+  if (isError || status.db === 'down') {
+    return (
+      <Group caption={caption}>
+        <RowCell testId="settings-terminal-failed" alert>
+          <span className="cell-main">
+            <HintLine hint={{ text: t('settings.terminal.loadFailed'), tone: 'err' }} />
+          </span>
+          <Button data-testid="settings-terminal-retry" onClick={() => void refetch()}>
+            {t('folder.retry')}
+          </Button>
+        </RowCell>
+      </Group>
+    );
+  }
+  return (
+    <Group caption={caption} testId="settings-terminal-loading" busy>
+      {[0, 1, 2].map((i) => (
+        <RowCell key={i}>
+          <span className="cell-main">
+            <span className="skeleton is-line" />
+            <span className="skeleton is-line" />
+          </span>
+        </RowCell>
+      ))}
     </Group>
-  ) : null;
+  );
 }

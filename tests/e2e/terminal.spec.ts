@@ -12,7 +12,8 @@ import { basename, delimiter, join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ServerProcess } from '../support/server-process';
 import { ensureTestRepo } from '../support/test-repo';
-import { t } from '../support/ui-text';
+import { rowFit, segmentFit, sideways } from '../support/text-fit';
+import { t, tv } from '../support/ui-text';
 
 /** The sample session id of the preview (design/ds/preview/data.js, `terminal.sampleId`). */
 const SAMPLE_ID = '55418851-0c1d-4b7e-9f2a-3e6d0b1c89d3';
@@ -215,6 +216,103 @@ test('settings: a long host name breaks before it reaches Save, on the desktop a
   expect(Object.keys(past)).toHaveLength(8);
 });
 
+/** Settings in one language, with the app list of a forged computer; `choose` picks the saved app. */
+async function openForged(page: Page, lang: 'en' | 'vi', apps: Settings['apps'], choose: () => string) {
+  const real = await stored();
+  await page.route('**/api/settings/terminal', (route) => route.fulfill({ json: { ...real, apps, app: choose(), host: 'DESKTOP-1' } }));
+  await page.addInitScript((l) => window.localStorage.setItem('loop-console.lang', l), lang);
+}
+
+for (const lang of ['en', 'vi'] as const) {
+  test(`settings: the app list fits the chosen app on a narrow phone (${lang})`, async ({ page }) => {
+    // The longest labels of the list (issue 576).
+    const apps = [
+      { id: 'gnome-terminal', label: 'GNOME Terminal', found: true },
+      { id: 'x-terminal-emulator', label: 'x-terminal-emulator', found: true },
+      { id: 'powershell', label: 'Windows PowerShell', found: true },
+      { id: 'custom', label: 'Custom', found: true },
+    ];
+    let app = '';
+    await openForged(page, lang, apps, () => app);
+    const cut: Record<string, unknown> = {};
+    for (const { id } of apps) {
+      app = id;
+      for (const width of [390, 360, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await open(page);
+        await expect(page.getByTestId('settings-terminal-app')).toHaveValue(id);
+        await page.evaluate(() => document.fonts.ready);
+        const [row] = await rowFit(page, ['settings-terminal-app']);
+        cut[`${id} at ${width} px`] = { past: row!.past, labelPast: row!.labelPast, chevronOff: row!.chevronOff, sideways: await sideways(page) };
+      }
+    }
+    expect(cut).toEqual(Object.fromEntries(Object.keys(cut).map((k) => [k, { past: 0, labelPast: 0, chevronOff: false, sideways: 0 }])));
+    expect(Object.keys(cut)).toHaveLength(12);
+  });
+
+  test(`settings: the labels of Theme and Language stay inside their segments on a narrow phone (${lang})`, async ({ page }) => {
+    await openForged(page, lang, (await stored()).apps, () => 'custom');
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page);
+      await page.evaluate(() => document.fonts.ready);
+      const segments = await segmentFit(page);
+      expect(segments.map((s) => s.text)).toEqual([
+        ...(['auto', 'light', 'dark'] as const).map((x) => (lang === 'vi' ? tv : t)(`settings.theme.${x}`)),
+        t('settings.lang.self'),
+        tv('settings.lang.self'),
+      ]);
+      expect(segments.filter((s) => s.past > 0), `${width} px`).toEqual([]);
+    }
+  });
+}
+
+/** Holds or refuses the page's read of the terminal settings; `answer` changes what the next read gets. */
+async function forgeRead(page: Page, first: 'hold' | 'refuse') {
+  let mode: 'hold' | 'refuse' | 'pass' = first;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/settings/terminal', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    if (mode === 'refuse') return route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'x' } } });
+    if (mode === 'hold') await held;
+    return route.continue();
+  });
+  return { answer: (next: 'refuse' | 'pass') => { mode = next; release(); } };
+}
+
+test('settings: a skeleton while the terminal settings are read, one cell with Retry when they cannot be read', async ({ page }) => {
+  const app = page.getByTestId('settings-terminal-app');
+  const loading = page.getByTestId('settings-terminal-loading');
+  const failed = page.getByTestId('settings-terminal-failed');
+  const caption = page.getByText(t('settings.terminal'), { exact: true });
+  const read = await forgeRead(page, 'hold');
+  await page.goto(`${sp.baseUrl}/settings`);
+  await expect(loading).toBeVisible();
+  await expect(loading).toHaveAttribute('aria-busy', 'true');
+  await expect(caption).toBeVisible();
+  await expect(app).toHaveCount(0);
+  await expect(failed).toHaveCount(0);
+  read.answer('pass');
+  await expect(app).toBeVisible();
+  await expect(loading).toHaveCount(0);
+
+  // The server refuses the read and its one retry: the group says so, and the rest of the page is there.
+  read.answer('refuse');
+  await page.reload();
+  await expect(failed).toContainText(t('settings.terminal.loadFailed'));
+  await expect(caption).toBeVisible();
+  await expect(loading).toHaveCount(0);
+  await expect(app).toHaveCount(0);
+  await expect(page.getByTestId('settings-version')).toBeVisible();
+  // Retry reads again: the values.
+  read.answer('pass');
+  await page.getByTestId('settings-terminal-retry').click();
+  await expect(app).toHaveValue((await stored()).app);
+  await expect(page.getByTestId('settings-terminal-command')).toHaveValue(DEFAULT_COMMAND);
+  await expect(failed).toHaveCount(0);
+});
+
 // ── the Resume command of a loop (OT6, goal G3) ───────────────────
 
 type Loop = { id: string; description: string; version: number; executor: { kind: string; config: { resumeCommand?: string | null } } };
@@ -369,6 +467,19 @@ test('editor: the Resume command field still works when the settings of the serv
   expect(await commandOf(id)).toBe(VERBOSE);
 });
 
+test('editor: a hint says that the command of Settings cannot be read, until a command is typed', async ({ page }) => {
+  await forgeRead(page, 'refuse');
+  await page.goto(`${sp.baseUrl}/loops/new`);
+  const field = page.getByTestId('loop-resume-command');
+  const unread = page.getByTestId('resume-command-unread');
+  await expect(unread).toBeVisible();
+  await expect(unread).toHaveText(t('editor.resumeCommandUnread'));
+  await expect(page.getByText(t('editor.resumeCommandHint'))).toBeVisible();
+  await expect(field).not.toHaveAttribute('placeholder');
+  await field.fill(VERBOSE);
+  await expect(unread).toHaveCount(0);
+});
+
 // ── Open in terminal on the run page (OT7, UC-44; goals G1, G3 and G5) ───────────────────
 
 /** An app that the server can start on every machine (spec D5), with a launcher that names the folder and the command. */
@@ -479,6 +590,41 @@ test.describe('open a run in a terminal', () => {
       }
     });
   }
+});
+
+test('run page: no command while the terminal settings are read; when they cannot be read, the standard command says that it is one', async ({ page }) => {
+  test.setTimeout(90_000);
+  await setDefault(OWN_DEFAULT);
+  const plain = await claudeRun();
+  const own = await claudeRun({ resumeCommand: VERBOSE });
+  const command = page.getByTestId('run-resume-cmd');
+  const loading = page.getByTestId('run-resume-loading');
+  const unread = page.getByTestId('run-resume-unread');
+  const copy = page.getByTestId('run-resume-copy');
+  const read = await forgeRead(page, 'hold');
+
+  await page.goto(`${sp.baseUrl}/runs/${plain.id}`);
+  await expect(page.getByTestId('run-resume')).toBeVisible();
+  await expect(loading).toBeVisible();
+  await expect(command).toHaveCount(0);
+  await expect(copy).toBeDisabled();
+  // A loop with its own command needs nothing from Settings.
+  await page.goto(`${sp.baseUrl}/runs/${own.id}`);
+  await expect(command).toHaveText(`claude --resume ${own.sessionId} --verbose`);
+  await expect(loading).toHaveCount(0);
+  await expect(copy).toBeEnabled();
+
+  read.answer('pass');
+  await page.goto(`${sp.baseUrl}/runs/${plain.id}`);
+  await expect(command).toHaveText(`claude --resume ${plain.sessionId} --dangerously-skip-permissions`);
+  await expect(copy).toBeEnabled();
+  await expect(unread).toHaveCount(0);
+
+  read.answer('refuse');
+  await page.reload();
+  await expect(command).toHaveText(`claude --resume ${plain.sessionId}`);
+  await expect(unread).toHaveText(t('run.commandUnread'));
+  await expect(copy).toBeEnabled();
 });
 
 /** An app that is not there is named; Custom with no launcher was never there (issue 569). */

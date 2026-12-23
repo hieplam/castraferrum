@@ -239,6 +239,19 @@ test.describe('desktop editor against the preview', () => {
     await snap(page, 'form-sched-advanced-error', 'An invalid cron: the error, Save locked', page1());
   });
 
+  test('the command of Settings cannot be read', async ({ page }) => {
+    test.setTimeout(120_000);
+    await ctx.world(page);
+    await claudeOnly(page);
+    await page.route('**/api/settings/terminal', (route) => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'x' } } }));
+    await page.goto(`${ctx.sp.baseUrl}/loops/new`);
+    await sample(page);
+    await daily(page, '02:30');
+    await expect(page.getByTestId('resume-command-unread')).toHaveText(tEn('editor.resumeCommandUnread'));
+    await still(page);
+    await snap(page, 'editor-resume-command-unread', 'The command of Settings cannot be read: no placeholder, a warning under the field', page1());
+  });
+
   test('errors (English and Vietnamese), no repo chosen, saving', async ({ page }) => {
     test.setTimeout(180_000);
     await ctx.world(page);
@@ -448,3 +461,31 @@ test.describe('phone editor against the preview', () => {
     await snap(page, 'phone-form-errors', 'An error at each field on the phone', phone());
   });
 });
+
+for (const [size, prefix, width] of [['the phone', 'phone', 390], ['the narrowest phone (320 px)', 'narrow', 320]] as const) {
+  test.describe(`the editor in test mode on ${size} against the preview (castraferrum#572)`, () => {
+    test.describe.configure({ mode: 'serial' });
+    test.use({ ...PHONE_VIEW, viewport: { width, height: 844 } });
+    const ctx = useServer();
+
+    test('three executors, dates with their year, no time limit, in English and Vietnamese', async ({ page }) => {
+      test.setTimeout(180_000);
+      await ctx.world(page);
+      await page.goto(`${ctx.sp.baseUrl}/loops/new`);
+      for (const [lang, id] of [['en', `${prefix}-form-executors`], ['vi', `${prefix}-vi-form-executors`]] as const) {
+        await setLang(page, lang);
+        await openNew(page, ctx.sp.baseUrl);
+        await expect(page.getByTestId('f-executor-command')).toBeVisible();
+        await sample(page);
+        await page.getByTestId('sched-kind').selectOption('monthly');
+        await fill(page, 'sched-day', '31');
+        await fill(page, 'sched-time', '09:00');
+        await expect(page.getByTestId('sched-next').locator('li').last()).toContainText('31/05/2027');
+        await still(page);
+        // Typing leaves a long prompt at its end; the preview draws it at its start.
+        await page.getByTestId('f-prompt').evaluate((el) => (el.scrollTop = 0));
+        await snap(page, id, `Three executors, dates with their year, no time limit on ${size}`, [regions.navbar(), regions.page()]);
+      }
+    });
+  });
+}

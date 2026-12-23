@@ -2,7 +2,7 @@
 
 Each table row below is one state of the new preview (`design/ds/preview/`, UI uplift, epic #63). The states are those
 of spec section 5 ([docs/specs/2026-10-21-ui-uplift.md](../../docs/specs/2026-10-21-ui-uplift.md)); a phone state is a
-separate id `phone-<id>` that draws its base state at 390 by 844. Open a state live at
+separate id `phone-<id>` that draws its base state at 390 by 844, and `narrow-<id>` draws at 320 by 844, the narrowest phone. Open a state live at
 `preview/app.html?state=<id>&theme=light|dark`, or every state of a screen side by side at
 [`preview/index.html`](preview/index.html).
 
@@ -132,6 +132,10 @@ separate id `phone-<id>` that draws its base state at 390 by 844. Open a state l
 | `run-open-terminal` | An ended run: the resume command with Open in terminal and Copy command | - |
 | `phone-run-open-terminal` | `run-open-terminal` on the phone: the two buttons one under the other, full width | - |
 | `run-open-terminal-opened` | Toast after Open in terminal: the app and the computer it opened on | - |
+| `run-open-terminal-loading` | The command of Settings is not read yet: a skeleton in its place, Copy command disabled | - |
+| `phone-run-open-terminal-loading` | `run-open-terminal-loading` on the phone | - |
+| `run-open-terminal-unread` | The command of Settings cannot be read: the standard command, and a warning that says so | - |
+| `phone-run-open-terminal-unread` | `run-open-terminal-unread` on the phone | - |
 | `run-open-terminal-failed` | Error toast when the terminal did not start (`notFound`): the reason and the fix. The design-system page shows the toast of every reason | - |
 
 ## Editor (`form`, routes `/loops/new`, `/loops/:id/edit`)
@@ -163,6 +167,11 @@ separate id `phone-<id>` that draws its base state at 390 by 844. Open a state l
 | `form-edit-claude` | Haiku, low, 600 seconds | - |
 | `form-exec-mock` | Test mode: the Mock executor | - |
 | `editor-resume-command` | The Agent group with the optional Resume command: empty, the default of Settings as its placeholder | - |
+| `editor-resume-command-unread` | The command of Settings cannot be read: no placeholder, a warning under the field | - |
+| `phone-form-executors` | Test mode with three executors, Claude chosen; next runs with their year; no time limit (phone only) | - |
+| `phone-vi-form-executors` | `phone-form-executors` in Vietnamese: the empty time limit and the time to each run move to their own line | - |
+| `narrow-form-executors` | `phone-form-executors` on the narrowest phone (320 px): the third executor on a second line | - |
+| `narrow-vi-form-executors` | `narrow-form-executors` in Vietnamese | - |
 | `vi-form-errors` | `form-errors` in Vietnamese | - |
 
 ## Repos page (`repos`, route `/repos`)
@@ -199,6 +208,12 @@ separate id `phone-<id>` that draws its base state at 390 by 844. Open a state l
 | `phone-settings-terminal` | `settings-terminal` on the phone | - |
 | `settings-terminal-custom` | The app is Custom: the Launcher field with `{cwd}` and `{command}` | - |
 | `settings-terminal-err` | A command without `{sessionId}`: the error under the field in place of the sample line, Save disabled | - |
+| `settings-terminal-loading` | The Terminal group while its values are read: placeholder cells under its caption | - |
+| `phone-settings-terminal-loading` | `settings-terminal-loading` on the phone | - |
+| `settings-terminal-failed` | The values of the group cannot be read: one cell with Retry | - |
+| `phone-settings-terminal-failed` | `settings-terminal-failed` on the phone | - |
+| `narrow-settings-terminal` | Settings on the narrowest phone (320 px) with a long terminal app: the app moves under its label, every segment holds its label | - |
+| `narrow-vi-settings-terminal` | `narrow-settings-terminal` in Vietnamese | - |
 
 ## Gate page (`gate`, route `/repos/:id/gate`)
 

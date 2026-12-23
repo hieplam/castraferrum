@@ -343,8 +343,7 @@ Screens put kit components together in `web/features/`. Never add a class that i
 - **Cells.** Times in `.ltable-cell.data`, the last run in `.ltable-cell.result` (`.s-fail`, `.s-ok`). The second line of
   `.ltable-name` is the repo and the agent ("acme-api · Claude opus").
 - **Phone:** not used (cells of the inset list instead). `.toolbar` is a two-column grid: the search field and one
-  trailing `.iconbtn.bordered` (the repo filter) share the first row; the `.seg` takes the second row at full width, its
-  columns at least as wide as their labels. **Desktop:** from 1024px, columns sized by the `--size-col-*` tokens.
+  trailing `.iconbtn.bordered` (the repo filter) share the first row; the `.seg` takes the second row at full width. **Desktop:** from 1024px, columns sized by the `--size-col-*` tokens.
 - **States:** hover, focus.
 - **Wrapper:** `LoopsTable.tsx` of the Loops page (U15), built from kit buttons and pills.
 
@@ -418,7 +417,17 @@ Screens put kit components together in `web/features/`. Never add a class that i
   `.field` the stepper keeps its own width; in a `.cell` it sits at the trailing edge.
 - **Row:** `.fcell.is-row` puts the label at the start and the value (a `select`, an `input`, or a `button.select`,
   right-aligned) and a `.chev` at the end; a `.hint` wraps under the row. The editor uses it for Repeat, At, Time zone,
-  At minute, Day of the month, the time limit and, on the phone, Effort (the value opens the list of five).
+  At minute, Day of the month, the time limit and, on the phone, Effort (the value opens the list of five). A value that does not fit
+  next to its label moves under it as a whole, with its chevron, still at the end of the row; it is never cut in the middle of a letter.
+  Only a value wider than the whole row is cut, with an ellipsis. (The control is as wide as its text, `field-sizing`; a browser that
+  does not know it keeps the value next to the label, with an ellipsis.)
+  The label of a stepper row wraps next to its stepper. A command that is longer than its `.input.is-data` ends with an ellipsis until the field has
+  the focus.
+- **Segments on the phone:** the segments of a `.seg` are equally wide, but never narrower than their label. A longer label takes its room
+  from the others; when the labels do not fit on one line, the last segments go to a second line, each still `--size-touch` tall. On the
+  desktop a `.seg` is as wide as its labels need.
+- **Next runs:** a line of `.next-runs` holds a date and the time to it. Neither breaks inside; without room for both (a date with its year
+  on a phone), the time moves under the date.
 - **Combobox:** `.combo` wraps a select-like button (`button.select`: the text at the start, cut with an ellipsis) and its
   `.menu`, which is as wide as the field; in a `.fcell` it covers the whole row, the card's inner edge to edge, so no text of
   the page shows beside it (castraferrum#188). A `.group` that holds an open combobox menu stops clipping, so the menu is
@@ -557,13 +566,21 @@ Screens put kit components together in `web/features/`. Never add a class that i
   unlike the theme, nothing changes before Save.
 - **Errors.** The error of a field takes the place of its hints, and Save is disabled. A saved app that is gone from the computer
   stays in the list as the chosen one, with a `.hint.is-warn` under its row (`settings.terminal.appGone`).
+- **Loading and failed read (issue 559).** The caption stays. While the values are read, the group is three placeholder cells
+  (`.skeleton.is-line` twice, as in every list) with `aria-busy`. When they cannot be read, it is one `.cell`: a `.hint.is-err`
+  (`settings.terminal.loadFailed`) and Retry (`.btn`), which reads them again; with the database down it shows at once. Values that were
+  read once stay on the page when a later read fails.
 - **Editor.** Resume command is the last row of the Agent group of a Claude loop: optional, empty, with the default of Settings as
-  its placeholder. A text in it shows the sample line or the error, as in Settings. The settings of a loop show it only when it is set.
+  its placeholder. Until that default is read the field has no placeholder; when it cannot be read, a `.hint.is-warn` under the help says so
+  (`editor.resumeCommandUnread`) and the field still works. A text in it shows the sample line or the error, as in Settings. The settings of a loop show it only when it is set.
 - **Run page.** Open in terminal and Copy command share the `.cmd.is-wrap` of the resume command (`.cmd-actions`), only for an ended
   run that has a session. Open in terminal is disabled while its request runs, and one toast gives the result.
+  A loop without its own command shows the one of Settings: until it is read, a `.skeleton.is-line` stands in its place and Copy command is
+  disabled; when it cannot be read, the page shows the standard command with a `.hint.is-warn` (`run.commandUnread`). Open in terminal
+  stays enabled in both: the server reads the command itself.
 - **Do not** offer to open a terminal on the device that shows the page: a browser cannot.
 - **Phone and desktop:** the same rows; the two buttons of the run page stack on the phone.
-- **States:** rest, Custom, error, app gone; opened, failed.
+- **States:** rest, loading, failed read, Custom, error, app gone; opened, failed; on the run page also loading and unread.
 - **Wrapper:** `TerminalGroup.tsx` of the Settings page (OT5), the editor and the loop settings (OT6), `RunView.tsx` (OT7), from the
   kit's fields, cells and buttons.
 
@@ -697,7 +714,8 @@ The state of an active period is the pill in the head of its page (`period.pill.
 - Open in terminal adds these ids: `settings-terminal-app`, `settings-terminal-command`, `settings-terminal-preview`,
   `settings-terminal-launcher`, `settings-terminal-host`, `settings-terminal-save`, `error-settings-terminal-command`,
   `error-settings-terminal-launcher`, `loop-resume-command`, `error-loop-resume-command`, `config-resume-command`,
-  `run-open-terminal`.
+  `run-open-terminal`, `settings-terminal-loading`, `settings-terminal-failed`, `settings-terminal-retry`, `resume-command-unread`,
+  `run-resume-loading`, `run-resume-unread`.
 
 ## How to change the system
 
