@@ -1,6 +1,6 @@
 // Repo API + loops bound to a repo (SPEC-phase-2 section API contract) on the real server (composeServer) + test Postgres.
 // Every result is cross-checked with a SELECT straight on the DB - a route returning hard-coded JSON without writing the DB goes red at once.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import type pg from 'pg';
@@ -28,7 +28,7 @@ async function call(method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payl
   return { status: res.statusCode, body: (res.body ? res.json() : null) as Json };
 }
 const rows = async (sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows;
-const tmpDir = () => mkdtempSync(join(tmpdir(), 'lc23-api-'));
+const tmpDir = () => realpathSync.native(mkdtempSync(join(tmpdir(), 'lc23-api-'))); // the console stores the real path; on macOS the temporary folder is a link
 const MISSING = '00000000-0000-4000-8000-000000000000';
 const issues = (b: Json) => (b.error.details.issues as { field: string; code: string }[]).map((i) => `${i.field}:${i.code}`);
 

@@ -1,6 +1,6 @@
 // Test kit for the API tests (tests/api): a real server from composeServer (the exact wiring of main.ts) on the test Postgres, test mode,
 // fast ticks; plus its own pool to cross-check with SELECT and an SSE reader that waits on events (no hard sleeps).
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, realpathSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -49,8 +49,8 @@ export function testPool(): pg.Pool {
   return pool;
 }
 
-/** Temp folder used as the default repo of the API tests (phase 2: a loop must be attached to a repo). */
-export const TEST_REPO_DIR = mkdtempSync(join(tmpdir(), 'lc-api-repo-'));
+/** Temp folder used as the default repo of the API tests (phase 2: a loop must be attached to a repo). The real path, as the console stores it. */
+export const TEST_REPO_DIR = realpathSync.native(mkdtempSync(join(tmpdir(), 'lc-api-repo-')));
 let currentRepoId = '';
 
 /**
