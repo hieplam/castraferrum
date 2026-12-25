@@ -46,7 +46,7 @@ export function cluster(fingerprint: string, cause: string, runIds: string[], ch
     lastAt: '2026-10-07T03:00:00.000Z',
     repo: 'hieplam/tribe',
     fingerprint,
-    ...(check ? { check: { kind: 'test', name: check, replay: `npx vitest run ${check}` } } : {}),
+    ...(check ? { check: { kind: 'test', name: check, replay: `bun --bun vitest run ${check}` } } : {}),
   };
 }
 

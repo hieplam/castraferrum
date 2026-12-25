@@ -68,8 +68,7 @@ beforeEach(async () => {
 });
 
 function run(script: string, args: string[], env: Record<string, string> = {}) {
-  const prefix = script === 'process-review.mjs' ? ['--import', 'tsx'] : [];
-  const r = spawnSync(process.execPath, [...prefix, join(root, 'scripts', script), ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } });
+  const r = spawnSync(process.execPath, [join(root, 'scripts', script), ...args], { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } });
   expect(r.stderr).toBe('');
   expect(r.status).toBe(0);
   return r.stdout;

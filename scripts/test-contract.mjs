@@ -1,4 +1,4 @@
-// npm run test:contract: runs the Vitest project `contract`, then prints the number of cases per side:
+// bun run test:contract: runs the Vitest project `contract`, then prints the number of cases per side:
 //   memory: N passed · postgres: N passed
 //   executor contract — mock: M passed · claude (fake query): M passed [· claude (real): M passed]
 // tests/contract/repositories.contract.ts runs on both the in-memory fake (memory.test.ts) and Postgres
@@ -70,7 +70,7 @@ export function summarize(report, { sides = SIDES, requireAll = false } = {}) {
   }
   const problems = [];
   if (total === 0) problems.push('no contract cases');
-  // Filtering by file (e.g. `npm run test:contract -- executor`) can drop the repository suite entirely, and then
+  // Filtering by file (e.g. `bun run test:contract executor`) can drop the repository suite entirely, and then
   // neither side is demanded; if one side has cases, the other must have them too.
   const reposAbsent = total > 0 && sides.every((s) => by[s].titles.size === 0);
   if (!reposAbsent || requireAll) {

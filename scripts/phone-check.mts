@@ -1,6 +1,6 @@
-// npm run phone:check [-- --max k]
+// bun run phone:check [--max k]
 // Does any screen scroll sideways on a phone or a tablet? (UI uplift, task U0.) Starts its own test-mode server
-// (tests/support/server-process.ts, needs `npm run build` first: the server serves dist/web), seeds one repo and two loops
+// (tests/support/server-process.ts, needs `bun run build` first: the server serves dist/web), seeds one repo and two loops
 // through the API (one running on the Mock executor with a finished run, one stopped), then opens six screens in Chromium
 // at 390x844 and 768x1024 (isMobile, hasTouch). On each screen it measures the `scrollWidth` of the document against the
 // viewport width, plus any visible element whose right edge passes the viewport and whose nearest scrolling ancestor is the document.
@@ -93,7 +93,7 @@ async function seed(sp: ServerProcess): Promise<Record<string, string>> {
 
 async function main(): Promise<void> {
   const { values } = parseArgs({ options: { max: { type: 'string' } } });
-  if (!existsSync(join(ROOT, 'dist', 'web', 'index.html'))) throw new Error('dist/web is missing: run `npm run build` first');
+  if (!existsSync(join(ROOT, 'dist', 'web', 'index.html'))) throw new Error('dist/web is missing: run `bun run build` first');
   const sp = await ServerProcess.launch();
   const browser = await chromium.launch();
   let bad = 0;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Baseline of each ratchet of the goal-driven loop (epic 217, task F0).
-//   node scripts/metrics/baseline.mjs --metric <name>
-//   node scripts/metrics/baseline.mjs --all [--check] [--now <ISO>] [--projects-dir <dir>]
+//   bun scripts/metrics/baseline.mjs --metric <name>
+//   bun scripts/metrics/baseline.mjs --all [--check] [--now <ISO>] [--projects-dir <dir>]
 // A line is `<name> <value> <unit> <source>`. The tool reads the real database read-only and prints no loop name,
 // prompt or summary (decision 14 of the spec): it selects only ids, times, statuses, the error head and the session id.
 import { spawnSync } from 'node:child_process';

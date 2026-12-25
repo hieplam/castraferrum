@@ -1,5 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
 import type { CommandRequest, CommandResult, CommandRunner } from '../../ports/command-runner';
+import { spawnErrorText } from './spawn-error';
 
 const DEFAULT_MAX_BYTES = 1024 * 1024;
 /** After the kill, the result is returned at most this long later, also when no `close` event comes. */
@@ -86,14 +87,14 @@ export class NodeCommandRunner implements CommandRunner {
           stdio: ['ignore', 'pipe', 'pipe'],
         });
       } catch (e) {
-        error = e instanceof Error ? e.message : String(e);
+        error = spawnErrorText(e);
         finish(null);
         return;
       }
       child.stdout?.on('data', (c: Buffer) => out.push(c));
       child.stderr?.on('data', (c: Buffer) => err.push(c));
       child.on('error', (e) => {
-        error = e.message;
+        error = spawnErrorText(e);
         finish(null);
       });
       // `close` waits for the streams, which a surviving grandchild can hold open. `exit` only reports the exit code.

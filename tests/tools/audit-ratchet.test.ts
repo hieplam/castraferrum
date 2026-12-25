@@ -4,14 +4,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { checkAudit } from '../../scripts/audit-ratchet.mjs';
+import { checkAudit, readReport } from '../../scripts/audit-ratchet.mjs';
 import { compareRatchets } from '../../scripts/ratchets.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../../scripts/audit-ratchet.mjs', import.meta.url));
 const read = (path: string) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
 const limits = { maxCritical: 0, maxHigh: 0 };
-// The part of `npm audit --json` that the ratchet reads.
-const report = (critical: number, high: number, moderate = 0) => ({ metadata: { vulnerabilities: { info: 0, low: 0, moderate, high, critical } } });
+// The shape of `bun audit --json`: the advisories of each package. A clean report is `{}`.
+const report = (critical: number, high: number, moderate = 0) => {
+  const found = Object.entries({ critical, high, moderate }).filter(([, n]) => n > 0);
+  return Object.fromEntries(found.map(([severity, n]) => [`${severity}-package`, Array.from({ length: n }, (_, id) => ({ id, severity }))]));
+};
 
 /** Runs the script on a saved report, so the test reaches no registry. */
 function run(saved: unknown) {
@@ -36,10 +39,24 @@ describe('audit ratchet', () => {
     expect(r.lines).toContain('audit moderate: 1 (max 0)');
   });
 
-  it('a report without counts fails, so an unreachable registry never passes', () => {
-    const r = checkAudit(limits, { error: { summary: 'request to the registry failed' } });
-    expect(r.ok).toBe(false);
-    expect(r.lines.join()).toContain('request to the registry failed');
+  it('an unreachable registry never passes', () => {
+    // The literal output of Bun 1.5.0 with a registry that refuses the connection: nothing on stdout, exit 1.
+    const stderr = 'error: POST http://127.0.0.1:9/-/npm/v1/security/advisories/bulk - ConnectionRefused';
+    for (const stdout of ['', '{}']) {
+      const r = checkAudit(limits, readReport({ status: 1, stdout, stderr }));
+      expect(r.ok).toBe(false);
+      expect(r.lines.join()).toContain('ConnectionRefused');
+    }
+  });
+
+  it('a run that found something exits 1 and still counts; a clean run is an empty object', () => {
+    expect(checkAudit(limits, readReport({ status: 1, stdout: JSON.stringify(report(0, 3)), stderr: '' })).lines).toContain('audit high: 3 (max 0)');
+    expect(checkAudit(limits, readReport({ status: 0, stdout: '{}', stderr: '' })).ok).toBe(true);
+  });
+
+  it('a severity that the ratchet does not know, or another shape, fails', () => {
+    expect(checkAudit(limits, { x: [{ severity: 'severe' }] }).ok).toBe(false);
+    for (const other of [null, [], 'text', { x: {} }]) expect(checkAudit(limits, other).ok).toBe(false);
   });
 
   it('the command exits 1 above the limit and 0 at it', () => {
@@ -57,7 +74,7 @@ describe('audit ratchet', () => {
     expect(compareRatchets(config, { ...config, audit: { ...config.audit, maxHigh: 1 } }).join()).toContain('audit.maxHigh');
     expect(compareRatchets(config, { ...config, audit: { ...config.audit, maxModerate: 1 } }).join()).toContain('audit.maxModerate');
     expect(compareRatchets(config, { ...config, audit: undefined }).join()).toContain('audit');
-    expect(JSON.parse(read('package.json')).scripts['audit:ratchet']).toBe('node scripts/audit-ratchet.mjs');
-    expect(read('.github/workflows/ci.yml')).toContain('run: npm run audit:ratchet');
+    expect(JSON.parse(read('package.json')).scripts['audit:ratchet']).toBe('bun scripts/audit-ratchet.mjs');
+    expect(read('.github/workflows/ci.yml')).toContain('run: bun run audit:ratchet');
   });
 });

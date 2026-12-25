@@ -1,0 +1,18 @@
+# Settings of Bun for this repository. tests/tools/bun-config.test.ts proves each one.
+
+# Bun reads .env by itself and expands each $ in it, so a password that holds a $ would change. The console reads .env itself
+# (server/config.ts), as text.
+env = false
+
+# Never add `[run] bun = true`: it puts a `node` that is Bun on the PATH of `bun start`, and the console gives its PATH to the
+# agents and the commands of every other repository. A script of package.json that needs a tool on Bun says `bun --bun <tool>`.
+
+[install]
+# The versions in package.json are pinned.
+exact = true
+# Without this, Bun downloads a package that is missing from node_modules while a script runs, in the newest version.
+auto = "disable"
+
+[test]
+# `bun test` is the test runner of Bun, not the tests of this repository (Vitest): stop with the right command.
+preload = ["./scripts/no-bun-test.mjs"]

@@ -2,7 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 import { databaseUrl, loadDotEnv, readPort } from './server/config.ts';
 import { webkitEnv } from './scripts/install-webkit.mjs';
 import { useTestTemp } from './tests/support/test-temp.ts';
+import { requireBun } from './tests/support/require-bun.ts';
 
+requireBun('bun --bun playwright');
 loadDotEnv();
 const tempEnv = useTestTemp();
 const webkitLaunch = { env: webkitEnv(process.env) as Record<string, string> };
@@ -25,14 +27,14 @@ export default defineConfig({
     // The acceptance journey (task U27, G9) in WebKit as an iPhone 13, through the machine's LAN address (a relay on 0.0.0.0).
     { name: 'iphone-lan', testDir: 'tests/e2e', testMatch: ['**/acceptance.iphone.spec.ts'], use: { ...devices['iPhone 13'], launchOptions: webkitLaunch } },
     // screenshots of the real app next to the approved preview, drawn in the same run, + pixel diff (tests/visual/ds/); written to reports/compare/ds/ or
-    // design/compare/ds/ (npm run design:compare)
+    // design/compare/ds/ (bun run design:compare)
     // The flag acts on Linux only. The default there (full) rounds the width of each glyph, so text wraps at other words than on Windows, where
     // the owner approved the preview; with slight, each glyph has the same place on both (issue 540). scripts/design-shots.mjs uses it too.
     { name: 'visual', testDir: 'tests/visual', testMatch: '*.visual.ts', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--font-render-hinting=slight'] } } },
   ],
   webServer: {
     // The real build (dist/web) + Fastify + Postgres DB loops_test, in test mode.
-    command: 'node --import tsx server/main.ts',
+    command: 'bun server/main.ts',
     url: `http://127.0.0.1:${port}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,

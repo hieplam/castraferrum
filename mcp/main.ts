@@ -1,8 +1,8 @@
-// The MCP server of the console as a process (ADR 0008): `node scripts/mcp.mjs`.
+// The MCP server of the console as a process (ADR 0008): `bun scripts/mcp.mjs`.
 //
-//   node scripts/mcp.mjs                       stdio: an MCP client starts it in the folder of another repository. It reads protocol
+//   bun scripts/mcp.mjs                       stdio: an MCP client starts it in the folder of another repository. It reads protocol
 //                                              lines on stdin and writes them on stdout; anything for a person goes to stderr.
-//   node scripts/mcp.mjs --http [--port=7075]  HTTP: one process for every session, on 127.0.0.1. The address names the repository:
+//   bun scripts/mcp.mjs --http [--port=7075]  HTTP: one process for every session, on 127.0.0.1. The address names the repository:
 //                                              http://127.0.0.1:7075/mcp?repo=<absolute path>. The console starts the same listener
 //                                              itself with --mcp-port.
 //
@@ -22,7 +22,7 @@ import { repoRoot } from './repo-root';
 import { serverFactory } from './serve';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const USAGE = 'Usage: node scripts/mcp.mjs [--http [--port=<0-65535>]]';
+const USAGE = 'Usage: bun scripts/mcp.mjs [--http [--port=<0-65535>]]';
 
 function fail(message: string): never {
   console.error(`${message}\n${USAGE}`);

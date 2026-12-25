@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { formatReport, modelRun, runModelCommand } from '../../scripts/process-review/model-run.mjs';
 
@@ -15,7 +15,7 @@ const harness = join(root, 'tests', 'support', 'model-run-harness.mjs');
 const eventsFile = join(root, 'tests', 'fixtures', 'process-review', 'events.json');
 const groupsFile = join(root, 'tests', 'tools', 'fixtures', 'process-first-pass', 'groups.json');
 const RULE_IDS = ['usage-limit', 'smart-app-control'];
-const CHECK = { kind: 'test', name: 'x.test.ts', replay: 'npx vitest run x.test.ts' };
+const CHECK = { kind: 'test', name: 'x.test.ts', replay: 'bun --bun vitest run x.test.ts' };
 const MARKER = 'markerwordxyz';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -38,7 +38,7 @@ beforeAll(() => {
   firstPassFile = join(dir, 'first-pass.json');
   const r = spawnSync(
     process.execPath,
-    ['--import', 'tsx', script, 'first-pass', '--events', eventsFile, '--repo', 'hieplam/tribe', '--from', '2026-10-19T00:00:00Z', '--to', '2026-10-23T00:00:00Z', '--out', firstPassFile],
+    [script, 'first-pass', '--events', eventsFile, '--repo', 'hieplam/tribe', '--from', '2026-10-19T00:00:00Z', '--to', '2026-10-23T00:00:00Z', '--out', firstPassFile],
     { cwd: root, encoding: 'utf8' },
   );
   expect(r.status).toBe(0);
@@ -64,7 +64,7 @@ const reply = (...clusters: Json[]) => JSON.stringify({ clusters });
 function harnessRun(dir: string, job: Json) {
   const jobFile = join(dir, 'job.json');
   writeFileSync(jobFile, JSON.stringify(job));
-  const r = spawnSync(process.execPath, ['--import', pathToFileURL(join(root, 'node_modules', 'tsx', 'dist', 'loader.mjs')).href, harness, jobFile], {
+  const r = spawnSync(process.execPath, [harness, jobFile], {
     cwd: dir,
     encoding: 'utf8',
     env: { ...process.env, TEMP: dir, TMP: dir, TMPDIR: dir },
@@ -221,7 +221,7 @@ describe('model-run', () => {
     expect(printed).toContain('real-model verdict: pass');
 
     const reviewFile = join(dir, 'review.json');
-    const r = spawnSync(process.execPath, ['--import', 'tsx', script, 'assemble', '--first-pass', firstPassFile, '--groups', out, '--out', reviewFile], { cwd: root, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [script, 'assemble', '--first-pass', firstPassFile, '--groups', out, '--out', reviewFile], { cwd: root, encoding: 'utf8' });
     expect(r.stderr).toBe('');
     expect(r.status).toBe(0);
     expect(JSON.parse(readFileSync(reviewFile, 'utf8')).clusters).toHaveLength(4);
@@ -233,7 +233,7 @@ describe('model-run', () => {
   });
 
   it('exits 2 with the usage on --real with --record, also with --show-causes', () => {
-    const r = spawnSync(process.execPath, ['--import', 'tsx', script, 'model-run', '--real', '--show-causes', '--record', join(tmpdir(), 'never-written.json')], { cwd: root, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [script, 'model-run', '--real', '--show-causes', '--record', join(tmpdir(), 'never-written.json')], { cwd: root, encoding: 'utf8' });
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('usage:');
     expect(r.stderr).toContain('--show-causes');

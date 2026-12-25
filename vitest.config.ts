@@ -1,7 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import { loadDotEnv } from './server/config.ts';
 import { useTestTemp } from './tests/support/test-temp.ts';
+import { requireBun } from './tests/support/require-bun.ts';
 
+requireBun('bun --bun vitest');
 loadDotEnv();
 useTestTemp();
 const dbSetup = ['tests/support/db-global-setup.ts'];

@@ -17,14 +17,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
+          bun-version-file: package.json
       - name: History and coupling
-        run: node scripts/lang-scan.mjs --history --coupling
+        run: bun scripts/lang-scan.mjs --history --coupling
       - name: Pull request title, body and branch
         if: github.event_name == 'pull_request'
-        run: node scripts/lang-scan.mjs --pr-event "$GITHUB_EVENT_PATH"
+        run: bun scripts/lang-scan.mjs --pr-event "$GITHUB_EVENT_PATH"
 
   checks:
     runs-on: ubuntu-latest
@@ -52,30 +52,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
+          bun-version-file: package.json
+      - run: bun ci
       - name: Create the test database
         run: psql -h 127.0.0.1 -p "$LOOPS_PG_PORT" -U loops -d loops -f pg-init/01-loops-test.sql
-      - run: npm run typecheck
-      - run: npm run arch
+      - run: bun run typecheck
+      - run: bun run arch
       - name: Ratchets
-        run: npm run ratchets ${{ github.event_name == 'pull_request' && '-- --base origin/main' || '' }}
+        run: bun run ratchets ${{ github.event_name == 'pull_request' && '--base origin/main' || '' }}
       - name: Rule lint
-        run: npm run rule-lint ${{ github.event_name == 'pull_request' && '-- --base origin/main' || '' }}
-      - run: npm run test:unit
-      - run: npm run build
-      - run: npm run test:contract
+        run: bun run rule-lint ${{ github.event_name == 'pull_request' && '--base origin/main' || '' }}
+      - run: bun run test:unit
+      - run: bun run build
+      - run: bun run test:contract
 
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
+          bun-version-file: package.json
       - name: Critical, high and moderate vulnerabilities
-        run: npm run audit:ratchet
+        run: bun run audit:ratchet

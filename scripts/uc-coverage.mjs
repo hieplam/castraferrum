@@ -1,4 +1,4 @@
-// npm run uc-coverage [-- --min k]: the ratchet of this project (docs/ARCHITECTURE.md, "Testing").
+// bun run uc-coverage [--min k]: the ratchet of this project (docs/ARCHITECTURE.md, "Testing").
 // Counts the UC-xx of the spec that have at least one GREEN e2e test tagged @UC-xx, read from the Playwright JSON
 // report (playwright.config.ts writes reports/e2e.json). Skipped, red and flaky tests do not count.
 // Prints "UCs with a green e2e: k/N" + the list of missing ones; with --min k it exits 1 when below the floor k.
@@ -64,7 +64,7 @@ export function main(argv, log = console.log, error = console.error) {
   }
   const reportPath = values.report ?? DEFAULT_REPORT;
   if (!existsSync(reportPath)) {
-    error(`No e2e report yet (${reportPath}); run npm run test:e2e first`);
+    error(`No e2e report yet (${reportPath}); run bun run test:e2e first`);
     return 2;
   }
   const { covered, missing, unknown } = coverage(ucIds, greenUcIds(JSON.parse(readFileSync(reportPath, 'utf8'))));

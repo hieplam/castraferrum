@@ -1,11 +1,11 @@
-// node scripts/rule-lint.mjs [--root <dir>] [--base <git-ref> | --base-file <file>] [--count] [--write-baseline]
+// bun scripts/rule-lint.mjs [--root <dir>] [--base <git-ref> | --base-file <file>] [--count] [--write-baseline]
 // Goal G16 of the goal-driven loop: a new rule line in a rule file must link to the check that enforces it.
 //
 // Rule files are the `files` of <root>/scripts/rule-lint-baseline.json (default CLAUDE.md and CONTRIBUTING.md).
 // A block is a list item or a paragraph, its lines joined by a space. Headings, table rows and fenced code are no block.
 // A rule line is a block that holds one of the words in RULE_WORDS. It has a check when it holds:
 //   - an existing path under scripts/, tests/, .githooks/ or .github/, or
-//   - `npm run <x>` where <x> is a script of <root>/package.json, or
+//   - `bun run <x>` where <x> is a script of <root>/package.json, or
 //   - `No machine check:` followed by at least 4 words (an honest statement that no machine can check the rule).
 // The baseline lists the rule lines that have no check today: {"v":1,"files":[],"unchecked":[{"file","id","preview"}]}.
 // Failures (exit 1):
@@ -65,7 +65,7 @@ export function hasCheck(block, root, scripts) {
     const path = m[0].replace(/[.,;:)]+$/, '').replace(/\/$/, '');
     if (path.includes('/') && existsSync(join(root, path))) return true;
   }
-  for (const m of block.matchAll(/\bnpm run ([\w:.-]+)/g)) if (scripts.has(m[1])) return true;
+  for (const m of block.matchAll(/\bbun run ([\w:.-]+)/g)) if (scripts.has(m[1])) return true;
   const none = block.match(/No machine check:\s*(.*)$/);
   return !!none && none[1].split(/\s+/).filter(Boolean).length >= 4;
 }

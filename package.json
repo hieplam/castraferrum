@@ -4,41 +4,50 @@
   "version": "0.18.2",
   "type": "module",
   "description": "Castraferrum: a local web UI that runs and watches agent loops",
+  "packageManager": "bun@1.5.0",
   "engines": {
-    "node": ">=24.0.0"
+    "bun": ">=1.5.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "bun",
+      "version": ">=1.5.0",
+      "onFail": "error"
+    }
   },
   "scripts": {
-    "postinstall": "playwright install chromium && node scripts/install-webkit.mjs",
+    "postinstall": "bun --bun playwright install chromium && bun scripts/install-webkit.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
-    "dev": "node scripts/dev.mjs",
-    "start": "node --import tsx server/main.ts",
-    "mcp": "node scripts/mcp.mjs",
-    "build": "vite build",
-    "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
-    "arch": "node scripts/arch-check.mjs",
-    "test": "vitest run",
-    "test:unit": "vitest run --project unit",
-    "test:contract": "node scripts/test-contract.mjs",
-    "test:api": "vitest run --project api",
-    "api-smoke": "node scripts/api-smoke.mjs",
-    "local-name:check": "node scripts/local-name-check.mjs",
-    "tunnel:check": "node scripts/tunnel-check.mjs",
-    "test:e2e": "node scripts/install-webkit.mjs --check && playwright test",
-    "uc-coverage": "node scripts/uc-coverage.mjs",
-    "bench:transcript": "node --import tsx scripts/bench-transcript.mjs",
-    "design:shots": "node scripts/design-shots.mjs",
-    "design:states": "node scripts/design-states.mjs",
-    "design:compare": "node scripts/design-compare.mjs",
-    "design:tokens": "node scripts/design-tokens.mjs",
-    "design:lint": "node scripts/design-lint.mjs",
-    "design:fit": "node scripts/design-fit.mjs",
-    "design:card": "node scripts/design-card.mjs",
-    "ratchets": "node scripts/ratchets.mjs",
-    "audit:ratchet": "node scripts/audit-ratchet.mjs",
-    "rule-lint": "node scripts/rule-lint.mjs",
-    "phone:check": "node --import tsx scripts/phone-check.mts",
-    "db:generate": "drizzle-kit generate",
-    "verify": "npm run design:states && npm run typecheck && node scripts/lang-scan.mjs --check-baseline && npm run arch && npm run ratchets -- --base main && npm run design:fit && npm run rule-lint -- --base main && npm run test:unit && npm run test:contract && npm run test:api && npm run api-smoke && npm run build && npm run test:e2e && npm run phone:check -- --max 0 && npm run uc-coverage -- --min 43"
+    "dev": "bun scripts/dev.mjs",
+    "start": "bun server/main.ts",
+    "mcp": "bun scripts/mcp.mjs",
+    "build": "bun --bun vite build",
+    "typecheck": "bun --bun tsc -p tsconfig.json && bun --bun tsc -p web/tsconfig.json",
+    "arch": "bun scripts/arch-check.mjs",
+    "test": "bun --bun vitest run",
+    "test:unit": "bun --bun vitest run --project unit",
+    "test:contract": "bun scripts/test-contract.mjs",
+    "test:api": "bun --bun vitest run --project api",
+    "api-smoke": "bun scripts/api-smoke.mjs",
+    "local-name:check": "bun scripts/local-name-check.mjs",
+    "tunnel:check": "bun scripts/tunnel-check.mjs",
+    "test:e2e": "bun scripts/install-webkit.mjs --check && bun --bun playwright test",
+    "uc-coverage": "bun scripts/uc-coverage.mjs",
+    "bench:transcript": "bun scripts/bench-transcript.mjs",
+    "bench:toolchain": "bun scripts/bench-toolchain.mjs",
+    "design:shots": "bun scripts/design-shots.mjs",
+    "design:states": "bun scripts/design-states.mjs",
+    "design:compare": "bun scripts/design-compare.mjs",
+    "design:tokens": "bun scripts/design-tokens.mjs",
+    "design:lint": "bun scripts/design-lint.mjs",
+    "design:fit": "bun scripts/design-fit.mjs",
+    "design:card": "bun scripts/design-card.mjs",
+    "ratchets": "bun scripts/ratchets.mjs",
+    "audit:ratchet": "bun scripts/audit-ratchet.mjs",
+    "rule-lint": "bun scripts/rule-lint.mjs",
+    "phone:check": "bun scripts/phone-check.mts",
+    "db:generate": "bun --bun drizzle-kit generate",
+    "verify": "bun run design:states && bun run typecheck && bun scripts/lang-scan.mjs --check-baseline && bun run arch && bun run ratchets --base main && bun run design:fit && bun run rule-lint --base main && bun run test:unit && bun run test:contract && bun run test:api && bun run api-smoke && bun run build && bun run test:e2e && bun run phone:check --max 0 && bun run uc-coverage --min 43"
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.330",
@@ -55,7 +64,6 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "8.5.1",
-    "tsx": "4.23.15",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -80,7 +88,5 @@
       "esbuild": "0.25.12"
     }
   },
-  "allowScripts": {
-    "esbuild": false
-  }
+  "trustedDependencies": []
 }

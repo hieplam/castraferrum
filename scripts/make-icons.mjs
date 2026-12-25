@@ -1,4 +1,4 @@
-// node scripts/make-icons.mjs - renders the home screen icons of the console (UI uplift, task U24; spec 4.9) from
+// bun scripts/make-icons.mjs - renders the home screen icons of the console (UI uplift, task U24; spec 4.9) from
 // web/public/icon.svg, the brand mark (the teal bar of the top bar) on the paper background: apple-touch-icon.png (180 px,
 // iOS rounds the corners itself), icon-192.png and icon-512.png (the web app manifest). Draws the SVG full size in Playwright's
 // Chromium and shoots it at each size. The PNGs are committed; run this again only when icon.svg changes.

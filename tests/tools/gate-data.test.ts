@@ -24,7 +24,7 @@ const IMPORT = /(?:\bfrom|\bimport|\brequire)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/
 /** Product code is exercised by `verify` itself, so it is not part of the bar and the guard does not cover it (spec 2.9, amendment of issue 251). */
 const PRODUCT = /^(server|shared|web)\//;
 
-/** The lifecycle scripts that `npm ci` runs, with the one text of each that has no script file. Any other text is read as a command line. */
+/** The lifecycle scripts that `bun ci` runs, with the one text of each that has no script file. Any other text is read as a command line. */
 const LIFECYCLE: Record<string, string | undefined> = {
   preinstall: undefined,
   install: undefined,
@@ -35,7 +35,7 @@ const LIFECYCLE: Record<string, string | undefined> = {
   postprepare: undefined,
 };
 
-/** The config file that each tool of `verify` reads. `.npmrc` changes how `npm run` itself works. */
+/** The config file that each tool of `verify` reads. `.npmrc` changes how `bun run` itself works. */
 const TOOL_CONFIGS = ['vite.config.ts', 'tsconfig.json', 'vitest.config.ts', 'playwright.config.ts', '.npmrc'];
 
 interface Tree {
@@ -72,7 +72,7 @@ function isDirectory(path: string): boolean {
   }
 }
 
-/** The script files that `npm ci` runs through its lifecycle scripts. Throws on a command that it does not know. */
+/** The script files that `bun ci` runs through its lifecycle scripts. Throws on a command that it does not know. */
 function lifecycleFiles(scripts: Record<string, string>): string[] {
   return Object.entries(LIFECYCLE).flatMap(([name, noFile]) => {
     if (!Object.hasOwn(scripts, name) || scripts[name] === noFile) return [];
@@ -80,7 +80,7 @@ function lifecycleFiles(scripts: Record<string, string>): string[] {
   });
 }
 
-/** The entry files of the bar: what `verify` and `npm ci` run, and the config of each tool that `verify` calls. */
+/** The entry files of the bar: what `verify` and `bun ci` run, and the config of each tool that `verify` calls. */
 function barEntries(scriptMap: Record<string, string>, tree: Tree = diskTree): string[] {
   return [...verifyEntryFiles(scriptMap), ...lifecycleFiles(scriptMap), ...TOOL_CONFIGS.filter((file) => tree.isFile(file))];
 }
@@ -103,10 +103,10 @@ describe('goals data files', () => {
     const files = readdirSync(`${root}/goals/verify`).filter((name) => name.endsWith('.json'));
     expect(files.length).toBeGreaterThan(0);
     for (const name of files) expect(parseVerifyFile(read(`goals/verify/${name}`)).v).toBe(1);
-    expect(gate.verify).toEqual(['npm run verify']);
+    expect(gate.verify).toEqual(['bun run verify']);
   });
 
-  it('every file that npm run verify and npm ci reach, and every file that these import, is guarded', () => {
+  it('every file that bun run verify and bun ci reach, and every file that these import, is guarded', () => {
     const entries = barEntries(scripts);
     expect(entries.length).toBeGreaterThan(5);
     expect(entries).toEqual(expect.arrayContaining(['scripts/install-webkit.mjs', 'scripts/phone-check.mts', 'vite.config.ts']));
@@ -138,22 +138,22 @@ describe('goals data files', () => {
   });
 
   it('a fixture: a new postinstall script file is not guarded', () => {
-    const files = lifecycleFiles({ postinstall: 'node scripts/new-setup.mjs', prepare: 'git config core.hooksPath .githooks || true' });
+    const files = lifecycleFiles({ postinstall: 'bun scripts/new-setup.mjs', prepare: 'git config core.hooksPath .githooks || true' });
     expect(unguarded(files)).toEqual(['scripts/new-setup.mjs']);
   });
 
   it('a fixture: a changed prepare script is read as a command line and throws', () => {
-    expect(() => lifecycleFiles({ prepare: 'git config core.hooksPath .githooks || node scripts/evil.mjs' })).toThrow(/shell syntax|unknown command/);
+    expect(() => lifecycleFiles({ prepare: 'git config core.hooksPath .githooks || bun scripts/evil.mjs' })).toThrow(/shell syntax|unknown command/);
   });
 
-  it('a verify line with node scripts/evil.mjs is not guarded', () => {
-    const files = verifyEntryFiles({ verify: 'npm run a && node scripts/evil.mjs', a: 'node scripts/ratchets.mjs' });
+  it('a verify line with bun scripts/evil.mjs is not guarded', () => {
+    const files = verifyEntryFiles({ verify: 'bun run a && bun scripts/evil.mjs', a: 'bun scripts/ratchets.mjs' });
     expect(files).toEqual(['scripts/ratchets.mjs', 'scripts/evil.mjs']);
     expect(unguarded(files)).toEqual(['scripts/evil.mjs']);
   });
 
   it('a verify line with npx evil throws', () => {
-    expect(() => verifyEntryFiles({ verify: 'npm run a && npx evil', a: 'tsc -p tsconfig.json' })).toThrow(/unknown command/);
+    expect(() => verifyEntryFiles({ verify: 'bun run a && npx evil', a: 'tsc -p tsconfig.json' })).toThrow(/unknown command/);
   });
 });
 

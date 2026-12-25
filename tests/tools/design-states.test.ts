@@ -68,7 +68,7 @@ describe('design-states', () => {
     const dir = fixture(['a'], ['a'], ['a-light.png', 'a-dark.png']);
     const r = checkStates({ designDir: dir, generated: { 'messages.js': 'x', 'schedule.js': 'y' } });
     expect([r.ok, r.errors]).toEqual([1, []]);
-    expect(r.notes.join()).toContain('npm run design:shots');
+    expect(r.notes.join()).toContain('bun run design:shots');
     rmSync(dir, { recursive: true });
   });
 

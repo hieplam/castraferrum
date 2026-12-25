@@ -10,14 +10,16 @@ export function shellArgv(line: string, platform: string): string[] {
 }
 
 const VISUAL_PROJECT = /--project\s+visual(?![\w-])/;
-const BUILD_FIRST = /^\s*npm run build\s*&&/;
+// The gate also runs the lines of other repositories, which may use npm.
+const BUILD_FIRST = /^\s*(?:bun|npm) run build\s*&&/;
+const WHOLE_VERIFY = /\b(?:bun|npm) run verify\b/;
 
 /** Why a `stub.run` line must not run, or `null`. A whole e2e run takes 19 minutes, and a new worktree has no build. */
 export function stubCommandProblem(line: string): string | null {
   if (line.includes('test:e2e')) return 'a stub run must not hold test:e2e';
-  if (line.includes('npm run verify')) return 'a stub run must not hold npm run verify';
+  if (WHOLE_VERIFY.test(line)) return 'a stub run must not hold bun run verify';
   if (/playwright/i.test(line) && !VISUAL_PROJECT.test(line)) return 'a stub run with playwright must use --project visual';
-  if (VISUAL_PROJECT.test(line) && !BUILD_FIRST.test(line)) return 'a stub run with --project visual must start with npm run build &&';
+  if (VISUAL_PROJECT.test(line) && !BUILD_FIRST.test(line)) return 'a stub run with --project visual must start with bun run build &&';
   return null;
 }
 

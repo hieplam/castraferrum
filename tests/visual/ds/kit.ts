@@ -11,7 +11,7 @@
 // of design/ds/preview/shots/ are the record of what the owner approved, and no test reads their pixels. A change of a preview source
 // would move the reference, so every `snap` fails until design/APPROVED.md has the new hash (scripts/design-states.mjs, previewGuard).
 // Output in `<LOOPS_COMPARE_OUT>/ds/` (default reports/compare/ds;
-// `npm run design:compare` writes design/compare/ds/): reference/, shots/, diff/, results/<file>.json, report.json + index.html.
+// `bun run design:compare` writes design/compare/ds/): reference/, shots/, diff/, results/<file>.json, report.json + index.html.
 // Masks are test ids, and only the three of `MASKABLE` are allowed: a difference anywhere else is fixed, never hidden.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -229,7 +229,7 @@ export function writeReport(file: string): void {
 <style>body{font:14px/1.5 system-ui,sans-serif;margin:0;padding:16px 24px;background:#f4f1ea;color:#22201b}h1{font-size:20px}section{margin:24px 0;border-top:1px solid #d9d2c3;padding-top:12px}
 h2{font:600 15px ui-monospace,monospace;margin:0}p{margin:4px 0;color:#6f6858}ul{margin:4px 0 8px;padding-left:18px;font:12px ui-monospace,monospace}li.bad{color:#b42318}li span{color:#a39b89}
 .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}figure{margin:0}figcaption{font:12px ui-monospace,monospace;color:#6f6858;margin-bottom:4px}img{width:100%;border:1px solid #d9d2c3}</style></head>
-<body><h1>Castraferrum — approved new preview · new UI · diff</h1><p>Written by <code>npm run design:compare</code> (<code>tests/visual/ds/</code>). Threshold per region ≤ ${pct(MAX_RATIO)}; worst ${pct(worst)}; ${all.length} image pairs.</p>
+<body><h1>Castraferrum — approved new preview · new UI · diff</h1><p>Written by <code>bun run design:compare</code> (<code>tests/visual/ds/</code>). Threshold per region ≤ ${pct(MAX_RATIO)}; worst ${pct(worst)}; ${all.length} image pairs.</p>
 ${rows}</body></html>\n`,
   );
 }

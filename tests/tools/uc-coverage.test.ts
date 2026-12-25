@@ -87,10 +87,10 @@ describe('uc-coverage', () => {
     it('no report yet → exit 2, says to run e2e first', () => {
       const out: string[] = [];
       expect(main(['--report', join(dir, 'missing.json')], () => {}, (m: string) => out.push(m))).toBe(2);
-      expect(out.join()).toMatch(/npm run test:e2e/);
+      expect(out.join()).toMatch(/bun run test:e2e/);
     });
 
-    it('runs via node scripts/uc-coverage.mjs', () => {
+    it('runs via bun scripts/uc-coverage.mjs', () => {
       const script = fileURLToPath(new URL('../../scripts/uc-coverage.mjs', import.meta.url));
       const res = spawnSync(process.execPath, [script, '--report', reportFile, '--min', '3'], { encoding: 'utf8' });
       expect(res.stdout).toContain('UCs with a green e2e: 2/44');

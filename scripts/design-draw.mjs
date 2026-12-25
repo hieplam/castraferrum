@@ -1,5 +1,5 @@
 // Draws one state of the design preview (design/ds/preview/app.html?state=<id>&theme=<t>) in a browser and shoots it. Two users, so that
-// both see the same picture: `npm run design:shots` (the approved PNG files) and the visual tests (tests/visual/ds/kit.ts), which draw the
+// both see the same picture: `bun run design:shots` (the approved PNG files) and the visual tests (tests/visual/ds/kit.ts), which draw the
 // approved preview in the browser that shoots the app (issue 546). The two generated files of the preview come from `generated`, so the
 // page never reads a stale copy on the disk. The preview loads its fonts from node_modules, so it needs no network.
 import { join } from 'node:path';

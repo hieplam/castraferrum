@@ -14,7 +14,7 @@ flowchart TB
     P[pages] --> F[features] --> D["data (TanStack Query)"] --> AI["api: LoopsApi / LiveEvents interfaces"]
   end
   AI -- "HTTP JSON + SSE" --> H
-  subgraph SRV["Node - one process"]
+  subgraph SRV["Bun - one process"]
     H["http/ - Fastify routes + SSE"] --> S
     T["scheduler/ - 1 second ticker"] --> S
     S["services/ - Loop, Run, Scheduling, Probe, Recovery, Live, Transcript"] --> PO
@@ -37,7 +37,7 @@ This diagram shows the components that take part in one run. Each number on an a
 flowchart TB
   ui["Browser: React UI<br/>web/"]
 
-  subgraph node["Node server, one process on 127.0.0.1:7070"]
+  subgraph node["Bun server, one process on 127.0.0.1:7070"]
     http["HTTP API<br/>server/http/ (Fastify)"]
     ticker["Ticker, runs every 1 second<br/>server/scheduler/"]
     loopsvc["LoopService<br/>Start, Stop, edit"]
@@ -89,7 +89,7 @@ flowchart TB
 
 | Part | Choice | Why |
 |---|---|---|
-| Runtime | Node 24, plain process, no container for the app | The executor must reach the host's repositories and the Claude Code login |
+| Runtime and package manager | Bun, plain process, no container for the app ([ADR 0009](adr/0009-bun-is-the-only-toolchain.md)) | The executor must reach the host's repositories and the Claude Code login; one program installs, runs TypeScript with no build step and starts every command |
 | HTTP | Fastify 5 + TypeScript | `app.inject()` tests routes without a port |
 | Validation and shared types | zod + `fastify-type-provider-zod` | One schema validates requests, encodes responses and types the UI (`shared/contracts`) |
 | Database | PostgreSQL in Docker | Constraints (partial unique indexes, CHECK, a trigger) hold the invariants inside the database |
@@ -104,7 +104,7 @@ flowchart TB
 
 Postgres 18 mounts its volume at `/var/lib/postgresql` (not `/data` as in 17 and below). The test database
 `loops_test` is created by `pg-init/` the first time the volume is initialised. Versions are pinned in
-`package.json` and `package-lock.json`; upgrading is one pull request with `npm run verify` green. Notable pins:
+`package.json` and `bun.lock`; upgrading is one pull request with `bun run verify` green. Notable pins:
 TypeScript stays on 6.x because dependency-cruiser reads `import type` through the TypeScript JS API, which
 TypeScript 7 does not ship.
 
@@ -126,10 +126,10 @@ Inside the service layer the direction is also one way: `LoopService` and `Sched
 `RunService`; `RunService` calls no service. Classes only know each other through the interfaces in
 `contracts.ts`. There are no cycles anywhere.
 
-`npm run arch` enforces the table with dependency-cruiser (mostly as allow-lists, so an unlisted npm package is a
+`bun run arch` enforces the table with dependency-cruiser (mostly as allow-lists, so an unlisted npm package is a
 violation too) plus `no-circular`. A rule that cannot be expressed as an import ("only `web/api/` may touch the
 network") is a text scan in `scripts/arch-lib.mjs`. The folder `tests/arch-fixtures/` mimics the real tree with at
-least one deliberately violating file per rule, each marked with a comment naming the rule; `npm run arch` prints
+least one deliberately violating file per rule, each marked with a comment naming the rule; `bun run arch` prints
 `dependency-cruiser: N violations` (must be 0) and `arch-fixtures: k/k violations caught`, and fails when a
 declared violation is not caught, when an unexpected one appears, or when a rule has no violating file.
 See [ADR 0002](adr/0002-ports-and-adapters.md) for the reasoning.
@@ -568,7 +568,7 @@ Facts measured on Claude Code 2.1.x with Agent SDK 0.3.x that this design depend
 
 ## The MCP server
 
-An agent session in another repository manages the loops of that repository through `node scripts/mcp.mjs`
+An agent session in another repository manages the loops of that repository through `bun scripts/mcp.mjs`
 ([ADR 0008](adr/0008-mcp-server-for-other-repositories.md)). It is a process of its own, started by the MCP client
 (Claude Code) in the folder of that repository, and it reaches the console only over the HTTP API:
 
@@ -593,7 +593,7 @@ flowchart LR
   DELETE). `mcp/serve.ts` keeps one server for each repository that an address names. The listener binds `127.0.0.1` only
   and answers 403 to a Host or an Origin that is not a loopback name. `server/main.ts` starts it after `listen` when
   `--mcp-port` (`LOOPS_MCP_PORT`) is set, prints `MCP: <address>`, gives it the credentials of the console, and closes it
-  first on shutdown; `node scripts/mcp.mjs --http` starts the same listener as a process of its own. It is never on the
+  first on shutdown; `bun scripts/mcp.mjs --http` starts the same listener as a process of its own. It is never on the
   port of the console, so the tunnel and the reverse proxy do not carry it.
 - `tests/api/mcp-server.test.ts` plays the MCP client against a real process and the real server, and holds the exact
   tool list: a step that the console keeps for a person (ratify, the gate, a goal card, the settings) has no tool.
@@ -705,7 +705,7 @@ swap the whole machine.
 
 ## Persistence (PostgreSQL)
 
-Tables (schema in `server/adapters/postgres/schema.ts`; `npm run db:generate` writes SQL to `server/adapters/postgres/migrations/`, which
+Tables (schema in `server/adapters/postgres/schema.ts`; `bun run db:generate` writes SQL to `server/adapters/postgres/migrations/`, which
 is committed and applied at startup):
 
 | Table | Holds | Key constraints |
@@ -791,7 +791,7 @@ as `Open: <url>`. `tests/support/fake-reverse-proxy.mjs` stands in for nginx in 
 
 With `--cloudflare=<token>` (`LOOPS_CLOUDFLARE`; remote-access spec D7 to D11, ADR 0006) the console runs the tunnel
 connector itself. `config.ts` refuses the flag without `--username` and `--password` (exit 2, D8) and turns
-`--cloudflared=<path>` into a command (a path that ends in `.mjs` runs with the current Node binary). `compose.ts` builds a
+`--cloudflared=<path>` into a command (a path that ends in `.mjs` runs with the current Bun). `compose.ts` builds a
 `CloudflaredRunner` (`server/adapters/tunnel/`) and gives its state to `DefaultHealthService`; without the flag the state is
 `off`. `main.ts` calls `startTunnel()` after `listen`. If the program cannot start (`ENOENT`), startup stops with exit
 code 1 and the `winget install --id Cloudflare.cloudflared` message.
@@ -817,11 +817,11 @@ code 1 and the `winget install --id Cloudflare.cloudflared` message.
 |---|---|---|---|
 | Domain | Vitest | pure | schedule builder round trip, sentences, next runs (time zones, `*/7`, day 31), state transitions, figures |
 | Service | Vitest, `server/services/*.test.ts` with `tests/support/service-kit.ts` | in-memory repositories, a clock that only moves when the test winds it, a scripted executor | the logic of each use case: Start, Stop, skip on overlap, timeout, failed run keeps the execution open, restart, wake-up runs once, edit conflict |
-| Repository contract | Vitest | one suite run on `memory/` and `postgres/` | the double behaves like the database; `npm run test:contract` prints `memory: N passed, postgres: N passed` and fails when the two differ |
+| Repository contract | Vitest | one suite run on `memory/` and `postgres/` | the double behaves like the database; `bun run test:contract` prints `memory: N passed, postgres: N passed` and fails when the two differ |
 | Executor contract | Vitest, real time | mock and Claude (fake `query`; real Claude with `LC_REAL_CLAUDE=1`) | swapping executors cannot break `RunService`; session first; stop within `cancelWithinMs` |
 | API | Vitest + `app.inject()` (SSE: real listen + `fetch`) | real `composeServer` + Postgres `loops_test` | status codes, validation, error codes, SSE, test-only routes, graceful shutdown and restart, instance lock; `tests/api/api-surface.test.ts` reads [API.md](API.md) |
 | Process smoke | `scripts/api-smoke.mjs` | the real `server/main.ts`, killed and restarted | the whole life cycle over HTTP, each step checked with `SELECT` |
-| Component and pure UI logic | Vitest | `FakeLoopsApi` | form logic is split into pure functions tested in Node; browser behaviour is covered by e2e and screenshots |
+| Component and pure UI logic | Vitest | `FakeLoopsApi` | form logic is split into pure functions tested with no browser; browser behaviour is covered by e2e and screenshots |
 | i18n | Vitest | pure | `en` and `vi` have the same keys, no empty strings |
 | End to end | Playwright | everything real: browser, build, Fastify, Postgres; a mock executor and a windable clock; one test opens real Claude (haiku, low effort) in a `lc-real-claude-*` directory | every use case, tests tagged `@UC-NN` |
 | Visual | Playwright project `visual` + pixelmatch per region | real, with a fixed clock | each state of the approved preview, drawn in the same browser and run, against the real screen, per-region pixel ratio under a threshold; a hash in [APPROVED.md](../design/APPROVED.md) guards the preview |
@@ -835,11 +835,11 @@ real `ClaudeAgentExecutor` for the parallel-run use case. Test mode opens no ter
 (only with a `*_test` database) names a script that runs in place of the terminal app with the JSON `{ app, argv, cwd }`
 (`tests/support/fake-terminal.mjs`), and without the variable `POST /runs/:id/terminal` fails.
 
-**Ratchet.** `npm run uc-coverage` reads the `UC-NN` IDs from [USE-CASES.md](USE-CASES.md) and counts those with
+**Ratchet.** `bun run uc-coverage` reads the `UC-NN` IDs from [USE-CASES.md](USE-CASES.md) and counts those with
 at least one green e2e test (skipped, red or flaky do not count) from `reports/e2e.json`; `--min k` exits 1 when
 the count falls below `k`.
 
-**`npm run verify`** is the one command every change must pass: typecheck, language scan baseline, `arch`,
+**`bun run verify`** is the one command every change must pass: typecheck, language scan baseline, `arch`,
 `ratchets -- --base main`, unit, contract, API (these run one after another because contract and API share `loops_test`), `api-smoke`,
 build, e2e, and `uc-coverage --min 32`. E2E starts its own server on `127.0.0.1:7071` from the build so it does
 not touch the one in use on 7070, and tests that kill the server or cut Postgres use

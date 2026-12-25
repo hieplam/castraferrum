@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Says whether a process review is due (spec 2.12, goal G14).
-//   node scripts/process-review-due.mjs [--now ISO] [--dir reports/process-review] [--event period_ended|epic_closed]
+//   bun scripts/process-review-due.mjs [--now ISO] [--dir reports/process-review] [--event period_ended|epic_closed]
 // Prints {"due","reason","last"}. Due: no `<date>.json` in the folder, or the newest is 7 or more days old, or --event.
 // Exit 2: an unknown event, or a --now that is not a date.
 import { existsSync, readdirSync } from 'node:fs';

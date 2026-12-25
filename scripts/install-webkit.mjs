@@ -1,10 +1,10 @@
 // postinstall, after `playwright install chromium`: installs WebKit for the phone project of the new UI (UI uplift, task U13),
 // except on CI (CI is set), which runs Chromium only.
 //
-// `--check` (the first step of `npm run test:e2e`): starts WebKit once and installs nothing. The projects webkit-phone and
+// `--check` (the first step of `bun run test:e2e`): starts WebKit once and installs nothing. The projects webkit-phone and
 // iphone-lan need it. Playwright installs the browser but not the system libraries that it needs on Linux, because these need
 // root. With one missing, this step exits 1 in a second and names the libraries and the command, before any test runs
-// (issue 540). To run only other projects on such a machine: `npx playwright test --project=chromium`.
+// (issue 540). To run only other projects on such a machine: `bun --bun playwright test --project=chromium`.
 import { execSync } from 'node:child_process';
 
 /**
@@ -42,5 +42,5 @@ async function check() {
 if (import.meta.main) {
   if (process.argv.includes('--check')) await check();
   else if (process.env.CI) console.log('install-webkit: CI is set, WebKit skipped');
-  else execSync('npx playwright install webkit', { stdio: 'inherit' });
+  else execSync('bun --bun playwright install webkit', { stdio: 'inherit' });
 }

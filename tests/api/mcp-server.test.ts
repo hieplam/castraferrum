@@ -1,10 +1,11 @@
 // The MCP server (ADR 0008) as a real process against the real server (composeServer) and the test Postgres. The test is the MCP
-// client: it starts `node scripts/mcp.mjs` in the folder of another repository and speaks the protocol on its pipes. Results are
+// client: it starts `bun scripts/mcp.mjs` in the folder of another repository and speaks the protocol on its pipes. Results are
 // cross-checked with SELECT.
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loopBody, resetApi, startApi, testPool, type ApiServer } from '../support/api-kit';
@@ -280,9 +281,22 @@ describe('a console with no sign-in', () => {
   it('a bad argument ends the process with code 2 and the usage line', async () => {
     for (const args of [['--stdio'], ['--port=7075'], ['--http', '--port=abc']]) {
       const proc = new McpProcess({ cwd: REPO, url, args });
-      await proc.waitForStderr(/Usage: node scripts\/mcp\.mjs/);
+      await proc.waitForStderr(/Usage: bun scripts\/mcp\.mjs/);
       expect(await proc.close(), args.join(' ')).toBe(2);
     }
+  });
+
+  it('the .env file of the other repository does not reach the server', async () => {
+    const folder = join(base, 'with-env');
+    mkdirSync(folder);
+    writeFileSync(join(folder, '.env'), 'LC_FOREIGN=1\nCASTRAFERRUM_URL=http://127.0.0.1:1\n');
+    git(folder, 'init', '-q');
+    // An empty CASTRAFERRUM_URL would hide the case, so the variable is absent here, as it is for a client that sets none.
+    const { CASTRAFERRUM_URL: _none, ...env } = process.env;
+    const run = (flags: string[]) =>
+      spawnSync(process.execPath, [...flags, fileURLToPath(new URL('../../scripts/mcp.mjs', import.meta.url))], { cwd: folder, env, input: '', encoding: 'utf8' }).stderr;
+    expect(run(['--no-env-file'])).not.toContain('http://127.0.0.1:1,');
+    expect(run([])).toContain('http://127.0.0.1:1,'); // what the flag is for
   });
 
   it('the process ends with code 0 when the client closes its input', async () => {
@@ -295,7 +309,7 @@ describe('a console with no sign-in', () => {
     const res = await mcp('http://127.0.0.1:1').call('loop_list');
     expect(res.isError).toBe(true);
     expect(res.text).toMatch(/^CONSOLE_UNREACHABLE: Cannot reach the Castraferrum console at http:\/\/127\.0\.0\.1:1 /);
-    expect(res.text).toContain('npm start');
+    expect(res.text).toContain('bun start');
   });
 });
 

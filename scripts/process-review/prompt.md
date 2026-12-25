@@ -18,5 +18,5 @@ known causes, and the program holds those rows. Your work is only the rows in `r
 
 5. Run these two commands. If `assemble` exits 2, read its message, correct `reports/process-review/groups.json` and run it again.
 
-       node --import tsx scripts/process-review.mjs assemble --first-pass <first-pass file> --groups reports/process-review/groups.json --out reports/process-review/<date>.json
-       node scripts/process-file-issues.mjs reports/process-review/<date>.json
+       bun scripts/process-review.mjs assemble --first-pass <first-pass file> --groups reports/process-review/groups.json --out reports/process-review/<date>.json
+       bun scripts/process-file-issues.mjs reports/process-review/<date>.json

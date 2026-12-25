@@ -1,7 +1,7 @@
-// npm run design:compare — builds the app, then runs tests/visual/ (Playwright, project `visual`) writing into
+// bun run design:compare — builds the app, then runs tests/visual/ (Playwright, project `visual`) writing into
 // design/compare/ds/: shots of the real app (shots/), diff images (diff/), report.json (mismatch ratio per region) and
 // index.html — a side-by-side page approved preview (drawn in the same run) | real app | diff for the owner.
-// `npm run verify` runs the same tests but writes into reports/compare/ds/.
+// `bun run verify` runs the same tests but writes into reports/compare/ds/.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 

@@ -4,7 +4,7 @@ import { isDomainError } from './errors';
 import { parseHealthFile } from './health-goals';
 
 const REAL = JSON.stringify(health);
-const AUDIT = 'node scripts/merge-audit.mjs -R {repo} --since 2026-11-01T00:00:00Z';
+const AUDIT = 'bun scripts/merge-audit.mjs -R {repo} --since 2026-11-01T00:00:00Z';
 
 const file = (patch: Record<string, unknown> = {}, rows?: unknown[]) =>
   JSON.stringify({
@@ -39,13 +39,13 @@ describe('parseHealthFile', () => {
 
   it('fills {repo} and gives an sh argv on linux, with verbatim false', () => {
     const row = parseHealthFile(REAL, 'hieplam/tribe', 'linux').rows[1]!;
-    expect(row.run).toEqual(['sh', '-c', 'node scripts/merge-audit.mjs -R hieplam/tribe --since 2026-11-01T00:00:00Z']);
+    expect(row.run).toEqual(['sh', '-c', 'bun scripts/merge-audit.mjs -R hieplam/tribe --since 2026-11-01T00:00:00Z']);
     expect(row.verbatim).toBe(false);
   });
 
   it('gives a cmd.exe argv on win32, with verbatim true', () => {
     const row = parseHealthFile(REAL, 'hieplam/tribe', 'win32').rows[1]!;
-    expect(row.run).toEqual(['cmd.exe', '/d', '/s', '/c', '"node scripts/merge-audit.mjs -R hieplam/tribe --since 2026-11-01T00:00:00Z"']);
+    expect(row.run).toEqual(['cmd.exe', '/d', '/s', '/c', '"bun scripts/merge-audit.mjs -R hieplam/tribe --since 2026-11-01T00:00:00Z"']);
     expect(row.verbatim).toBe(true);
   });
 
@@ -75,7 +75,7 @@ describe('parseHealthFile', () => {
   });
 
   it('refuses an audit row with no --since', () => {
-    const run = 'node scripts/merge-audit.mjs -R {repo}';
+    const run = 'bun scripts/merge-audit.mjs -R {repo}';
     expect(refused(file({}, [{ id: 'H2', outcome: 'o', run, timeoutSec: 600 }]))).toMatch(/--since/);
   });
 });

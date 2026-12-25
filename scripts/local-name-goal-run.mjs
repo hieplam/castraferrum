@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Runs one real-machine oracle of the local-name goals (goals/retired/local-name.json, retired by ADR 0006) from any worktree.
 //
-//   node scripts/local-name-goal-run.mjs check [<local-name-check args>]   the check tool, with the .env of the main checkout
-//   node scripts/local-name-goal-run.mjs e2e                                the real e2e (tests/e2e/local-name-real.spec.ts)
+//   bun scripts/local-name-goal-run.mjs check [<local-name-check args>]   the check tool, with the .env of the main checkout
+//   bun scripts/local-name-goal-run.mjs e2e                                the real e2e (tests/e2e/local-name-real.spec.ts)
 //
 // The real values (console name, sign-in) live in the .env of the main checkout, which a worktree does not have.
 // `check` runs scripts/local-name-check.mjs with the main checkout as the current folder, so it reads that .env.
@@ -42,14 +42,14 @@ if (mode === 'check') {
       process.exit(2);
     }
   }
-  r = spawnSync('npx playwright test tests/e2e/local-name-real.spec.ts --project=chromium', {
+  r = spawnSync('bun --bun playwright test tests/e2e/local-name-real.spec.ts --project=chromium', {
     cwd: root,
     shell: true,
     stdio: 'inherit',
     env: { ...process.env, LC_LOCAL_NAME: '1', LOOPS_PUBLIC_URL: env.LOOPS_PUBLIC_URL, LOOPS_USERNAME: env.LOOPS_USERNAME, LOOPS_PASSWORD: env.LOOPS_PASSWORD },
   });
 } else {
-  console.error('usage: node scripts/local-name-goal-run.mjs check [args] | e2e');
+  console.error('usage: bun scripts/local-name-goal-run.mjs check [args] | e2e');
   process.exit(2);
 }
 process.exit(r.status ?? 1);

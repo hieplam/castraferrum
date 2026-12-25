@@ -37,7 +37,7 @@ test.describe('local network access', () => {
 
       const page = await context.newPage();
       await ignoreHostKeys(page);
-      await page.goto(`http://${ip}:${sp.port}/`);
+      await page.goto(`http://${ip}:${sp.serverPort}/`);
       const row = page.getByTestId('loop-row').filter({ hasText: 'UC-33 loop' });
       await expect(row).toBeVisible();
       await row.getByTestId('row-start').tap();
@@ -47,7 +47,7 @@ test.describe('local network access', () => {
       await expect(row.locator('[data-testid="row-status"][data-status="stopped"]')).toBeVisible({ timeout: 5_000 });
 
       const output = sp.logs.join('');
-      expect(output).toContain(`On your network: http://${ip}:${sp.port}`);
+      expect(output).toContain(`On your network: http://${ip}:${sp.serverPort}`);
       expect(output).toContain(WARNING);
     } finally {
       await context.close();
@@ -60,12 +60,12 @@ test.describe('local network access', () => {
     const ip = lanAddress();
     const sp = await ServerProcess.launch();
     try {
-      const refused = await fetch(`http://${ip}:${sp.port}/api/health`).then(
+      const refused = await fetch(`http://${ip}:${sp.serverPort}/api/health`).then(
         () => null,
-        (err: Error & { cause?: { code?: string } }) => err.cause?.code,
+        (err: Error & { code?: string }) => err.code,
       );
       expect(refused).toBe('ECONNREFUSED');
-      expect((await fetch(`http://127.0.0.1:${sp.port}/api/health`)).status).toBe(200);
+      expect((await fetch(`http://127.0.0.1:${sp.serverPort}/api/health`)).status).toBe(200);
       const output = sp.logs.join('');
       expect(output).not.toContain('On your network:');
       expect(output).not.toContain(WARNING);

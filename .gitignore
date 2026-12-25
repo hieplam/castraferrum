@@ -9,10 +9,10 @@ coverage/
 # Owner-specific coupling patterns for scripts/lang-scan.mjs (never committed)
 .lang-scan.local.json
 
-# Generated side-by-side comparison of npm run design:compare (never committed)
+# Generated side-by-side comparison of bun run design:compare (never committed)
 design/compare/
 
-# Build output of npm run design:shots (written from shared/i18n/*.ts and shared/domain/schedule.ts)
+# Build output of bun run design:shots (written from shared/i18n/*.ts and shared/domain/schedule.ts)
 design/ds/preview/messages.js
 design/ds/preview/schedule.js
 agent-plugins-checkout/

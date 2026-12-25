@@ -25,7 +25,7 @@ from the locale file instead of repeating them.
 
 Why: the repository is meant to be published, and no commit in its history may contain Vietnamese.
 History cannot be cleaned after the fact without rewriting it, so the rule is enforced on every commit:
-the hooks in `.githooks/` (installed by `npm ci` through the `prepare` script) run `node scripts/lang-scan.mjs --staged`
+the hooks in `.githooks/` (installed by `bun ci` through the `prepare` script) run `bun scripts/lang-scan.mjs --staged`
 and `--message`, and CI scans the whole history and each pull request's title, body and branch name.
 
 ## Design system first (non-negotiable)
@@ -36,7 +36,7 @@ stays inside it:
 - Read the system before you change the UI. It lives in `design/ds/` (`SYSTEM.md` first, then `tokens.css` and
   `components.css`; `design/README.md` says where everything is).
 - Use the existing tokens and components. Never write a colour, size, spacing or radius value, never add a class the
-  system does not define, never use a native `title` tooltip. From task U0 of epic #63 on, `npm run ratchets` (in
+  system does not define, never use a native `title` tooltip. From task U0 of epic #63 on, `bun run ratchets` (in
   `verify` and CI) fails when you do.
 - If the system has no component, state or rule for what the change needs, do not invent one inline and do not let
   it slip: open an issue labelled `design-system` (template "Design system gap") naming the gap and the feature that

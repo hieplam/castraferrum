@@ -1,4 +1,4 @@
-// Core of `npm run arch` (scripts/arch-check.mjs) and of tests/tools/arch-fixtures.test.ts:
+// Core of `bun run arch` (scripts/arch-check.mjs) and of tests/tools/arch-fixtures.test.ts:
 // runs the layer rules (.dependency-cruiser.cjs + the network rule) on the real code and on tests/arch-fixtures/.
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';

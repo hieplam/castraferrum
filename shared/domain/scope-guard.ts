@@ -398,7 +398,7 @@ export function checkScope(input: ScopeInput): ScopeVerdict {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Files that `npm run verify` reaches
+// Files that `bun run verify` reaches
 
 const NO_FILE = new Set(['tsc', 'vitest', 'playwright', 'vite']);
 const SHELL_META = /[;|&`$<>(){}\n\r'"\\*?~]/;
@@ -408,8 +408,8 @@ function splitCommands(line: string): string[] {
 }
 
 /**
- * The script files that one script of package.json runs, following `npm run <x>` (and the `pre<x>` and `post<x>`
- * hooks that npm runs by itself). Throws on a command it does not know, so a new command cannot slip in.
+ * The script files that one script of package.json runs, following `bun run <x>` (and the `pre<x>` and `post<x>`
+ * hooks that Bun runs by itself). Throws on a command it does not know, so a new command cannot slip in.
  */
 export function verifyEntryFiles(scripts: Record<string, string>, entry = 'verify'): string[] {
   const files: string[] = [];
@@ -432,26 +432,20 @@ export function verifyEntryFiles(scripts: Record<string, string>, entry = 'verif
     if (SHELL_META.test(command)) fail('scripts', `shell syntax that we do not follow: ${command}`);
     const words = command.split(/\s+/);
     const [program, ...rest] = words as [string, ...string[]];
-    if (NO_FILE.has(program)) return;
-    if (program === 'npm' && (rest[0] === 'run' || rest[0] === 'run-script')) {
+    if (program !== 'bun') fail('scripts', `unknown command: ${command}`);
+    // `bun --bun <tool>` runs a tool of node_modules on Bun.
+    if (rest[0] === '--bun' && NO_FILE.has(rest[1] ?? '')) return;
+    if (rest[0] === 'run') {
       const target = rest[1];
       if (target === undefined || target.startsWith('-')) fail('scripts', `cannot read: ${command}`);
-      if (rest.length > 2 && rest[2] !== '--') fail('scripts', `cannot read: ${command}`);
+      if (rest.length > 2 && !rest[2]!.startsWith('--')) fail('scripts', `cannot read: ${command}`);
       walk(target, trail);
       return;
     }
-    if (program === 'node') {
-      let at = 0;
-      if (rest[0] === '--import') {
-        if (rest[1] !== 'tsx') fail('scripts', `unknown --import: ${command}`);
-        at = 2;
-      }
-      const file = rest[at];
-      if (file === undefined || file.startsWith('-')) fail('scripts', `cannot find the file of: ${command}`);
-      files.push(file);
-      return;
-    }
-    fail('scripts', `unknown command: ${command}`);
+    // Any other first word than a script file is a command of Bun (`bun x`, `bun test`) or a flag of it (`--preload`, `-e`).
+    const file = rest[0];
+    if (file === undefined || !/^[\w.][\w./-]*\.(mjs|mts|ts|js|cjs)$/.test(file)) fail('scripts', `cannot find the file of: ${command}`);
+    files.push(file);
   };
   walk(entry, []);
   return [...new Set(files)];

@@ -14,7 +14,7 @@ Services contain the use cases and depend only on interfaces (ports) in `server/
 code. Adapters in `server/adapters/` implement the ports; `server/compose.ts` is the only place that wires them
 together, and API tests call the same `composeServer` so there is no second wiring.
 
-The dependency table in [ARCHITECTURE.md](../ARCHITECTURE.md) is enforced by `npm run arch`
+The dependency table in [ARCHITECTURE.md](../ARCHITECTURE.md) is enforced by `bun run arch`
 (dependency-cruiser, mostly allow-lists, plus a text scan for "only `web/api/` touches the network").
 `tests/arch-fixtures/` holds one deliberately violating file per rule, so the check fails when a rule stops
 working, not only when code breaks it.

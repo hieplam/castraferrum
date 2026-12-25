@@ -64,7 +64,7 @@ The public host name of the tunnel sends each request to `http://127.0.0.1:7070`
 
 ### 3. Castraferrum runs `cloudflared` as a child process
 
-`npm start -- --cloudflare=<tunnel token>` (or `LOOPS_CLOUDFLARE` in `.env`) makes Castraferrum start `cloudflared`
+`bun start --cloudflare=<tunnel token>` (or `LOOPS_CLOUDFLARE` in `.env`) makes Castraferrum start `cloudflared`
 after it listens, watch it, start it again when it stops by itself, and stop it on shutdown. This is the design of
 2026-10-21 (spec D7 to D10) with a shorter flag name. The flag name is the owner's choice.
 
@@ -72,7 +72,7 @@ after it listens, watch it, start it again when it stops by itself, and stop it 
   writes it to a log.
 - `--cloudflare` without `--username` and `--password` stops startup with exit code 2. A tunnel without sign-in
   puts an agent runner on the internet.
-- The machine uses `.env` (`LOOPS_CLOUDFLARE=<token>`), so `scripts/restart-console.ps1`, which runs `npm start`,
+- The machine uses `.env` (`LOOPS_CLOUDFLARE=<token>`), so `scripts/restart-console.ps1`, which runs `bun start`,
   keeps the tunnel after each restart, and the shell history holds no token.
 
 Accepted limit: every program that runs as the owner's Windows user can read `.env` and the command line of
@@ -92,7 +92,7 @@ After the change, no device connects to `<pc-ip>:443`. So:
   value. This defect exists today (found while writing this ADR, from `server/services/auth-service.ts:87-93` and
   `deploy/local-name/nginx.conf`, not verified by a run). It ends when nginx stops, and the line keeps it closed if
   nginx returns for a later app.
-- `goals/local-name.json` and `npm run local-name:check` stop being goals. Their records stay in the evidence log of
+- `goals/local-name.json` and `bun run local-name:check` stop being goals. Their records stay in the evidence log of
   phase 3.
 
 ### 5. Cloudflare Access is optional

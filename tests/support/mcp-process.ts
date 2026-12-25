@@ -19,7 +19,7 @@ export class McpProcess {
 
   /** `cwd` is the folder of the "other repository"; `url` is the console. The sign-in variables are empty unless `env` sets them. */
   constructor(opts: { cwd: string; url: string; env?: Record<string, string>; args?: string[] }) {
-    this.#child = spawn(process.execPath, [SCRIPT, ...(opts.args ?? [])], {
+    this.#child = spawn(process.execPath, ['--no-env-file', SCRIPT, ...(opts.args ?? [])], {
       cwd: opts.cwd,
       env: { ...process.env, CASTRAFERRUM_URL: opts.url, CASTRAFERRUM_REPO: '', LOOPS_USERNAME: '', LOOPS_PASSWORD: '', LOOPS_MCP_PORT: '', ...opts.env },
       stdio: ['pipe', 'pipe', 'pipe'],

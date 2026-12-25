@@ -103,7 +103,7 @@ function unreachable(baseUrl: string, err: unknown): ConsoleError {
   return new ConsoleError(
     'CONSOLE_UNREACHABLE',
     0,
-    `Cannot reach the Castraferrum console at ${baseUrl} (${cause}). It must be running: \`npm start\` in the Castraferrum checkout. CASTRAFERRUM_URL names another address.`,
+    `Cannot reach the Castraferrum console at ${baseUrl} (${cause}). It must be running: \`bun start\` in the Castraferrum checkout. CASTRAFERRUM_URL names another address.`,
   );
 }
 

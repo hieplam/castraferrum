@@ -1,0 +1,57 @@
+{
+  "measured": "2026-12-25",
+  "machine": "AMD Ryzen 7 9700X 8-Core Processor, 16 threads, linux",
+  "before": "npm 11.21.3, Node v26.15.0, tsx",
+  "after": "Bun 1.5.0",
+  "unit": "ms, median",
+  "rows": {
+    "install-cold": {
+      "before": 4111,
+      "after": 2789
+    },
+    "install-warm": {
+      "before": 2396,
+      "after": 97
+    },
+    "cli-start": {
+      "before": 366,
+      "after": 127
+    },
+    "mcp-start": {
+      "before": 102,
+      "after": 31
+    },
+    "server-start": {
+      "before": 388,
+      "after": 202
+    },
+    "lang-history": {
+      "before": 5624,
+      "after": 2631
+    },
+    "typecheck": {
+      "before": 6335,
+      "after": 6179
+    },
+    "arch": {
+      "before": 856,
+      "after": 616
+    },
+    "build": {
+      "before": 294,
+      "after": 214
+    },
+    "unit": {
+      "before": 25656,
+      "after": 25430
+    },
+    "contract": {
+      "before": 2872,
+      "after": 2840
+    },
+    "api": {
+      "before": 133132,
+      "after": 100394
+    }
+  }
+}

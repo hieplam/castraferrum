@@ -120,7 +120,7 @@ test('@UC-41 through the tunnel: a phone signs in, starts a loop and sees it liv
 });
 
 test('@UC-41 a tunnel without credentials: startup exits 2 with the D8 message', () => {
-  const res = spawnSync(process.execPath, ['--import', 'tsx', 'server/main.ts', `--cloudflare=${TOKEN}`, `--cloudflared=${FAKE}`], {
+  const res = spawnSync(process.execPath, ['server/main.ts', `--cloudflare=${TOKEN}`, `--cloudflared=${FAKE}`], {
     cwd: ROOT,
     env: { ...process.env, LOOPS_USERNAME: '', LOOPS_PASSWORD: '', LOOPS_CLOUDFLARE: '', LOOPS_TEST_MODE: '1' },
     encoding: 'utf8',

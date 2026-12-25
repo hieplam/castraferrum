@@ -1,7 +1,7 @@
 # Postgres for Castraferrum (Node runs directly on the host, only the DB lives in Docker).
 #   docker compose -f compose.yml up -d        (in this folder)
 # DB `loops` (real use) + `loops_test` (API / contract / e2e tests) are created the first time the volume is initialised.
-# Change the port with LOOPS_PG_PORT in .env (same folder); npm start and the tests read the same variable.
+# Change the port with LOOPS_PG_PORT in .env (same folder); bun start and the tests read the same variable.
 # The three Docker names below can be overridden (see .env.example). The defaults must stay as they are:
 # the default volume holds the real loop history.
 name: ${LOOPS_COMPOSE_PROJECT:-loop-console}

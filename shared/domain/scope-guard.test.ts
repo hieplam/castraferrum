@@ -51,7 +51,7 @@ const SAMPLE: Record<string, string> = {
   '.githooks/**': '.githooks/pre-commit',
 };
 
-const task = (run = 'npx vitest run x.test.ts') => ({
+const task = (run = 'bun --bun vitest run x.test.ts') => ({
   green: [{ run, expect: ['7 passed'] }],
   stub: { run },
 });
@@ -68,7 +68,7 @@ function plan(base: string | null, head: string | null, extra: ChangedFile[] = [
 }
 
 const pkg = (scripts: unknown, extra: Record<string, unknown> = {}) => JSON.stringify({ name: 'x', ...extra, scripts });
-const PKG_BASE = pkg({ verify: 'npm run a && npm run uc-coverage -- --min 33', a: 'node scripts/a.mjs', build: 'vite build' });
+const PKG_BASE = pkg({ verify: 'bun run a && bun run uc-coverage --min 33', a: 'bun scripts/a.mjs', build: 'bun --bun vite build' });
 const packageScope = (head: string, base = PKG_BASE, status = 'M', path = 'package.json') =>
   scope([{ status, path }], { packageChange: { base, head } });
 
@@ -167,7 +167,7 @@ describe('plan PR that is guarded', () => {
   const base = verifyText({ '1': task() });
 
   it('a key was changed', () => {
-    expect(plan(base, verifyText({ '1': task('npx vitest run y.test.ts') })).verdict).toBe('guarded');
+    expect(plan(base, verifyText({ '1': task('bun --bun vitest run y.test.ts') })).verdict).toBe('guarded');
   });
 
   it('a key was removed', () => {
@@ -229,7 +229,7 @@ describe('package.json', () => {
   });
 
   it('a higher --min plus a new step is guarded', () => {
-    expect(packageScope(PKG_BASE.replace('--min 33', '--min 40 && node scripts/evil.mjs')).verdict).toBe('guarded');
+    expect(packageScope(PKG_BASE.replace('--min 33', '--min 40 && bun scripts/evil.mjs')).verdict).toBe('guarded');
   });
 
   it('another script changed', () => {
@@ -281,8 +281,8 @@ describe('globs', () => {
 describe('parsers', () => {
   const gate = {
     v: 1,
-    setup: ['npm ci'],
-    verify: ['npm run verify'],
+    setup: ['bun ci'],
+    verify: ['bun run verify'],
     env: { A: 'b' },
     guarded: ['goals/**'],
     testGlobs: ['tests/**'],
@@ -295,7 +295,7 @@ describe('parsers', () => {
   it('parseGateConfig throws on a bad shape', () => {
     const { guarded: _guarded, ...missing } = gate;
     expect(() => parseGateConfig(JSON.stringify(missing))).toThrow(/guarded/);
-    expect(() => parseGateConfig(JSON.stringify({ ...gate, setup: 'npm ci' }))).toThrow(/setup/);
+    expect(() => parseGateConfig(JSON.stringify({ ...gate, setup: 'bun ci' }))).toThrow(/setup/);
     expect(() => parseGateConfig('[]')).toThrow();
   });
 

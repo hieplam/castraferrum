@@ -1,12 +1,12 @@
-// npm run design:states — checks that the design preview has every state, each with a light and a dark shot.
+// bun run design:states — checks that the design preview has every state, each with a light and a dark shot.
 // N = number of table rows of design/ds/STATES.md (first cell shaped `id`). A row passes when:
 //   - the id is in design/ds/preview/states.js (the preview page can draw it), and
 //   - design/ds/preview/shots/<id>-light.png + <id>-dark.png exist and are real PNGs (≥ 10 KB).
 // Also checked both ways: an id in states.js that is not in STATES.md → error. Two files are build output of
-// `npm run design:shots` (git-ignored) and must match their sources byte for byte when present:
+// `bun run design:shots` (git-ignored) and must match their sources byte for byte when present:
 // design/ds/preview/messages.js ← shared/i18n/en.ts + vi.ts (UI texts) and design/ds/preview/schedule.js ←
 // shared/domain/schedule.ts (schedule descriptions, warnings, cron errors, next runs — one source with the real code, the
-// preview never writes schedule sentences). When one is missing, a note says to run `npm run design:shots`.
+// preview never writes schedule sentences). When one is missing, a note says to run `bun run design:shots`.
 // Prints "states with shots: k/N" + what is missing; anything missing → exit 1.
 // Options: --design <folder> (default design/ds/), --i18n <folder> (default shared/i18n/), --no-shots (only the state
 // list both ways and the build output; prints "states: k/N (shots not checked)").
@@ -14,8 +14,8 @@
 // it, so the sources of the preview are the reference. Their hash (previewHash) must be the one of the last line
 // "- **Preview sources:** `sha256:<hash>`" of design/APPROVED.md. When they differ, this script exits 1, and so does each visual test.
 // To change a source: add an entry to design/APPROVED.md (what changed, who approved it) with a new line; never edit an old line.
-// checkDrawn() is the dry-run check of `npm run design:shots -- --dry`: required test ids, unknown classes, inline styles.
-// compressPng() is the lossless re-encode of `npm run design:shots -- --compress`.
+// checkDrawn() is the dry-run check of `bun run design:shots --dry`: required test ids, unknown classes, inline styles.
+// compressPng() is the lossless re-encode of `bun run design:shots --compress`.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -49,16 +49,17 @@ export function readPreviewStates(statesJs) {
   return window.PV_STATES ?? [];
 }
 
+// The two headers below say `npm run` on purpose: the approved hash of the preview (previewHash) covers them, so a new text needs an
+// entry in design/APPROVED.md.
 /** Content of design/ds/preview/messages.js, built from the texts that the preview shows (en = default + vi). */
 export function messagesJs(en, vi) {
   return '// GENERATED from shared/i18n/en.ts + vi.ts by `npm run design:shots` — do not edit.\n' +
     `window.MESSAGES = ${JSON.stringify({ en, vi }, null, 2)};\n`;
 }
 
-/** shared/domain/schedule.ts through tsx (the file uses TS syntax that Node cannot strip on its own). */
+/** shared/domain/schedule.ts: Bun runs TypeScript as it is. */
 export async function loadDomain() {
-  const { tsImport } = await import('tsx/esm/api');
-  return tsImport(pathToFileURL(join(ROOT, 'shared', 'domain', 'schedule.ts')).href, import.meta.url);
+  return import('../shared/domain/schedule.ts');
 }
 
 /** Runs data.js (a browser script that sets window.PV) in a fake window. */
@@ -192,8 +193,8 @@ export function checkStates({ designDir = DEFAULT_DESIGN, generated = {}, shots 
     const file = join(designDir, 'preview', name);
     const source = name === 'schedule.js' ? 'shared/domain/schedule.ts' : 'shared/i18n';
     const shown = relative(ROOT, file).split('\\').join('/');
-    if (!existsSync(file)) notes.push(`${shown} is missing (build output of ${source}) — run npm run design:shots -- --dry`);
-    else if (readFileSync(file, 'utf8') !== want) errors.push(`${shown} is out of date with ${source} — run npm run design:shots -- --dry`);
+    if (!existsSync(file)) notes.push(`${shown} is missing (build output of ${source}) — run bun run design:shots --dry`);
+    else if (readFileSync(file, 'utf8') !== want) errors.push(`${shown} is out of date with ${source} — run bun run design:shots --dry`);
   }
   const missing = [];
   let ok = 0;

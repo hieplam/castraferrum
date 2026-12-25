@@ -55,7 +55,7 @@ describe('rule-lint', () => {
     const r = lint('--root', fixture('bad-link'));
     expect(r.code).toBe(1);
     expect(r.out).toContain('NEW CLAUDE.md: Never edit the build, see `scripts/missing.mjs`.');
-    expect(r.out).toContain('NEW CLAUDE.md: You must run `npm run nothing` before a push.');
+    expect(r.out).toContain('NEW CLAUDE.md: You must run `bun run nothing` before a push.');
     expect(r.out).toContain('NEW CLAUDE.md: Always read the diff. No machine check: by eye.');
     expect(r.out).toContain('new 3)');
   });

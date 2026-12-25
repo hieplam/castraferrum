@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Worktree sweep: removes the worktree, the branch and the lane test databases of each task whose pull request is done.
-//   node scripts/worktree-sweep.mjs [--dry] [--quiet]
+//   bun scripts/worktree-sweep.mjs [--dry] [--quiet]
 // Run it from any worktree of the repository. `.githooks/post-merge` runs it after each `git pull`, and the Claude Code
 // hook `SessionStart` of `.claude/settings.json` runs it when a session starts, so no agent has to remember the cleanup.
 //

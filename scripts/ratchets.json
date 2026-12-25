@@ -6,6 +6,8 @@
   "errorTexts": { "maxCodesWithoutText": 0, "maxCodesWithNetworkText": 0 },
   "lint": { "maxTitle": 0, "maxUnknown": 0, "maxLiteral": 0 },
   "audit": { "maxCritical": 0, "maxHigh": 0, "maxModerate": 0 },
+  "toolchain": { "maxNodeCalls": 0 },
+  "speed": { "maxInstallWarmMs": 500, "maxCliStartMs": 200, "maxMcpStartMs": 50, "maxServerStartMs": 320, "maxLangHistoryMs": 4270 },
   "e2eExpectsMin": 745,
   "e2eExpectsLoweredBy": { "task": "U25", "from": 847, "classicBranchExpects": 102 }
 }

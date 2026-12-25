@@ -41,5 +41,5 @@ ginx
 ginx.exe -p C:/nginx/ -t -c <path to the copy>
 ```
 
-Expected output: `syntax is ok` and `test is successful`. As a normal user, run `npm run local-name:check` instead.
+Expected output: `syntax is ok` and `test is successful`. As a normal user, run `bun run local-name:check` instead.
 Its `nginx-test` check runs nginx on a temporary copy that uses a throwaway key pair.

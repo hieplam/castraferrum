@@ -58,8 +58,9 @@ describe('ServerProcess.launch while another process takes each released port', 
     const sp = await ServerProcess.launch();
     try {
       expect(taken.ports).not.toContain(sp.port);
+      expect(taken.ports).not.toContain(sp.serverPort);
       expect((await sp.api('GET', '/api/health')).status).toBe(200);
-      expect(sp.logs.join('')).toContain(`Castraferrum: http://127.0.0.1:${sp.port} `);
+      expect(sp.logs.join('')).toContain(`Castraferrum: http://127.0.0.1:${sp.serverPort} `);
     } finally {
       await sp.stop();
     }

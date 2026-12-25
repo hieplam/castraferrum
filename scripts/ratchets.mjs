@@ -1,9 +1,11 @@
-// npm run ratchets [-- --base <git-ref>]
+// bun run ratchets [--base <git-ref>]
 // Runs every limit of scripts/ratchets.json (UI uplift, task U0):
 //   - tokens: one scripts/design-tokens.mjs check per entry (an entry `{ file, removedBy }` is a tombstone, skipped);
 //   - lint: scripts/design-lint.mjs with the maxima of `lint`;
 //   - e2e expects: the `expect(`, `expect.soft(` and `expect.poll(` calls of tests/e2e and tests/support, at least
 //     `e2eExpectsMin`.
+//   - toolchain: the lines of the live files that start npm, npx, tsx or a script with `node` (Bun is the only way in).
+// The `speed` limits belong to scripts/bench-toolchain.mjs, which needs a quiet machine; --base guards them here.
 // The `audit` limits of that file belong to scripts/audit-ratchet.mjs, which needs the network; --base guards them here.
 // With --base, the same JSON at that ref (when it exists there) is the reference: a maximum may only go down, a minimum
 // only up, and an entry only disappears through a tombstone. A lowered `e2eExpectsMin` passes only with the note
@@ -49,6 +51,11 @@ export function compareRatchets(base, cur) {
     if (!cur.audit) errors.push('audit: section removed');
     else limits('audit', base.audit, cur.audit);
   }
+  for (const section of ['toolchain', 'speed']) {
+    if (!base[section]) continue;
+    if (!cur[section]) errors.push(`${section}: section removed`);
+    else limits(section, base[section], cur[section]);
+  }
   if (base.e2eExpectsMin !== undefined) {
     const b = base.e2eExpectsMin;
     const c = cur.e2eExpectsMin;
@@ -73,6 +80,18 @@ export function countE2eExpects(root = ROOT) {
     }
   }
   return n;
+}
+
+/** What people and machines run or copy: a line here is a command. Plans, specs, the change log and test data are records. */
+const LIVE = /^(package\.json|README\.md|CONTRIBUTING\.md|CLAUDE\.md|compose\.yml|\.env\.example|[\w.]+\.config\.ts|\.githooks\/|\.github\/|\.claude\/|goals\/[^/]+\.json$|deploy\/|docs\/[^/]+\.md$|docs\/adr\/|(scripts|server|shared|mcp|web)\/(?!.*\.test\.)|design\/README\.md|design\/ds\/[^/]+\.md$)/;
+/** The benchmark runs npm on the old side. The two headers in design-states.mjs are under the approved hash of the preview. */
+const NOT_LIVE = new Set(['scripts/bench-toolchain.mjs', 'scripts/design-states.mjs', 'scripts/ratchets.mjs']);
+const OLD_CALL = /\bnpm (run|ci|install|start|test|exec|audit)\b|\bnpx [\w@-]|\btsx (watch|server|scripts)\b|--import[ '",]+tsx\b|\bimport 'tsx|\bnode (?!scripts\/backlog\.js)(scripts|server|node_modules)\b/; // backlog.js: the sample prompt of the design system
+
+/** `file:line` of each call of the old toolchain in the tracked files of `root`. */
+export function oldToolchainCalls(root = ROOT) {
+  const files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter((f) => LIVE.test(f) && !NOT_LIVE.has(f) && existsSync(join(root, f)));
+  return files.flatMap((f) => readFileSync(join(root, f), 'utf8').split('\n').flatMap((line, i) => (OLD_CALL.test(line) ? [`${f}:${i + 1}`] : [])));
 }
 
 function baseConfig(ref) {
@@ -102,6 +121,12 @@ function main() {
     const r = runLint(config.lint);
     console.log(r.lines.join('\n'));
     ok &&= r.ok;
+  }
+  if (config.toolchain) {
+    const calls = oldToolchainCalls();
+    console.log(`npm and node calls: ${calls.length} (max ${config.toolchain.maxNodeCalls})`);
+    if (calls.length > config.toolchain.maxNodeCalls) console.log(calls.map((c) => `  ${c}`).join('\n'));
+    ok &&= calls.length <= config.toolchain.maxNodeCalls;
   }
   const expects = countE2eExpects();
   console.log(`e2e expects: ${expects} (min ${config.e2eExpectsMin ?? 0})`);

@@ -1,4 +1,4 @@
-// npm run design:card — measures the height of the loop page's settings side card in the new preview (design/ds) and
+// bun run design:card — measures the height of the loop page's settings side card in the new preview (design/ds) and
 // compares it with the approved board (design/reference/d-loop-light.png and d-loop-dark.png: the card spans y 438 to 966,
 // 528 px). Opens state loop-running at 1440x900 in Playwright's Chromium, light and dark, finds the card around the
 // prompt (`[data-testid="loop-prompt"]`) and prints "<state> settings card <theme>: <h> px (board 528, tolerance 40)".

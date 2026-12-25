@@ -1,4 +1,4 @@
-// The measuring function of `npm run phone:check` (scripts/phone-check.mts) on two inline pages at phone width: one that
+// The measuring function of `bun run phone:check` (scripts/phone-check.mts) on two inline pages at phone width: one that
 // fits (its wide table sits in its own scroller), one with a 600px-wide table that makes the document scroll sideways.
 import { expect, test } from '@playwright/test';
 import { overflowOf } from '../../scripts/phone-check.mts';

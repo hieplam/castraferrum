@@ -2,7 +2,7 @@
 
 A plain paragraph says nothing that needs a check.
 
-- You must run `npm run check` before a push.
+- You must run `bun run check` before a push.
 - Never edit `scripts/check.mjs` by hand.
 - Always read the diff. No machine check: a reviewer reads it by eye.
 - Always keep the pull request short, see `scripts/check.mjs`.
