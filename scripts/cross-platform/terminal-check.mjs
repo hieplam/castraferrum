@@ -1,5 +1,5 @@
 // Opens the session of an ended run in each real terminal app of this machine and checks what ran in the window (issue 563; the method
-// is the one of "OT8" in docs/plans/2026-10-22-open-in-terminal-evidence.md). IT OPENS REAL WINDOWS: it is for the hosted runners of
+// is the one of "OT8" in docs/plans/2026-10-22-open-in-terminal-evidence.md). IT OPENS REAL WINDOWS: it is for the hosted runner of
 // .github/workflows/cross-platform.yml. On your own machine use `--apps custom`, whose launcher has no window on macOS and Linux.
 //
 //   bun scripts/cross-platform/terminal-check.mjs [--apps cmd,custom] [--launcher <line>]

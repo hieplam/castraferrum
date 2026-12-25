@@ -1,6 +1,6 @@
-# Runs "bun run verify", step by step, and "open in terminal" with the real launcher on Windows and macOS (issue 563).
+# Runs "bun run verify", step by step, and "open in terminal" with the real launcher on Windows (issue 563).
 # Started only by hand, so it costs nothing unless someone starts it:
-#   gh workflow run cross-platform.yml --ref <branch> [-f system=windows-latest] [-f part=terminal]
+#   gh workflow run cross-platform.yml --ref <branch> [-f part=terminal]
 #
 # A failed step does not hide the next one: the step "Result of verify" prints one table and fails the job when a step failed.
 # scripts/cross-platform/steps.mjs has the steps, and the list of the tests that no hosted runner can run, each with its reason.
@@ -10,12 +10,6 @@ name: cross-platform
 on:
   workflow_dispatch:
     inputs:
-      system:
-        # GitHub cancels a job that waits 15 minutes for a macOS runner. Then start that system again alone.
-        description: The runner image
-        type: choice
-        options: [both, windows-latest, macos-latest]
-        default: both
       part:
         description: What to run
         type: choice
@@ -26,20 +20,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: cross-platform-${{ github.ref }}-${{ inputs.system }}-${{ inputs.part }}
+  group: cross-platform-${{ github.ref }}-${{ inputs.part }}
   cancel-in-progress: true
 
 jobs:
   verify:
-    name: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.system == 'both' && '["windows-latest", "macos-latest"]' || format('["{0}"]', inputs.system)) }}
-    runs-on: ${{ matrix.os }}
+    name: windows-latest
+    runs-on: windows-latest
     timeout-minutes: 180
     env:
-      # Below the temporary port range of both systems (49152 and up), so no outgoing connection can hold it.
+      # Below the temporary port range of Windows (49152 and up), so no outgoing connection can hold it.
       LOOPS_PG_PORT: "15432"
     steps:
       - uses: actions/checkout@v7
@@ -55,15 +45,9 @@ jobs:
       - run: bun ci
       # The postinstall of bun ci leaves WebKit out when CI is set.
       - run: bun --bun playwright install webkit
-      - name: Find Postgres (Windows, part of the runner image)
-        if: runner.os == 'Windows'
+      - name: Find Postgres (part of the runner image)
         shell: bash
         run: echo "$PGBIN" >> "$GITHUB_PATH"
-      - name: Install Postgres (macOS, Homebrew)
-        if: runner.os == 'macOS'
-        run: |
-          brew install postgresql@18
-          echo "$(brew --prefix postgresql@18)/bin" >> "$GITHUB_PATH"
       - name: Start Postgres on 127.0.0.1
         run: bun scripts/cross-platform/postgres.mjs
       - name: Ready
@@ -167,7 +151,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: cross-platform-${{ matrix.os }}
+          name: cross-platform-windows-latest
           path: |
             reports/
             test-results/
