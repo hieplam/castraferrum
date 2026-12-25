@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Merge audit (spec 2.15, goal G6): the second layer of the gate guard. The hook stops a merge that is typed as a
 // command. A merge hidden in a script file passes the hook, and only this audit finds it.
 //   bun scripts/merge-audit.mjs -R <owner/name> --since <ISO date> [--json]

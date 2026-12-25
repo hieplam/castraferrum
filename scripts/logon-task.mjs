@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Prints Windows Task Scheduler XML that starts the console at log-on. It never installs the task:
 // this file imports nothing that can run a program, and the owner runs the printed schtasks line.
 //

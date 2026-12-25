@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Runs one real-machine oracle of the local-name goals (goals/retired/local-name.json, retired by ADR 0006) from any worktree.
 //
 //   bun scripts/local-name-goal-run.mjs check [<local-name-check args>]   the check tool, with the .env of the main checkout

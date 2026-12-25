@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Worktree sweep: removes the worktree, the branch and the lane test databases of each task whose pull request is done.
 //   bun scripts/worktree-sweep.mjs [--dry] [--quiet]
 // Run it from any worktree of the repository. `.githooks/post-merge` runs it after each `git pull`, and the Claude Code

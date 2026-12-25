@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Language and coupling scanner: the ratchet tool for "English only" and "no ties to the source repo".
 // Usage: bun scripts/lang-scan.mjs [mode] [flags]    (see --help)
 //

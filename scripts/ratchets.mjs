@@ -86,7 +86,7 @@ export function countE2eExpects(root = ROOT) {
 const LIVE = /^(package\.json|README\.md|CONTRIBUTING\.md|CLAUDE\.md|compose\.yml|\.env\.example|[\w.]+\.config\.ts|\.githooks\/|\.github\/|\.claude\/|goals\/[^/]+\.json$|deploy\/|docs\/[^/]+\.md$|docs\/adr\/|(scripts|server|shared|mcp|web)\/(?!.*\.test\.)|design\/README\.md|design\/ds\/[^/]+\.md$)/;
 /** The benchmark runs npm on the old side. The two headers in design-states.mjs are under the approved hash of the preview. */
 const NOT_LIVE = new Set(['scripts/bench-toolchain.mjs', 'scripts/design-states.mjs', 'scripts/ratchets.mjs']);
-const OLD_CALL = /\bnpm (run|ci|install|start|test|exec|audit)\b|\bnpx [\w@-]|\btsx (watch|server|scripts)\b|--import[ '",]+tsx\b|\bimport 'tsx|\bnode (?!scripts\/backlog\.js)(scripts|server|node_modules)\b/; // backlog.js: the sample prompt of the design system
+const OLD_CALL = /\benv node\b|\bnpm (run|ci|install|start|test|exec|audit)\b|\bnpx [\w@-]|\btsx (watch|server|scripts)\b|--import[ '",]+tsx\b|\bimport 'tsx|\bnode (?!scripts\/backlog\.js)(scripts|server|node_modules)\b/; // backlog.js: the sample prompt of the design system
 
 /** `file:line` of each call of the old toolchain in the tracked files of `root`. */
 export function oldToolchainCalls(root = ROOT) {

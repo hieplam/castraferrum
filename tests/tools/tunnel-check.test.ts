@@ -11,7 +11,7 @@ const EDGE_IP6 = '2606:4700:3030::6815:506';
 const CONSOLE_PID = 4000;
 
 const proc = (pid: number, ppid: number, name: string, commandLine = '') => ({ pid, ppid, name, commandLine });
-const GOOD_PROCESSES = [proc(CONSOLE_PID, 1, 'node.exe', 'node dist/server/main.js --cloudflare'), proc(4100, CONSOLE_PID, 'cloudflared.exe', 'cloudflared tunnel --no-autoupdate run')];
+const GOOD_PROCESSES = [proc(CONSOLE_PID, 1, 'bun.exe', 'bun server/main.ts --cloudflare'), proc(4100, CONSOLE_PID, 'cloudflared.exe', 'cloudflared tunnel --no-autoupdate run')];
 
 type Call = { url: string; method?: string; headers?: Record<string, string> };
 const COOKIE = 'castra_session=abc; Path=/; HttpOnly; Secure; SameSite=Lax';
@@ -61,7 +61,7 @@ describe('tunnel-check runChecks', () => {
     const r = await runChecks(
       good({
         dnsQuery: async () => [PC_IP],
-        processes: async () => [proc(CONSOLE_PID, 1, 'node.exe')],
+        processes: async () => [proc(CONSOLE_PID, 1, 'bun.exe')],
         http: async ({ url }: Call) => {
           throw new Error(`connect ECONNREFUSED ${url}`);
         },
@@ -116,14 +116,14 @@ describe('tunnel-check runChecks', () => {
     await failing({ http: health(200, 'off') }, 'connector');
   });
 
-  it('fails runner when no cloudflared runs, when its parent is not the console, and when the console is not node', async () => {
-    const r = await failing({ processes: async () => [proc(CONSOLE_PID, 1, 'node.exe')] }, 'runner', 2); // token-hidden also needs the process
+  it('fails runner when no cloudflared runs, when its parent is not the console, and when the console is not Bun', async () => {
+    const r = await failing({ processes: async () => [proc(CONSOLE_PID, 1, 'bun.exe')] }, 'runner', 2); // token-hidden also needs the process
     expect(r.lines).toContain('FAIL runner: no cloudflared process is running');
     const stray = [...GOOD_PROCESSES, proc(5000, 777, 'cloudflared.exe')];
     const r2 = await runChecks(good({ processes: async () => stray }));
     expect(r2.lines.find((l: string) => l.startsWith('FAIL runner'))).toContain('pid 5000');
     const r3 = await runChecks(good({ processes: async () => [proc(CONSOLE_PID, 1, 'nginx.exe'), proc(4100, CONSOLE_PID, 'cloudflared.exe')] }));
-    expect(r3.lines.find((l: string) => l.startsWith('FAIL runner'))).toContain('expected node.exe');
+    expect(r3.lines.find((l: string) => l.startsWith('FAIL runner'))).toContain('expected bun.exe');
   });
 
   it('fails runner when nothing listens on port 7070', async () => {
@@ -133,10 +133,10 @@ describe('tunnel-check runChecks', () => {
 
   it('fails token-hidden when the token is in the command line of cloudflared, of the console, or in the log', async () => {
     const part = TOKEN.slice(10, 22);
-    const bad = [proc(CONSOLE_PID, 1, 'node.exe'), proc(4100, CONSOLE_PID, 'cloudflared.exe', `cloudflared tunnel run --token ${TOKEN}`)];
+    const bad = [proc(CONSOLE_PID, 1, 'bun.exe'), proc(4100, CONSOLE_PID, 'cloudflared.exe', `cloudflared tunnel run --token ${TOKEN}`)];
     const r = await failing({ processes: async () => bad }, 'token-hidden');
     expect(r.lines.find((l: string) => l.startsWith('FAIL token-hidden'))).toContain('the command line of cloudflared (pid 4100)');
-    const bad2 = [proc(CONSOLE_PID, 1, 'node.exe', `node main.js --cloudflare=${part}`), GOOD_PROCESSES[1]];
+    const bad2 = [proc(CONSOLE_PID, 1, 'bun.exe', `bun server/main.ts --cloudflare=${part}`), GOOD_PROCESSES[1]];
     const r2 = await failing({ processes: async () => bad2 }, 'token-hidden');
     expect(r2.lines.find((l: string) => l.startsWith('FAIL token-hidden'))).toContain('the command line of the console');
     const r3 = await failing({ readText: async () => `args: ${part}` }, 'token-hidden');

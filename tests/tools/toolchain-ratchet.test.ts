@@ -36,8 +36,9 @@ describe('calls of npm and node', () => {
       '.githooks/pre-commit': '#!/bin/sh\nexec node scripts/lang-scan.mjs\n',
       '.github/workflows/ci.yml': 'run: npm ci\nrun: bun ci\nrun: npx playwright install\n',
       'scripts/x.mjs': "spawn(process.execPath, ['--import', 'tsx', 'a.ts']);\n",
+      'scripts/y.mjs': '#!/usr/bin/env node\n',
     });
-    expect(oldToolchainCalls(root)).toEqual(['.githooks/pre-commit:2', '.github/workflows/ci.yml:1', '.github/workflows/ci.yml:3', 'package.json:2', 'scripts/x.mjs:1']);
+    expect(oldToolchainCalls(root)).toEqual(['.githooks/pre-commit:2', '.github/workflows/ci.yml:1', '.github/workflows/ci.yml:3', 'package.json:2', 'scripts/x.mjs:1', 'scripts/y.mjs:1']);
   });
 
   it('leaves records and test data alone, and the word npm where it names the registry or a package', () => {

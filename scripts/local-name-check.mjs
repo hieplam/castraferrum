@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Tests the whole local-name chain on the real machine (phase 3 spec D11, tasks N0 and N6): public DNS, the DNS servers of the PC,
 // nginx, TLS, the Let's Encrypt certificate, the absence of the old own issuer, redirect, SSE, port 7070.
 //
