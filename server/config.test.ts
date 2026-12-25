@@ -337,6 +337,32 @@ describe('networkUrls', () => {
   });
 });
 
+describe('--mcp-port (ADR 0008)', () => {
+  it('is off by default, and reads the flag, npm_config_mcp_port and LOOPS_MCP_PORT, in that order', () => {
+    expect(loadConfig({}, []).mcpPort).toBeUndefined();
+    expect(loadConfig({ LOOPS_MCP_PORT: '' }, []).mcpPort).toBeUndefined();
+    expect(loadConfig({}, ['--mcp-port=7075']).mcpPort).toBe(7075);
+    expect(loadConfig({}, ['--mcp-port', '7076']).mcpPort).toBe(7076);
+    expect(loadConfig({ LOOPS_MCP_PORT: '7077' }, []).mcpPort).toBe(7077);
+    expect(loadConfig({ LOOPS_MCP_PORT: '7077', npm_config_mcp_port: '7078' }, []).mcpPort).toBe(7078);
+    expect(loadConfig({ LOOPS_MCP_PORT: '7077', npm_config_mcp_port: '7078' }, ['--mcp-port=7079']).mcpPort).toBe(7079);
+  });
+
+  it('a value that is not a port is a usage error', () => {
+    for (const bad of ['abc', '70000', '-1', '7.5']) expect(() => loadConfig({}, [`--mcp-port=${bad}`])).toThrow('--mcp-port must be a port (1-65535)');
+    expect(() => loadConfig({ LOOPS_MCP_PORT: 'abc' }, [])).toThrow(UsageError);
+  });
+
+  it('0 (the system picks the port) only with a DB named *_test', () => {
+    expect(loadConfig({ LOOPS_MCP_PORT: '0', DATABASE_URL: 'postgres://u:p@127.0.0.1:1/x_test' }, []).mcpPort).toBe(0);
+    expect(() => loadConfig({ LOOPS_MCP_PORT: '0' }, [])).toThrow(/An MCP port of 0 may only run against a DB named \*_test/);
+  });
+
+  it('is listed in the usage text', () => {
+    for (const word of ['--mcp-port=<port>', 'LOOPS_MCP_PORT', 'this machine only']) expect(USAGE).toContain(word);
+  });
+});
+
 describe('--public-url (local-name spec D9)', () => {
   it('reads the flag, npm_config_public_url and LOOPS_PUBLIC_URL, in that order', () => {
     expect(loadConfig({}, ['--public-url=https://castra.example.com']).publicUrl).toBe('https://castra.example.com');

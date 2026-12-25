@@ -588,6 +588,13 @@ flowchart LR
 - `mcp/console-client.ts` calls `CASTRAFERRUM_URL` (default `http://127.0.0.1:<LOOPS_PORT or 7070>`). On a 401
   `UNAUTHENTICATED` it signs in once with `LOOPS_USERNAME` and `LOOPS_PASSWORD` and keeps the cookie in memory.
 - `scripts/mcp.mjs` imports `tsx` from its own place, so the process starts in any folder with the packages of this checkout.
+- `mcp/http.ts` is the second transport, Streamable HTTP with no stream and no session: `POST /mcp?repo=<absolute path>`
+  with one JSON-RPC message answers 200 with one JSON message (202 with no body for a notification, 405 for GET and
+  DELETE). `mcp/serve.ts` keeps one server for each repository that an address names. The listener binds `127.0.0.1` only
+  and answers 403 to a Host or an Origin that is not a loopback name. `server/main.ts` starts it after `listen` when
+  `--mcp-port` (`LOOPS_MCP_PORT`) is set, prints `MCP: <address>`, gives it the credentials of the console, and closes it
+  first on shutdown; `node scripts/mcp.mjs --http` starts the same listener as a process of its own. It is never on the
+  port of the console, so the tunnel and the reverse proxy do not carry it.
 - `tests/api/mcp-server.test.ts` plays the MCP client against a real process and the real server, and holds the exact
   tool list: a step that the console keeps for a person (ratify, the gate, a goal card, the settings) has no tool.
 
@@ -844,6 +851,7 @@ not touch the one in use on 7070, and tests that kill the server or cut Postgres
 | | |
 |---|---|
 | API and UI (built) | `127.0.0.1:7070` (`LOOPS_PORT`); `--remote` or `--host=<address>` (`LOOPS_HOST`, `LOOPS_REMOTE=1`) changes the interface, and the startup log lists each `On your network:` URL |
+| MCP over HTTP (off by default) | `127.0.0.1:<LOOPS_MCP_PORT>`, with `--mcp-port`; always loopback, whatever `--host` says |
 | Vite dev server | `127.0.0.1:5180`, proxying `/api` to 7070 |
 | E2E server | `127.0.0.1:7071` (`LOOPS_E2E_PORT`) |
 | Postgres (Docker project `loop-console`) | host `127.0.0.1:55432` (`LOOPS_PG_PORT`), databases `loops` and `loops_test`, volume `loop_console_pg` |

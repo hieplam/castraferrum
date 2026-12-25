@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import type pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loopBody, resetApi, startApi, testPool, type ApiServer } from '../support/api-kit';
-import { McpProcess } from '../support/mcp-process';
+import { McpHttpClient, McpProcess } from '../support/mcp-process';
+import { ServerProcess } from '../support/server-process';
 
 const TOOLS = [
   'repo_status',
@@ -40,8 +41,8 @@ const git = (cwd: string, ...args: string[]) =>
 
 let pool: pg.Pool;
 const open: McpProcess[] = [];
-function mcp(url: string, opts: { cwd?: string; env?: Record<string, string> } = {}): McpProcess {
-  const proc = new McpProcess({ cwd: opts.cwd ?? REPO, url, ...(opts.env ? { env: opts.env } : {}) });
+function mcp(url: string, opts: { cwd?: string; env?: Record<string, string>; args?: string[] } = {}): McpProcess {
+  const proc = new McpProcess({ cwd: opts.cwd ?? REPO, url, ...(opts.env ? { env: opts.env } : {}), ...(opts.args ? { args: opts.args } : {}) });
   open.push(proc);
   return proc;
 }
@@ -58,7 +59,7 @@ afterAll(async () => {
   rmSync(base, { recursive: true, force: true });
 });
 afterEach(async () => {
-  await Promise.all(open.splice(0).map((p) => p.close()));
+  await Promise.all(open.splice(0).map((p) => p.terminate()));
 });
 
 describe('a console with no sign-in', () => {
@@ -247,6 +248,43 @@ describe('a console with no sign-in', () => {
     expect((await client.call('repo_status')).value.repo.path).toBe(REPO);
   });
 
+  it('--http: one process serves the same tools over HTTP to the sessions of each repository, each with its own loops', async () => {
+    const other = join(base, 'books');
+    mkdirSync(other, { recursive: true });
+    // Started outside every repository: over HTTP the working folder says nothing.
+    const proc = mcp(url, { cwd: base, args: ['--http', '--port=0'] });
+    const endpoint = (await proc.waitForStderr(/castraferrum mcp: (http:\/\/127\.0\.0\.1:\d+\/mcp)\?repo=/))[1]!;
+    const eden = new McpHttpClient(endpoint, LANE);
+    const books = new McpHttpClient(endpoint, other);
+
+    const init = await eden.request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'vitest', version: '0' } });
+    expect(init.result.serverInfo.name).toBe('castraferrum');
+    expect(init.result.instructions).toContain(`${REPO}.`);
+    expect(((await eden.request('tools/list')).result.tools as { name: string }[]).map((t) => t.name)).toEqual(TOOLS);
+
+    const made = (await eden.call('loop_create', { name: 'over http', prompt: 'p', cron: YEARLY, executor: MOCK, start: true })).value;
+    expect(made.status).toBe('active');
+    expect(await rows('SELECT l.status, r.path FROM loops l JOIN repos r ON r.id = l.repo_id WHERE l.id = $1', [made.id])).toEqual([{ status: 'active', path: REPO }]);
+    await books.call('loop_create', { name: 'books loop', prompt: 'p', cron: YEARLY, executor: MOCK });
+    expect((await eden.call('loop_list')).value.loops.map((l: { name: string }) => l.name)).toEqual(['over http']);
+    expect((await books.call('loop_list')).value.loops.map((l: { name: string }) => l.name)).toEqual(['books loop']);
+    expect((await books.call('loop_stop', { loopId: made.id })).text).toMatch(/^LOOP_NOT_IN_THIS_REPO: /);
+    expect((await eden.call('loop_stop', { loopId: made.id })).value.status).toBe('stopped');
+
+    expect(proc.stdout).toEqual([]);
+    open.splice(open.indexOf(proc), 1);
+    expect(await proc.terminate()).toBe(0);
+    await expect(fetch(endpoint)).rejects.toThrow();
+  });
+
+  it('a bad argument ends the process with code 2 and the usage line', async () => {
+    for (const args of [['--stdio'], ['--port=7075'], ['--http', '--port=abc']]) {
+      const proc = new McpProcess({ cwd: REPO, url, args });
+      await proc.waitForStderr(/Usage: node scripts\/mcp\.mjs/);
+      expect(await proc.close(), args.join(' ')).toBe(2);
+    }
+  });
+
   it('the process ends with code 0 when the client closes its input', async () => {
     const client = new McpProcess({ cwd: REPO, url });
     await client.initialize();
@@ -297,4 +335,53 @@ describe('a console with a sign-in', () => {
     const res = await mcp(url, { env: { LOOPS_USERNAME: CREDENTIALS.username, LOOPS_PASSWORD: 'wrong-password' } }).call('loop_list');
     expect(res.text).toMatch(/^INVALID_CREDENTIALS: /);
   });
+});
+
+describe('a console started with --mcp-port', () => {
+  const createOverHttp = async (sp: ServerProcess, name: string) => {
+    const line = /^MCP: (http:\/\/127\.0\.0\.1:(\d+)\/mcp)\?repo=<absolute path of a repository>$/m.exec(sp.logs.join(''));
+    if (!line) throw new Error(`no MCP line in:\n${sp.logs.join('')}`);
+    expect(Number(line[2])).not.toBe(sp.port);
+    const client = new McpHttpClient(line[1]!, REPO);
+    return { endpoint: line[1]!, made: await client.call('loop_create', { name, prompt: 'p', cron: YEARLY, executor: MOCK, start: true }), client };
+  };
+
+  it('serves the tools on a second port of 127.0.0.1, prints the address, and closes the port on shutdown', async () => {
+    const sp = await ServerProcess.launch({ args: ['--mcp-port=0'] });
+    try {
+      const { endpoint, made, client } = await createOverHttp(sp, 'from the console port');
+      expect(made.value).toMatchObject({ name: 'from the console port', status: 'active' });
+      const loops = (await sp.api<{ items: { name: string; status: string; repo: { path: string } }[] }>('GET', '/api/loops')).body.items;
+      expect(loops.map((l) => [l.name, l.status, l.repo.path])).toEqual([['from the console port', 'active', REPO]]);
+      expect((await client.call('loop_stop', { loopId: made.value.id })).value.status).toBe('stopped');
+      // The port of the console itself has no MCP endpoint.
+      expect((await fetch(`${sp.baseUrl}/mcp?repo=${encodeURIComponent(REPO)}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).not.toBe(200);
+      await sp.shutdown();
+      expect(sp.exitCode).toBe(0);
+      await expect(fetch(endpoint)).rejects.toThrow();
+    } finally {
+      await sp.stop();
+    }
+  }, 60_000);
+
+  it('with a sign-in, the console signs its own MCP listener in: the API still refuses a call with no session', async () => {
+    const sp = await ServerProcess.launch({ args: ['--mcp-port=0', '--username=owner', '--password=password1'] });
+    try {
+      expect((await sp.api('GET', '/api/loops')).status).toBe(401);
+      const { made } = await createOverHttp(sp, 'signed in by the console');
+      expect(made.value).toMatchObject({ name: 'signed in by the console', status: 'active' });
+      expect(sp.logs.join('')).not.toContain('password1');
+    } finally {
+      await sp.stop();
+    }
+  }, 60_000);
+
+  it('a console started with no --mcp-port prints no MCP line', async () => {
+    const sp = await ServerProcess.launch({ env: { LOOPS_MCP_PORT: '' } });
+    try {
+      expect(sp.logs.join('')).not.toContain('MCP:');
+    } finally {
+      await sp.stop();
+    }
+  }, 60_000);
 });

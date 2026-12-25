@@ -12,7 +12,7 @@ tools from a program, so the console gets an MCP server.
 
 ## Decision
 
-1. **A process on stdio, not a route of the console.** `node scripts/mcp.mjs` is a small program that the MCP client
+1. **A process on stdio, not a route on the port of the console.** `node scripts/mcp.mjs` is a small program that the MCP client
    starts in the folder of the other repository. It speaks MCP on stdin and stdout and calls the HTTP API of the
    running console (`CASTRAFERRUM_URL`, default `http://127.0.0.1:<LOOPS_PORT or 7070>`). The console itself does not
    change: no new route, no new way to sign in. Rejected: a `/mcp` route of the Fastify server. It would be a second
@@ -36,7 +36,22 @@ tools from a program, so the console gets an MCP server.
    with `LOOPS_USERNAME` and `LOOPS_PASSWORD` (its environment, or the `.env` file of the checkout, which every program
    of the user can read already) and keeps the session cookie in memory.
 
+6. **HTTP too, on a loopback port of its own** (the owner asked for both transports on 2026-12-25). `mcp/http.ts` is
+   the Streamable HTTP transport in its plainest form: a client posts one JSON-RPC message to
+   `/mcp?repo=<absolute path>` and gets one JSON answer, with no stream and no session. The console starts the listener
+   with `--mcp-port` (`LOOPS_MCP_PORT`, off by default); `node scripts/mcp.mjs --http` runs the same listener alone. It
+   always binds `127.0.0.1` and refuses a Host or an Origin that is not a loopback name, so neither the network, the
+   tunnel, the reverse proxy nor a web page reaches it. It calls the API as the stdio process does and signs in with the
+   credentials of the console. The route on the port of the console stays rejected, for the reason of decision 1. Over
+   HTTP the server cannot see the working folder, so the address names the repository; the tools and the scope rule are
+   the same.
+
 ## Consequences
+
+- With `--mcp-port`, a program of this machine reaches the loop tools with no sign-in of its own, also when the console
+  has one. Such a program can read the `.env` file with the credentials already, so the port opens nothing new for it;
+  the sign-in still guards every way in from another machine. The `repo` of the address is what the client says it is:
+  the scope keeps an agent on its own loops, and it is not a wall between programs of one user.
 
 - The MCP server gives an agent no power that it did not have. A session on this machine could always call the API with
   `curl`, and a loop run has full permissions in its repository. The server makes the right calls easy and the calls
