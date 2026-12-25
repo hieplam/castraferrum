@@ -19,6 +19,11 @@ describe('the workflow', () => {
     expect(/^permissions:\n((?: .*\n)+)/m.exec(workflow)![1]!.trim()).toBe('contents: read');
   });
 
+  it('runs on Windows only: a macOS runner is scarce and slow', () => {
+    expect([...workflow.matchAll(/^\s*runs-on: (.*)$/gm)].map((m) => m[1])).toEqual(['windows-latest']);
+    expect(workflow).not.toMatch(/macos/i);
+  });
+
   it('runs every step of verify, in its order, and a failed one does not stop the next', () => {
     const steps = workflow.split(/^ {6}- /m).filter((s) => s.includes('steps.mjs run '));
     expect(steps.map((s) => /steps\.mjs run (\S+)/.exec(s)![1])).toEqual([...verifySteps(verify).map((s: Step) => s.name), 'visual-threshold']); // source: package.json, and issue 563

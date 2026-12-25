@@ -1,4 +1,4 @@
-// The steps of `bun run verify` on a GitHub-hosted runner with Windows or macOS (.github/workflows/cross-platform.yml, issue 563).
+// The steps of `bun run verify` on a GitHub-hosted runner with Windows (.github/workflows/cross-platform.yml, issue 563).
 // The list comes from package.json, so it cannot differ from `verify`.
 //
 //   bun scripts/cross-platform/steps.mjs run <step>   runs one step; its output goes to reports/cross-platform/<step>.log too
