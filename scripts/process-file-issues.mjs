@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Files one GitHub issue for each process-review cluster of 2 or more events (spec 2.12, goal G14).
 // No model runs here. The cluster key is `cluster.fingerprint` (12 hex characters, spec 2.11), made by the review writer.
 //   bun scripts/process-file-issues.mjs <review-file> [--dry-run]

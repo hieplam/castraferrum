@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Probe of the goal-writing loop (task W2 of epic castraferrum#217). It uses no model.
 //
 //   bun scripts/goal-writer-probe.mjs -R <owner/name> [--gap-hours <n>]

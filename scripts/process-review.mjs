@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Builds the process-review file in two steps (spec 2.12, decision 21, goal G14). The program counts, the model only groups.
 //   bun scripts/process-review.mjs first-pass --events <f> [--signals <f>] [--rules <f>] --repo <o/r> --from <ISO> --to <ISO> --out <f>
 //   bun scripts/process-review.mjs first-pass --real [--rules <f>] [--until <ISO>]

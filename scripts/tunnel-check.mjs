@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Tests the Cloudflare tunnel on the real machine (phase 2 spec G6 and G8 to G10, task R6b): the DNS answer of the
 // console name, the tunnel connection, the parent of cloudflared, the token in command lines and logs, the path of a
 // request through the Cloudflare edge, the sign-in wall, the Secure cookie, live updates and the closed home ports.
@@ -91,7 +91,7 @@ export function holdsTokenPart(text, token) {
 }
 
 const isCloudflared = (p) => /^cloudflared(\.exe)?$/i.test(p.name ?? '');
-const isNode = (p) => /^node(\.exe)?$/i.test(p?.name ?? '');
+const isBun = (p) => /^bun(\.exe)?$/i.test(p?.name ?? '');
 const accessHeaders = (env) => (env.CF_ACCESS_CLIENT_ID && env.CF_ACCESS_CLIENT_SECRET ? { 'CF-Access-Client-Id': env.CF_ACCESS_CLIENT_ID, 'CF-Access-Client-Secret': env.CF_ACCESS_CLIENT_SECRET } : {});
 
 /** Every check: resolves when it passes, throws an Error with the reason when it fails. */
@@ -159,7 +159,7 @@ function checks(d) {
       const listener = await d.listener(7070);
       if (listener === undefined) throw new Error('no process listens on port 7070');
       const parent = list.find((p) => p.pid === listener);
-      if (!isNode(parent)) throw new Error(`the process on port 7070 is ${parent?.name ?? `pid ${listener}`}, expected node.exe`);
+      if (!isBun(parent)) throw new Error(`the process on port 7070 is ${parent?.name ?? `pid ${listener}`}, expected bun.exe`);
       const stray = tunnels.filter((p) => p.ppid !== listener);
       if (stray.length) throw new Error(`cloudflared (pid ${stray.map((p) => p.pid).join(', ')}) is not a child of the console (pid ${listener})`);
     },

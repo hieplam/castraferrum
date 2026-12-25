@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 // Says whether a process review is due (spec 2.12, goal G14).
 //   bun scripts/process-review-due.mjs [--now ISO] [--dir reports/process-review] [--event period_ended|epic_closed]
 // Prints {"due","reason","last"}. Due: no `<date>.json` in the folder, or the newest is 7 or more days old, or --event.

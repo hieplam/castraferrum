@@ -48,7 +48,8 @@ design-system page `design/ds/index.html` and the approved preview `design/ds/pr
 ## Requirements
 
 - [Bun](https://bun.com) 1.5.0 or newer (`bun --version`). It is the package manager, the runtime and the only way into every
-  command of this repository; `npm` and `npx` refuse to run here. Node is not needed.
+  command of this repository; `npm` and `npx` refuse to run here. The console needs no Node;
+  only a goal-driven loop does, because its probe commands run `node` with `epic.mjs` of agent-plugins.
 - Docker (Docker Desktop on Windows and macOS) for PostgreSQL only.
 - Claude Code installed and logged in on the same machine. The console uses that login; it never uses an
   `ANTHROPIC_API_KEY`.
@@ -137,7 +138,7 @@ characters), best in `.env` as `LOOPS_USERNAME` and `LOOPS_PASSWORD`: a command 
 and to shell history. With both set, the startup log prints `Sign-in: on (user <name>)` instead of the warning.
 Setting only one of them, or a shorter password, stops the server with exit code 2.
 
-On Windows the first start shows a firewall dialog for `node.exe`. Allow access on the **Private** network profile only.
+On Windows the first start shows a firewall dialog for `bun.exe`. Allow access on the **Private** network profile only.
 To add the rule yourself, run this once in an administrator PowerShell:
 
 ```powershell
