@@ -154,6 +154,15 @@ module.exports = {
       to: { path: `^server/|${SERVER_LIBS}` },
     },
 
+    // ---------------------------------------------------------------- mcp/
+    {
+      name: 'mcp-http-client-only',
+      comment: 'mcp/ (the MCP server that agents of other repositories start, ADR 0008) is a client of the HTTP API: it uses shared/ for the types and never imports server/, web/ or a server library',
+      severity: 'error',
+      from: { path: '^mcp/', pathNot: TEST_FILE },
+      to: { path: `^(server|web)/|${SERVER_LIBS}` },
+    },
+
     // ---------------------------------------------------------------- common
     {
       name: 'no-circular',

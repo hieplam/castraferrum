@@ -10,7 +10,7 @@ import extractDepcruiseOptions from 'dependency-cruiser/config-utl/extract-depcr
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const FIXTURES = join(ROOT, 'tests', 'arch-fixtures');
 const CONFIG = join(ROOT, '.dependency-cruiser.cjs');
-const SOURCE_DIRS = ['server', 'shared', 'web', 'tests'];
+const SOURCE_DIRS = ['server', 'shared', 'web', 'mcp', 'tests'];
 
 /** A rule imports cannot express: only web/api/ may call the network (fetch, EventSource, WebSocket, XHR). */
 export const NETWORK_RULE = 'web-only-api-calls-network';
@@ -58,7 +58,7 @@ export async function checkSources() {
  * Passes when every declared violation is caught, none is unexpected, and every rule has at least one violating file.
  */
 export async function checkFixtures() {
-  const actual = [...(await depcruise(FIXTURES, ['server', 'shared', 'web'])), ...scanNetworkCalls(FIXTURES)];
+  const actual = [...(await depcruise(FIXTURES, ['server', 'shared', 'web', 'mcp'])), ...scanNetworkCalls(FIXTURES)];
   const expected = declaredViolations();
   const remaining = actual.map(key);
   const caught = [];

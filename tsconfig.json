@@ -9,6 +9,6 @@
     // the config files (vite, vitest, playwright, drizzle) import ./server/config.ts with its extension for the native config loader of Vite
     "allowImportingTsExtensions": true
   },
-  "include": ["server", "shared", "tests", "scripts", "*.ts"],
+  "include": ["server", "shared", "mcp", "tests", "scripts", "*.ts"],
   "exclude": ["tests/arch-fixtures"]
 }
