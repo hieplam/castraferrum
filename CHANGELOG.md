@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.19.0](https://github.com/hieplam/castraferrum/compare/v0.18.2...v0.19.0) (2026-12-25)
+
+
+### Features
+
+* a command loop - the executor kind command runs one command with no session ([#541](https://github.com/hieplam/castraferrum/issues/541)) ([8a92d2f](https://github.com/hieplam/castraferrum/commit/8a92d2fc5f7adb34e487e7a478454bd191bebf29))
+* a loop with no probe can stay active over a restart of the server ([#626](https://github.com/hieplam/castraferrum/issues/626)) ([cbd5ab8](https://github.com/hieplam/castraferrum/commit/cbd5ab839c8273a444d07be25c0efd6f4217aad8))
+* an MCP server lets the agents of other repositories manage their loops ([#627](https://github.com/hieplam/castraferrum/issues/627)) ([79c83c7](https://github.com/hieplam/castraferrum/commit/79c83c7b5acbf5d508100671b87988328e9598a6))
+* Bun is the package manager, the runtime and the only entry of the commands ([#629](https://github.com/hieplam/castraferrum/issues/629)) ([26e24b9](https://github.com/hieplam/castraferrum/commit/26e24b91342d8c808f8c041a445b3d75930e91b7))
+* **design:** draw open in terminal in the design system and the preview (OT3) ([#553](https://github.com/hieplam/castraferrum/issues/553)) ([72516c5](https://github.com/hieplam/castraferrum/commit/72516c5282975d1d07022c8dd61a66b914fc1f73))
+* **editor:** Resume command in the editor and the loop's settings (OT6) ([#564](https://github.com/hieplam/castraferrum/issues/564)) ([2dd1473](https://github.com/hieplam/castraferrum/commit/2dd1473593ba8e9987d4cfad518b7d5d36c96104))
+* **goals:** the console runs the goal check of epic-loop, and scripts/goal-check.mjs is gone ([#543](https://github.com/hieplam/castraferrum/issues/543)) ([11580ee](https://github.com/hieplam/castraferrum/commit/11580ee14cc00dfee8590d619acd88e3f847d14d))
+* **run:** Open in terminal on the run page; UC-44 (OT7) ([#565](https://github.com/hieplam/castraferrum/issues/565)) ([0670974](https://github.com/hieplam/castraferrum/commit/067097430232903a9e0d2a21d3d9bf7cf1df0979))
+* **settings:** the Terminal group on Settings (OT5) ([#561](https://github.com/hieplam/castraferrum/issues/561)) ([7a2b039](https://github.com/hieplam/castraferrum/commit/7a2b039067dbb734d3535f03454dc5b17443bba5))
+* **settings:** the terminal setting on the server, and a resume command for each loop ([#550](https://github.com/hieplam/castraferrum/issues/550)) ([f63745b](https://github.com/hieplam/castraferrum/commit/f63745be16bcd53025075019c2d555fb97e99875))
+* **terminal:** open the session of an ended run in a terminal, on the server ([#560](https://github.com/hieplam/castraferrum/issues/560)) ([7b60297](https://github.com/hieplam/castraferrum/commit/7b6029722bba9708e1e5c3439dbe349b12a19ef2))
+* **tests:** the visual tests compare the app with the live approved preview ([#548](https://github.com/hieplam/castraferrum/issues/548)) ([83b37ad](https://github.com/hieplam/castraferrum/commit/83b37ad51fee0707cebbc60d03d7a090b2634b98))
+* the MCP tools over HTTP too, on a loopback port of the console ([#628](https://github.com/hieplam/castraferrum/issues/628)) ([0b67b82](https://github.com/hieplam/castraferrum/commit/0b67b82233c3e55cb08bc5ae6e776a8caa4a6942))
+
+
+### Bug Fixes
+
+* **ci:** map the Postgres service to a port outside the temporary range ([#600](https://github.com/hieplam/castraferrum/issues/600)) ([eb99745](https://github.com/hieplam/castraferrum/commit/eb99745b0f544bfbc7dfc1353e63f963c4da1538))
+* **deps:** clear the critical and high npm audit findings ([#587](https://github.com/hieplam/castraferrum/issues/587)) ([7106d29](https://github.com/hieplam/castraferrum/commit/7106d2903d9e76a72764efb22ab5140e2c12784b))
+* **deps:** replace the vulnerable esbuild under [@esbuild-kit](https://github.com/esbuild-kit) ([#611](https://github.com/hieplam/castraferrum/issues/611)) ([cde6f50](https://github.com/hieplam/castraferrum/commit/cde6f50c500084c47e433a67f1a40c5a2d9e4bf1))
+* **design:** a long repo path in a note no longer scrolls a phone sideways ([#624](https://github.com/hieplam/castraferrum/issues/624)) ([addc6fc](https://github.com/hieplam/castraferrum/commit/addc6fc7c41c0808808eec1f7448819f404b2099))
+* **design:** fit the combobox demo in its frame and run design:fit in verify ([#604](https://github.com/hieplam/castraferrum/issues/604)) ([22adda0](https://github.com/hieplam/castraferrum/commit/22adda03e6b835c6bcb29afe1ce752dd1af7542e))
+* **design:** long values, long segments and unread terminal settings have a state ([#590](https://github.com/hieplam/castraferrum/issues/590)) ([4d3d8be](https://github.com/hieplam/castraferrum/commit/4d3d8be2eb87018ee660e94ab16a0b10aca581ed))
+* **gate:** draw each gate job title as one text node, as the preview does ([#595](https://github.com/hieplam/castraferrum/issues/595)) ([27099aa](https://github.com/hieplam/castraferrum/commit/27099aa024c44b60edd5baab2565b04dab154af2))
+* **gate:** put the gate trees in .worktrees/.castraferrum-gate of the repository ([#544](https://github.com/hieplam/castraferrum/issues/544)) ([f1a4a63](https://github.com/hieplam/castraferrum/commit/f1a4a633c130893320a1b329fe3eab18903ed1f2))
+* **hooks:** the commit-msg hook refuses the coupling that CI refuses ([#573](https://github.com/hieplam/castraferrum/issues/573)) ([add3db2](https://github.com/hieplam/castraferrum/commit/add3db226d230ceeff3a2c09ae847e7500966b31))
+* **hooks:** the pre-commit hook refuses the coupling that CI refuses ([#575](https://github.com/hieplam/castraferrum/issues/575)) ([da4d10f](https://github.com/hieplam/castraferrum/commit/da4d10f50b30a11aff373e12f86ecf66e751946d))
+* **i18n:** a refused action never shows "undefined" ([#585](https://github.com/hieplam/castraferrum/issues/585)) ([a2c3ede](https://github.com/hieplam/castraferrum/commit/a2c3edef992a911cfc6b7d938f15d8d04e37b33f))
+* **i18n:** a server that answered is not called unreachable ([#588](https://github.com/hieplam/castraferrum/issues/588)) ([9856efd](https://github.com/hieplam/castraferrum/commit/9856efd47ebcc10d263e7d61c835b92a65362760))
+* **local-name:** send no TLS server name for an IP address ([#545](https://github.com/hieplam/castraferrum/issues/545)) ([e1fc640](https://github.com/hieplam/castraferrum/commit/e1fc640686c8b5857dd1956217462fa2d0f0e67e))
+* open a window that stays for each terminal app on Windows ([#622](https://github.com/hieplam/castraferrum/issues/622)) ([dd8cd9e](https://github.com/hieplam/castraferrum/commit/dd8cd9e657c8dde334cd94b8e156e0b9b98b637e))
+* stop the process of a command loop on Windows ([#620](https://github.com/hieplam/castraferrum/issues/620)) ([88d7038](https://github.com/hieplam/castraferrum/commit/88d7038254bd2270ad91f586287b5a517f3e1814))
+* **terminal:** name a missing launcher, and keep a long toast and host name in place ([#577](https://github.com/hieplam/castraferrum/issues/577)) ([5928c5c](https://github.com/hieplam/castraferrum/commit/5928c5c8fe84a1ad4cfdb4d8298a47240781edbb))
+* **test:** keep the test WebKit off the accessibility bus of the desktop ([#598](https://github.com/hieplam/castraferrum/issues/598)) ([88e7b7b](https://github.com/hieplam/castraferrum/commit/88e7b7b9bf45e29f46ee7203f0ab68e90d4a12c9))
+* **tests:** the end-to-end tests on Linux: folder tests, WebKit libraries, text layout ([#547](https://github.com/hieplam/castraferrum/issues/547)) ([22a16ed](https://github.com/hieplam/castraferrum/commit/22a16edf062cc9dbb3ff84e84925241b884618ae))
+* **tests:** the port of the test server and of the database proxy stays taken while they are down ([#562](https://github.com/hieplam/castraferrum/issues/562)) ([298a09c](https://github.com/hieplam/castraferrum/commit/298a09c4072a3a856c41011fcd69f38f2c4d573a))
+* **tests:** the server child binds port 0 and reports it, so no port is picked before it is taken ([#557](https://github.com/hieplam/castraferrum/issues/557)) ([fb1ca56](https://github.com/hieplam/castraferrum/commit/fb1ca56f9041981ef3953d61f564b044bd57241c))
+* **test:** the visual tests never write two pictures under one name ([#581](https://github.com/hieplam/castraferrum/issues/581)) ([81be431](https://github.com/hieplam/castraferrum/commit/81be431a92cdea7c7411710145085f21faf7eb45))
+* **test:** the visual tests see a near colour (per-pixel threshold 0.05) ([#580](https://github.com/hieplam/castraferrum/issues/580)) ([bde1095](https://github.com/hieplam/castraferrum/commit/bde1095bdd928c384bf27ad81760fba03df7ec49))
+
 ## [0.18.2](https://github.com/hieplam/castraferrum/compare/v0.18.1...v0.18.2) (2026-11-21)
 
 
