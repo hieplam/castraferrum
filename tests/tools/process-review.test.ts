@@ -13,7 +13,7 @@ const script = join(root, 'scripts', 'process-review.mjs');
 const eventsFile = join(root, 'tests', 'fixtures', 'process-review', 'events.json');
 const signalsFile = join(root, 'tests', 'fixtures', 'process-review', 'signals.json');
 const fixture = (name: string) => join(root, 'tests', 'tools', 'fixtures', 'process-first-pass', `${name}.json`);
-const CHECK = { kind: 'test', name: 'x.test.ts', replay: 'npx vitest run x.test.ts' };
+const CHECK = { kind: 'test', name: 'x.test.ts', replay: 'bun --bun vitest run x.test.ts' };
 const EVENT = { id: 'a1', at: '2026-10-20T00:00:00Z', loop: 'l', status: 'failed', text: 'x' };
 
 const cleanups: Array<() => void> = [];
@@ -26,7 +26,7 @@ function temp(): string {
   return dir;
 }
 function run(...args: string[]) {
-  const r = spawnSync(process.execPath, ['--import', 'tsx', script, ...args], { cwd: root, encoding: 'utf8' });
+  const r = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8' });
   return { code: r.status, out: r.stdout, err: r.stderr };
 }
 function json(dir: string, name: string, value: unknown): string {

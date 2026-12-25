@@ -14,11 +14,13 @@ describe('gate_commands', () => {
   });
 
   it('stubCommandProblem refuses a line that holds test:e2e', () => {
+    expect(stubCommandProblem('bun run test:e2e tests/e2e/a.spec.ts')).toMatch(/test:e2e/);
     expect(stubCommandProblem('npm run test:e2e -- tests/e2e/a.spec.ts')).toMatch(/test:e2e/);
   });
 
-  it('stubCommandProblem refuses npm run verify', () => {
-    expect(stubCommandProblem('npm run verify')).toMatch(/npm run verify/);
+  it('stubCommandProblem refuses a whole verify, of Bun and of npm', () => {
+    expect(stubCommandProblem('bun run verify')).toMatch(/run verify/);
+    expect(stubCommandProblem('npm run verify')).toMatch(/run verify/);
   });
 
   it('stubCommandProblem refuses playwright with no --project visual', () => {
@@ -27,11 +29,12 @@ describe('gate_commands', () => {
   });
 
   it('stubCommandProblem refuses a visual run with no build first', () => {
-    expect(stubCommandProblem('npx playwright test --project visual')).toMatch(/npm run build &&/);
-    expect(stubCommandProblem('echo npm run build && npx playwright test --project visual')).toMatch(/npm run build &&/);
+    expect(stubCommandProblem('npx playwright test --project visual')).toMatch(/bun run build &&/);
+    expect(stubCommandProblem('echo npm run build && npx playwright test --project visual')).toMatch(/bun run build &&/);
   });
 
   it('stubCommandProblem passes a visual run after a build, and a plain unit run', () => {
+    expect(stubCommandProblem('bun run build && bun --bun playwright test --project visual')).toBeNull();
     expect(stubCommandProblem('npm run build && npx playwright test --project visual')).toBeNull();
     expect(stubCommandProblem('npx vitest run --project unit tests/tools/a.test.ts')).toBeNull();
   });

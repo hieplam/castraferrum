@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Probe of the goal-writing loop (task W2 of epic castraferrum#217). It uses no model.
 //
-//   node scripts/goal-writer-probe.mjs -R <owner/name> [--gap-hours <n>]
+//   bun scripts/goal-writer-probe.mjs -R <owner/name> [--gap-hours <n>]
 //
 // Run it with the repository as the working folder. It prints one probe line (spec 2.1) and exits 0.
 // Only issues by the owner (the owner part of -R) or app/github-actions count in checks 2 and 3.

@@ -2,7 +2,7 @@
 // Tests the whole local-name chain on the real machine (phase 3 spec D11, tasks N0 and N6): public DNS, the DNS servers of the PC,
 // nginx, TLS, the Let's Encrypt certificate, the absence of the old own issuer, redirect, SSE, port 7070.
 //
-//   node scripts/local-name-check.mjs [--pc-ip=<address>] [--nginx=<path>] [--nginx-conf=<path>] [--name=<name>] [--public-dns=<address>]
+//   bun scripts/local-name-check.mjs [--pc-ip=<address>] [--nginx=<path>] [--nginx-conf=<path>] [--name=<name>] [--public-dns=<address>]
 //
 // nginx is C:/nginx/nginx.exe when that file exists, else `nginx` on PATH; --nginx replaces it. A given program runs with
 // its own folder as the prefix (-p), so `nginx -t` finds logs/ there. The config is C:/nginx/conf/castra.conf (the README

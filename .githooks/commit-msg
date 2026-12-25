@@ -2,6 +2,6 @@
 # Refuses a commit message that CI refuses: Vietnamese, or coupling (such as a bare issue number).
 # git sets GIT_EDITOR=: when no editor opens. It then keeps the lines that start with "#", so they are scanned too.
 if [ "$GIT_EDITOR" = ":" ]; then
-  exec node scripts/lang-scan.mjs --message "$1" --coupling --keep-comments
+  exec bun scripts/lang-scan.mjs --message "$1" --coupling --keep-comments
 fi
-exec node scripts/lang-scan.mjs --message "$1" --coupling
+exec bun scripts/lang-scan.mjs --message "$1" --coupling

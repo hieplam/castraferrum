@@ -246,4 +246,15 @@ describe('time zone', () => {
     expect(tzLabel(TZ, NOW)).toBe('Asia/Ho_Chi_Minh (UTC+07:00)');
     expect(tzLabel('America/New_York', NOW)).toBe('America/New_York (UTC-04:00)');
   });
+
+  // Safari and Bun give a zone back under the name that they were asked for, so only a table knows that two names are one zone.
+  it('an old and a new name of one zone make one row, the one that the loop stored', async () => {
+    const { tzOptions } = await import('./time-zones');
+    for (const [old, now] of [['Asia/Calcutta', 'Asia/Kolkata'], ['Europe/Kiev', 'Europe/Kyiv'], ['Asia/Saigon', 'Asia/Ho_Chi_Minh']] as const) {
+      for (const stored of [old, now]) expect(tzOptions(stored).filter((z) => z === old || z === now), stored).toContain(stored);
+    }
+    expect(tzOptions('Asia/Calcutta')).not.toContain('Asia/Kolkata');
+    expect(tzOptions('Asia/Kolkata')).not.toContain('Asia/Calcutta');
+    expect(tzOptions('Europe/Kiev')).not.toContain('Europe/Kyiv');
+  });
 });

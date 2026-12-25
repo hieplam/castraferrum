@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Files one GitHub issue for each process-review cluster of 2 or more events (spec 2.12, goal G14).
 // No model runs here. The cluster key is `cluster.fingerprint` (12 hex characters, spec 2.11), made by the review writer.
-//   node scripts/process-file-issues.mjs <review-file> [--dry-run]
+//   bun scripts/process-file-issues.mjs <review-file> [--dry-run]
 // gh is `LOOPS_GH_BIN` or `gh`; a `.mjs` value runs with node. Every cluster is checked before the first gh call.
 // Exit 0: done. Exit 2: usage, or a review file or cluster that is not valid (nothing was written). Exit 1: a gh call failed.
 import { spawnSync } from 'node:child_process';

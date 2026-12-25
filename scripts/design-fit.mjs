@@ -1,4 +1,4 @@
-// npm run design:fit — checks that every demo of the design-system page (design/ds/index.html) fits its frame.
+// bun run design:fit — checks that every demo of the design-system page (design/ds/index.html) fits its frame.
 // Opens the page in Playwright's Chromium at 1440x900 and 390x844 (light and dark are stacked on the page) and, inside
 // every `.ds-stage`, counts the visible elements whose box leaves the stage at the top or the bottom. An element inside
 // a scrolling box of the demo is reachable by scrolling and does not count, except the pinned bars of an overlay

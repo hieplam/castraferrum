@@ -12,7 +12,7 @@ tools from a program, so the console gets an MCP server.
 
 ## Decision
 
-1. **A process on stdio, not a route on the port of the console.** `node scripts/mcp.mjs` is a small program that the MCP client
+1. **A process on stdio, not a route on the port of the console.** `bun --no-env-file scripts/mcp.mjs` is a small program that the MCP client
    starts in the folder of the other repository. It speaks MCP on stdin and stdout and calls the HTTP API of the
    running console (`CASTRAFERRUM_URL`, default `http://127.0.0.1:<LOOPS_PORT or 7070>`). The console itself does not
    change: no new route, no new way to sign in. Rejected: a `/mcp` route of the Fastify server. It would be a second
@@ -31,7 +31,7 @@ tools from a program, so the console gets an MCP server.
 4. **No MCP library.** A server that only has tools needs four methods (`initialize`, `ping`, `tools/list`,
    `tools/call`) over lines of JSON-RPC. `mcp/protocol.ts` writes them by hand, and zod (already a dependency) turns the
    argument schemas into JSON Schema. Rejected: the official SDK, which brings an HTTP server and its packages into a
-   project that counts its dependencies (`npm run audit:ratchet`) for a part that it would not use.
+   project that counts its dependencies (`bun run audit:ratchet`) for a part that it would not use.
 5. **Sign-in with the credentials of the console.** When the console answers `UNAUTHENTICATED`, the server signs in
    with `LOOPS_USERNAME` and `LOOPS_PASSWORD` (its environment, or the `.env` file of the checkout, which every program
    of the user can read already) and keeps the session cookie in memory.
@@ -39,7 +39,7 @@ tools from a program, so the console gets an MCP server.
 6. **HTTP too, on a loopback port of its own** (the owner asked for both transports on 2026-12-25). `mcp/http.ts` is
    the Streamable HTTP transport in its plainest form: a client posts one JSON-RPC message to
    `/mcp?repo=<absolute path>` and gets one JSON answer, with no stream and no session. The console starts the listener
-   with `--mcp-port` (`LOOPS_MCP_PORT`, off by default); `node scripts/mcp.mjs --http` runs the same listener alone. It
+   with `--mcp-port` (`LOOPS_MCP_PORT`, off by default); `bun scripts/mcp.mjs --http` runs the same listener alone. It
    always binds `127.0.0.1` and refuses a Host or an Origin that is not a loopback name, so neither the network, the
    tunnel, the reverse proxy nor a web page reaches it. It calls the API as the stdio process does and signs in with the
    credentials of the console. The route on the port of the console stays rejected, for the reason of decision 1. Over
@@ -60,5 +60,5 @@ tools from a program, so the console gets an MCP server.
 - A loop run of a repository that has the server in its MCP settings gets the tools too. A run can so stop its own
   loop, or make another loop. Each loop that an agent makes still shows in the console, where a person can stop it.
 - `mcp/` is a new entry folder with its own layer rule (`mcp-http-client-only`): it shares only `shared/` with the
-  console. A change of a contract that a tool uses fails `npm run typecheck`.
+  console. A change of a contract that a tool uses fails `bun run typecheck`.
 - The server needs a running console. With none, each tool answers `CONSOLE_UNREACHABLE` with the command that starts it.

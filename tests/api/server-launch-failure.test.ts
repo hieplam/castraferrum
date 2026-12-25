@@ -1,5 +1,5 @@
 // A failed ServerProcess.launch must not leave a live handle behind (issue 443). The Postgres proxy that launch starts keeps
-// the event loop of the caller alive, so `npm run phone:check` hung for 80 minutes after the server failed to start.
+// the event loop of the caller alive, so `bun run phone:check` hung for 80 minutes after the server failed to start.
 // The caller below catches the error and then only waits for its own event loop to end: it exits by itself when launch cleaned up.
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ try {
 
 describe('ServerProcess.launch after a failed start', () => {
   it('lets the process end: the proxy and the child are stopped', () => {
-    const res = spawnSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', CALLER], {
+    const res = spawnSync(process.execPath, ['-e', CALLER], {
       cwd: process.cwd(),
       env: process.env,
       encoding: 'utf8',

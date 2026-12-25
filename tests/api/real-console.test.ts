@@ -1,5 +1,5 @@
 // The REAL console (not test mode) no longer has the Mock executor: the project owner decided to drop Mock entirely.
-// Builds the exact wiring of main.ts with testMode = false, mockExecutor = false (like `npm start`): the executor list
+// Builds the exact wiring of main.ts with testMode = false, mockExecutor = false (like `bun start`): the executor list
 // has only Claude, a Mock loop is rejected at the field, the /api/__test/* routes do not exist. Mock is left for tests only.
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

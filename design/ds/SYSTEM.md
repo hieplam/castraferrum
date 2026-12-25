@@ -15,7 +15,7 @@ The values below are copied from the spec; `tests/tools/ds-tokens-spec.test.ts` 
   show the same pages and the same components, with more room. Never design a desktop-only control.
 - **Tokens only.** A component never writes a colour, size, spacing, radius, duration or layer value. It reads a token
   of `tokens.css`. The only literal lengths allowed are the two breakpoints inside media queries (a media query cannot
-  read a custom property): `max-width: 639.98px` (phone) and `min-width: 1024px` (wide). `npm run design:lint` fails on
+  read a custom property): `max-width: 639.98px` (phone) and `min-width: 1024px` (wide). `bun run design:lint` fails on
   anything else.
 - **One component per job.** A list is the inset list, a menu is the menu, a confirmation is the sheet or dialog. Do
   not build a second component that does the same job with a different look.
@@ -28,7 +28,7 @@ The values below are copied from the spec; `tests/tools/ds-tokens-spec.test.ts` 
 ## Tokens
 
 Every token below is defined in `tokens.css` and listed in [`required-tokens.json`](required-tokens.json);
-`npm run design:tokens -- design/ds/tokens.css --pairs design/ds/contrast-pairs.json --require design/ds/required-tokens.json`
+`bun run design:tokens design/ds/tokens.css --pairs design/ds/contrast-pairs.json --require design/ds/required-tokens.json`
 fails when one is missing. Colours exist in both themes: light is the default set (`:root, [data-theme="light"]`), dark
 is `:root[data-theme="dark"], [data-theme="dark"]`. The other tokens are defined once in `:root`, and the phone values
 override them inside `@media (max-width: 639.98px)`.
@@ -175,7 +175,7 @@ No colour token may be added: the colours are exactly the 41 above. A new colour
   - `--border-strong` and `--focus` on the backgrounds they sit on: 3:1.
 - A new text-on-background combination that is not a listed pair is a gap: add the pair to `contrast-pairs.json` (and
   prove it passes) before you use it.
-- `npm run design:tokens` computes every pair and fails below the minimum.
+- `bun run design:tokens` computes every pair and fails below the minimum.
 
 ## Interaction states
 
@@ -737,6 +737,6 @@ non-colour value becomes a token in `tokens.css`, `required-tokens.json` and thi
 ## The checklist for every UI pull request
 
 - [ ] The pull request body names the components it used, or the `design-system` issue it opened.
-- [ ] `npm run ratchets` is green.
+- [ ] `bun run ratchets` is green.
 - [ ] Every changed state has a preview state and a visual test.
 - [ ] Both themes (light and dark) and both widths (phone 390px and desktop 1440px) were checked.

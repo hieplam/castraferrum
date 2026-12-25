@@ -44,9 +44,9 @@ export type Config = {
   /** `--public-url`, `LOOPS_PUBLIC_URL`: the https address that people open (a reverse proxy in front). Startup prints it. */
   publicUrl?: string;
   /**
-   * `--cloudflare=<token>` (`npm_config_cloudflare`, `LOOPS_CLOUDFLARE`): the console starts the tunnel connector with this token
+   * `--cloudflare=<token>` (`LOOPS_CLOUDFLARE`): the console starts the tunnel connector with this token
    * (remote-access spec D7). `command` comes from `--cloudflared` (default `cloudflared` on PATH; a `.mjs` path runs with this
-   * Node binary). Needs `auth` (D8). Kept in memory only; never printed.
+   * Bun). Needs `auth` (D8). Kept in memory only; never printed.
    */
   tunnel?: { token: string; command: string[] };
   /**
@@ -88,7 +88,7 @@ export function redactUrl(url: string): string {
   return url.replace(/\/\/([^:/@]+):[^@]*@/, '//$1:***@');
 }
 
-export const USAGE = `Usage: npm start -- [flags]
+export const USAGE = `Usage: bun start [flags]
 
 Flags (a value is written --name=value or --name value):
   --host=<address>   LOOPS_HOST=<address>   interface to listen on (default 127.0.0.1; 0.0.0.0 = every IPv4 interface)
@@ -102,8 +102,8 @@ Flags (a value is written --name=value or --name value):
   --cloudflared=<path>  LOOPS_CLOUDFLARED=<path>  the cloudflared program (default cloudflared on PATH)
   --help             -                      print this text and exit 0
 
-Order of precedence: argument, then npm_config_<name> (npm start --host=...), then LOOPS_<NAME> (environment or .env), then the default.
---remote beats npm_config_host and LOOPS_HOST. --remote and --host as arguments together are an error.
+Order of precedence: argument, then LOOPS_<NAME> (environment or .env), then the default.
+--remote beats LOOPS_HOST. --remote and --host as arguments together are an error.
 A command line is visible to other processes and to shell history: put LOOPS_PASSWORD and LOOPS_CLOUDFLARE in .env instead of using
 --password and --cloudflare.`;
 
@@ -139,7 +139,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]!;
     if (!arg.startsWith('--')) {
-      // Never echo the word: it can be a secret, for example the token of `npm start --cloudflare <token>` (goal G9).
+      // Never echo the word: it can be a secret, for example the token of `bun start --cloudflare <token>` (goal G9).
       throw new UsageError(
         `unexpected argument (${arg.length} characters): write a value as --name=value; for the tunnel token use --cloudflare=<token> or LOOPS_CLOUDFLARE in .env`,
       );
@@ -170,32 +170,17 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
   return out;
 }
 
-/**
- * Value of a flag from npm: `npm start --host=x` arrives as npm_config_host=x. A bare --host arrives as "true"
- * (measured with npm 11.17.0), which is not a value.
- */
-function npmValue(env: Env, name: string): string | undefined {
-  const raw = env[`npm_config_${name}`];
-  if (raw === undefined || raw === '') return undefined;
-  if (raw === 'true') throw new UsageError(`--${name} needs a value: write --${name}=<value>`);
-  return raw;
-}
-
 export function loadConfig(env: Env = process.env, argv: readonly string[] = []): Config {
   const args = parseArgs(argv);
-  // npm hands `npm start --remote` over as npm_config_remote=true; --no-remote and --remote=false arrive as an empty string.
-  const remote = args.remote || env.npm_config_remote === 'true' || env.LOOPS_REMOTE === '1';
-  const host = args.host ?? (remote ? '0.0.0.0' : (npmValue(env, 'host') ?? (env.LOOPS_HOST || '127.0.0.1')));
-  const npmPort = args.port === undefined ? npmValue(env, 'port') : undefined;
+  const remote = args.remote || env.LOOPS_REMOTE === '1';
+  const host = args.host ?? (remote ? '0.0.0.0' : env.LOOPS_HOST || '127.0.0.1');
   // LOOPS_PORT=0: the system picks the port as the server binds it, and the server reports it (tests only, checked below).
-  const systemPort = args.port === undefined && npmPort === undefined && env.LOOPS_PORT === '0';
+  const systemPort = args.port === undefined && env.LOOPS_PORT === '0';
   const port = systemPort
     ? 0
     : args.port !== undefined
       ? readPort({ '--port': args.port }, '--port', 7070)
-      : npmPort !== undefined
-        ? readPort({ npm_config_port: npmPort }, 'npm_config_port', 7070)
-        : readPort(env, 'LOOPS_PORT', 7070);
+      : readPort(env, 'LOOPS_PORT', 7070);
   const auth = credentials(env, args);
   const publicUrl = readPublicUrl(env, args);
   const tunnel = readTunnel(env, args);
@@ -247,8 +232,8 @@ export function loadConfig(env: Env = process.env, argv: readonly string[] = [])
 
 /** Spec D1: both or neither; one alone, or a password under 8 characters, is a usage error (exit 2). The message never echoes a value. */
 function credentials(env: Env, args: ParsedArgs): { username: string; password: string } | undefined {
-  const username = args.username ?? npmValue(env, 'username') ?? (env.LOOPS_USERNAME || undefined);
-  const password = args.password ?? npmValue(env, 'password') ?? (env.LOOPS_PASSWORD || undefined);
+  const username = args.username ?? (env.LOOPS_USERNAME || undefined);
+  const password = args.password ?? (env.LOOPS_PASSWORD || undefined);
   if (username === undefined && password === undefined) return undefined;
   if (password === undefined) throw new UsageError('--password is missing');
   if (username === undefined) throw new UsageError('--username is missing');
@@ -258,7 +243,7 @@ function credentials(env: Env, args: ParsedArgs): { username: string; password: 
 
 /** Spec D9: an absolute `https://` URL, or a usage error (exit 2). */
 function readPublicUrl(env: Env, args: ParsedArgs): string | undefined {
-  const raw = args.publicUrl ?? npmValue(env, 'public_url') ?? (env.LOOPS_PUBLIC_URL || undefined);
+  const raw = args.publicUrl ?? (env.LOOPS_PUBLIC_URL || undefined);
   if (raw === undefined) return undefined;
   let ok = false;
   try {
@@ -272,7 +257,7 @@ function readPublicUrl(env: Env, args: ParsedArgs): string | undefined {
 
 /** ADR 0008: the port of the MCP listener, or undefined when it is off. 0 is a port here (the system picks one). */
 function readMcpPort(env: Env, args: ParsedArgs): number | undefined {
-  const raw = args.mcpPort ?? npmValue(env, 'mcp_port') ?? (env.LOOPS_MCP_PORT || undefined);
+  const raw = args.mcpPort ?? (env.LOOPS_MCP_PORT || undefined);
   if (raw === undefined) return undefined;
   const port = Number(raw);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('--mcp-port must be a port (1-65535)');
@@ -281,9 +266,9 @@ function readMcpPort(env: Env, args: ParsedArgs): number | undefined {
 
 /** Spec D7: the token and the command of the tunnel connector, or undefined without `--cloudflare`. */
 function readTunnel(env: Env, args: ParsedArgs): { token: string; command: string[] } | undefined {
-  const token = args.cloudflare ?? npmValue(env, 'cloudflare') ?? (env.LOOPS_CLOUDFLARE || undefined);
+  const token = args.cloudflare ?? (env.LOOPS_CLOUDFLARE || undefined);
   if (token === undefined) return undefined;
-  const bin = args.cloudflared ?? npmValue(env, 'cloudflared') ?? (env.LOOPS_CLOUDFLARED || 'cloudflared');
+  const bin = args.cloudflared ?? (env.LOOPS_CLOUDFLARED || 'cloudflared');
   return { token, command: /\.mjs$/i.test(bin) ? [process.execPath, bin] : [bin] };
 }
 

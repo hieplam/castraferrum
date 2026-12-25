@@ -1,5 +1,5 @@
 // Buttons (`.btn`, `.iconbtn`, `.act`). An icon-only button always has an `aria-label` (its `label`) and, on a pointer device, the
-// tooltip of the same text. Never a native `title`: the lint (`npm run design:lint`) fails on it.
+// tooltip of the same text. Never a native `title`: the lint (`bun run design:lint`) fails on it.
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 import { cx } from './cx';
 import { Icon, type IconName } from './Icon';

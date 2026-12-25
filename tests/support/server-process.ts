@@ -4,17 +4,17 @@
 // - Its own DB `<test DB>_live_test` (one DB - one server, D19): created if missing, migrations applied when the server starts.
 // - The server connects to Postgres THROUGH `TcpProxy` -> the test cuts / reconnects the DB without touching the shared container.
 // - `cutDb()` / `restoreDb()`: the proxy keeps its port and resets each connection while the database is cut.
-// - The port of the server stays taken between `kill()` / `shutdown()` and `start()` (held-port.mjs, issue 556): a client gets a
-//   reset connection meanwhile, and no other process can listen there.
+// - Clients reach the server THROUGH a second `TcpProxy` too: `port` and `baseUrl` are the proxy, which keeps its port between
+//   `kill()` / `shutdown()` and `start()` (issue 556). A client gets a reset connection meanwhile, and no other process can listen
+//   there. `serverPort` is the port of the server process itself: the one in its log, and the one that answers on the network.
 // - `kill()` = kill the process (Windows: TerminateProcess - like a real server death); `shutdown()` = graceful stop over the IPC channel
-//   `{ type: 'shutdown' }` (D18 - Windows cannot send SIGINT to a child process); `start()` again on the same port.
-// - The port: the first start gives the server port 0, and the server reports the port that it got over IPC. Never pick a free
-//   port first and start the server on it later: between the two, another process can take the number (issue 555).
+//   `{ type: 'shutdown' }` (D18 - Windows cannot send SIGINT to a child process); `start()` again, behind the same port.
+// - The port of the server: each start gives it port 0, and it reports the port that it got over IPC. Never pick a free port first
+//   and start the server on it later: between the two, another process can take the number (issue 555).
 import { spawn, type ChildProcess } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { databaseUrl, loadDotEnv } from '../../server/config';
-import { HeldPort } from './held-port.mjs';
 import { TcpProxy } from './tcp-proxy';
 
 loadDotEnv();
@@ -41,10 +41,12 @@ async function ensureDatabase(url: string): Promise<void> {
 }
 
 export class ServerProcess {
-  /** 0 until the first start has reported the port; the later starts use the same one (an open page points at it). */
+  /** The port of `#front`: the same one over every restart (an open page points at it). */
   #port = 0;
-  /** Keeps the port taken while no server process runs. */
-  readonly #held = new HeldPort();
+  /** 0 while no server listens. */
+  #serverPort = 0;
+  /** Stands in front of the server and keeps the port taken while no server process runs. */
+  readonly #front = new TcpProxy({ host: '127.0.0.1', port: 0 });
   readonly dbProxy: TcpProxy;
   readonly logs: string[] = [];
   #dbProxyPort = 0;
@@ -73,6 +75,8 @@ export class ServerProcess {
     const sp = new ServerProcess(proxy, opts.env ?? {}, opts.args ?? []);
     sp.#dbProxyPort = await proxy.start();
     try {
+      sp.#front.cut();
+      sp.#port = await sp.#front.start();
       await sp.start();
       await sp.api('POST', '/api/__test/reset'); // a clean DB for each test; start() after kill() does NOT wipe (UC-17 needs the old data)
     } catch (e) {
@@ -85,6 +89,11 @@ export class ServerProcess {
 
   get port(): number {
     return this.#port;
+  }
+
+  /** The port that the server process itself listens on. It differs after each start. */
+  get serverPort(): number {
+    return this.#serverPort;
   }
 
   get baseUrl(): string {
@@ -115,18 +124,22 @@ export class ServerProcess {
     db.port = String(this.#dbProxyPort);
     // LOOPS_PUBLIC_URL is empty unless the test sets it: the server loads the developer's .env, which can hold one (task N3).
     // LOOPS_CLOUDFLARE and LOOPS_CLOUDFLARED too (task R6a): a token in that .env would start the real tunnel from a test.
-    const env: NodeJS.ProcessEnv = { ...process.env, LOOPS_PUBLIC_URL: '', LOOPS_CLOUDFLARE: '', LOOPS_CLOUDFLARED: '', ...this.#env, LOOPS_PORT: String(this.#port), LOOPS_TEST_MODE: '1', DATABASE_URL: db.toString() };
-    const child = spawn(process.execPath, ['--import', 'tsx', ...this.#held.childArgs, 'server/main.ts', ...this.#args], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    const env: NodeJS.ProcessEnv = { ...process.env, LOOPS_PUBLIC_URL: '', LOOPS_CLOUDFLARE: '', LOOPS_CLOUDFLARED: '', ...this.#env, LOOPS_PORT: '0', LOOPS_TEST_MODE: '1', DATABASE_URL: db.toString() };
+    const child = spawn(process.execPath, ['server/main.ts', ...this.#args], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+    let exited = false;
     child.stdout?.on('data', (b) => this.logs.push(String(b)));
     child.stderr?.on('data', (b) => this.logs.push(String(b)));
     child.on('message', (msg: { type?: unknown; port?: unknown }) => {
-      if (msg.type === 'listening' && typeof msg.port === 'number') this.#port = msg.port;
+      if (msg.type !== 'listening' || typeof msg.port !== 'number' || exited) return;
+      this.#serverPort = msg.port;
+      this.#front.pointTo(msg.port);
+      this.#front.restore();
     });
-    this.#held.watch(child);
-    let exited = false;
     this.#exited = new Promise((resolve) =>
       child.once('exit', (code) => {
         exited = true;
+        this.#serverPort = 0;
+        this.#front.cut();
         this.#exitCode = code;
         resolve();
       }),
@@ -136,7 +149,7 @@ export class ServerProcess {
     for (;;) {
       if (exited) throw new Error(`the server exited during startup:\n${this.logs.join('')}`);
       try {
-        if (this.#port !== 0 && this.#held.serving && (await fetch(`${this.baseUrl}/api/health`)).status === 200) break;
+        if (this.#serverPort !== 0 && (await fetch(`${this.baseUrl}/api/health`)).status === 200) break;
       } catch {
         // not listening yet
       }
@@ -174,7 +187,7 @@ export class ServerProcess {
   async stop(): Promise<void> {
     await this.kill();
     await this.dbProxy.stop();
-    this.#held.close();
+    await this.#front.stop();
   }
 
   /** Cut Postgres (every open and every new connection is RST) / let connections through again. The proxy keeps its port. */

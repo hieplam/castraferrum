@@ -1,8 +1,8 @@
-// The steps of `npm run verify` on a GitHub-hosted runner with Windows or macOS (.github/workflows/cross-platform.yml, issue 563).
+// The steps of `bun run verify` on a GitHub-hosted runner with Windows or macOS (.github/workflows/cross-platform.yml, issue 563).
 // The list comes from package.json, so it cannot differ from `verify`.
 //
-//   node scripts/cross-platform/steps.mjs run <step>   runs one step; its output goes to reports/cross-platform/<step>.log too
-//   node scripts/cross-platform/steps.mjs summary      one table of all steps; exit 1 when one failed or did not run
+//   bun scripts/cross-platform/steps.mjs run <step>   runs one step; its output goes to reports/cross-platform/<step>.log too
+//   bun scripts/cross-platform/steps.mjs summary      one table of all steps; exit 1 when one failed or did not run
 import { spawn } from 'node:child_process';
 import { appendFileSync, createWriteStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,14 +33,14 @@ export const LEFT_OUT = [
 export const PROJECTS = ['chromium', 'webkit-phone', 'visual'];
 
 /** Not a step of `verify`: what other thresholds of the visual tests would find on this system (issue 580). It reads the pictures of test:e2e. */
-export const VISUAL_THRESHOLD = { name: 'visual-threshold', command: 'node --import tsx scripts/visual-threshold.mts' };
+export const VISUAL_THRESHOLD = { name: 'visual-threshold', command: 'bun scripts/visual-threshold.mts' };
 
 const ucs = LEFT_OUT.filter((l) => l.uc).map((l) => l.uc);
 
-/** The steps of the script `verify`, in its order: the name of the npm script, or of the file that node runs. */
+/** The steps of the script `verify`, in its order: the name of the package.json script, or of the file that Bun runs. */
 export function verifySteps(verify) {
   return verify.split(' && ').map((command) => {
-    const name = /^npm run (\S+)/.exec(command)?.[1] ?? /^node scripts\/([\w-]+)\.mjs/.exec(command)?.[1];
+    const name = /^bun run (\S+)/.exec(command)?.[1] ?? /^bun scripts\/([\w-]+)\.mjs/.exec(command)?.[1];
     if (!name) throw new Error(`verify has a step with no name: ${command}`);
     return { name, command };
   });
@@ -48,16 +48,16 @@ export function verifySteps(verify) {
 
 /**
  * The command of a step on the runner: as in `verify`, without the tests of LEFT_OUT. The two filters hold a |, which does not survive
- * the way through npm and the .cmd file of a package on Windows, so these two steps run the text of their npm script, with node
- * in place of the .cmd file.
+ * the way through the launcher of a package on Windows, so these two steps run the text of their script, with the file of the tool
+ * in place of its launcher.
  */
 export function runnerCommand({ name, command }, scripts, ucCount) {
   if (name === 'test:e2e') {
-    const direct = scripts[name].replace(/\bplaywright test$/, 'node node_modules/@playwright/test/cli.js test');
+    const direct = scripts[name].replace(/\bbun --bun playwright test$/, 'bun node_modules/@playwright/test/cli.js test');
     return `${direct} ${PROJECTS.map((p) => `--project=${p}`).join(' ')} --grep-invert "@(${ucs.join('|')})"`;
   }
   if (name === 'test:api') {
-    const direct = scripts[name].replace(/^vitest /, 'node node_modules/vitest/vitest.mjs ');
+    const direct = scripts[name].replace(/^bun --bun vitest /, 'bun node_modules/vitest/vitest.mjs ');
     const tests = LEFT_OUT.filter((l) => l.step === name).map((l) => l.test);
     return `${direct} -t "^(?!.*(${tests.join('|')}))"`;
   }
@@ -78,7 +78,7 @@ function run(name) {
   const log = createWriteStream(join(OUT, `${fileName(name)}.log`));
   console.log(`> ${command}`);
   const started = Date.now();
-  // The shell of npm: cmd on Windows, sh elsewhere.
+  // The shell of the system: cmd on Windows, sh elsewhere.
   const child = spawn(command, { cwd: ROOT, shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
   for (const [from, to] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
     from.on('data', (chunk) => {
@@ -99,7 +99,7 @@ export function summarize(steps, resultOf, system) {
     return { name, ok: r?.code === 0, text: r === null ? 'did not run to its end' : r.code === 0 ? 'exit 0' : `**exit ${r.code}**`, time: r === null ? '' : `${Math.round(r.ms / 1000)} s` };
   });
   const lines = [
-    `## npm run verify, step by step: ${system}`,
+    `## bun run verify, step by step: ${system}`,
     '',
     '| Step | Result | Time |',
     '|---|---|---|',
@@ -120,7 +120,7 @@ function summary() {
       const file = join(OUT, `${fileName(name)}.json`);
       return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
     },
-    `${process.platform} ${process.arch}, Node ${process.version}`,
+    `${process.platform} ${process.arch}, Bun ${process.versions.bun}`,
   );
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, 'verify.md'), text);
@@ -134,7 +134,7 @@ if (import.meta.main) {
   if (verb === 'run' && name) run(name);
   else if (verb === 'summary') summary();
   else {
-    console.error('Usage: node scripts/cross-platform/steps.mjs run <step> | summary');
+    console.error('Usage: bun scripts/cross-platform/steps.mjs run <step> | summary');
     process.exitCode = 2;
   }
 }

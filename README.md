@@ -11,7 +11,7 @@ flowchart TB
 
   subgraph castra["Castraferrum"]
     ui["Web UI<br/>React, Vite<br/>shows loops, runs and transcripts"]
-    server["Server<br/>Node, Fastify, one process<br/>schedules loops and controls runs"]
+    server["Server<br/>Bun, Fastify, one process<br/>schedules loops and controls runs"]
     db[("Database<br/>PostgreSQL in Docker<br/>holds loops, runs and logs")]
   end
 
@@ -47,7 +47,8 @@ design-system page `design/ds/index.html` and the approved preview `design/ds/pr
 
 ## Requirements
 
-- Node 24 or newer (`node --version`).
+- [Bun](https://bun.com) 1.5.0 or newer (`bun --version`). It is the package manager, the runtime and the only way into every
+  command of this repository; `npm` and `npx` refuse to run here. Node is not needed.
 - Docker (Docker Desktop on Windows and macOS) for PostgreSQL only.
 - Claude Code installed and logged in on the same machine. The console uses that login; it never uses an
   `ANTHROPIC_API_KEY`.
@@ -55,24 +56,24 @@ design-system page `design/ds/index.html` and the approved preview `design/ds/pr
 ## Quickstart
 
 ```bash
-npm ci
+bun ci
 docker compose up -d
-npm run build
-npm start
+bun run build
+bun start
 ```
 
-Then open <http://127.0.0.1:7070>. `npm ci` also downloads Chromium for the Playwright tests (about 150 MB the
+Then open <http://127.0.0.1:7070>. `bun ci` also downloads Chromium for the Playwright tests (about 150 MB the
 first time). `docker compose up -d` starts Postgres on `127.0.0.1:55432` with the databases `loops` (real use)
-and `loops_test` (tests). To serve on another port, set `LOOPS_PORT` before `npm start`:
+and `loops_test` (tests). To serve on another port, set `LOOPS_PORT` before `bun start`:
 
 ```bash
-LOOPS_PORT=7170 npm start      # PowerShell: $env:LOOPS_PORT = '7170'; npm start
-npm start -- --port=7170       # the same, as a flag
-npm start --remote             # listen on every interface (phones on the same Wi-Fi); same as --host=0.0.0.0
+LOOPS_PORT=7170 bun start      # PowerShell: $env:LOOPS_PORT = '7170'; bun start
+bun start --port=7170          # the same, as a flag
+bun start --remote             # listen on every interface (phones on the same Wi-Fi); same as --host=0.0.0.0
 ```
 
-The server does not start by itself: leave the `npm start` window open while you use the UI. The UI is served
-from `dist/web`, so rerun `npm run build` after pulling new code. The first thing to do in the UI is register a
+The server does not start by itself: leave the `bun start` window open while you use the UI. The UI is served
+from `dist/web`, so rerun `bun run build` after pulling new code. The first thing to do in the UI is register a
 repository on the Repos page (**Add a repo** opens a folder picker), then create a loop that uses it.
 
 ## Open a session in a terminal
@@ -117,8 +118,8 @@ Privacy & Security > Automation.
 To use the console from a phone on the same Wi-Fi, start it with `--remote`:
 
 ```bash
-npm start --remote                     # listen on every IPv4 interface (same as --host=0.0.0.0)
-npm start -- --host=192.168.1.20       # the second form: listen on one address only
+bun start --remote                     # listen on every IPv4 interface (same as --host=0.0.0.0)
+bun start --host=192.168.1.20          # the second form: listen on one address only
 ```
 
 The startup log lists the addresses to open on the phone, one line for each non-internal IPv4 address:
@@ -155,7 +156,7 @@ record. To retire the home path on a machine that ran it, do these steps in this
 2. Remove the win-acme scheduled task, so that it no longer renews the certificate.
 3. Delete the public A record that points `<name>` to `<pc-ip>`.
 
-The manifest of this path moved to `goals/retired/local-name.json`. The tool `npm run local-name:check` stays in the repository.
+The manifest of this path moved to `goals/retired/local-name.json`. The tool `bun run local-name:check` stays in the repository.
 
 This section gives the console the address `https://castra.example.com` on your home network. It needs a domain that
 you own. Three parts do the work: a public DNS record (the name), nginx (HTTPS) and win-acme (a free Let's Encrypt
@@ -266,7 +267,7 @@ ginx.exe -p C:/nginx/ -t -c C:/nginx/conf/castra.conf
    ```
 
    The output must say `syntax is ok` and `test is successful`. Without administrator rights, use
-   `npm run local-name:check`: its `nginx-test` check tests the copy with a temporary key pair.
+   `bun run local-name:check`: its `nginx-test` check tests the copy with a temporary key pair.
 10. Make nginx start at boot. nginx for Windows has no service mode, so use Task Scheduler. Run this in an
     administrator PowerShell, with the real paths:
 
@@ -288,7 +289,7 @@ ginx.exe -p C:/nginx/ -t -c C:/nginx/conf/castra.conf
 13. Check the whole chain: public DNS, the DNS servers of the PC, certificate, redirect, live updates and the closed port.
 
     ```bash
-    npm run local-name:check
+    bun run local-name:check
     ```
 
     The last line is `local name: 10/10 checks pass` when all is well. The tool reads the name from `LOOPS_PUBLIC_URL`.
@@ -331,16 +332,14 @@ The design is in [ADR 0006](docs/adr/0006-internet-access-through-a-named-tunnel
 5. Put the token in `.env` as `LOOPS_CLOUDFLARE=<token>`. Every program that runs as your user can read that file, and
    so can anybody who has the token: they can run your tunnel. To rotate the token, open the tunnel in the dashboard,
    refresh the token, replace the value in `.env` and restart the console.
-6. Start the console with `npm start`. The flag form is `npm start -- --cloudflare=<token>` (write the `=`: with a
-   space, npm can read the token as a separate word). The space form `npm start --cloudflare <token>` does not work:
-   startup exits with a usage error that shows only the length of the word. Use `npm start -- --cloudflare=<token>` or
-   `LOOPS_CLOUDFLARE` in `.env`. Startup prints `Tunnel: connected` and the address to open.
-7. Run `npm run tunnel:check`. It reads the `.env` of the main checkout, prints one line for each of 9 checks (`PASS <id>`
+6. Start the console with `bun start`. The flag form is `bun start --cloudflare=<token>`; `LOOPS_CLOUDFLARE` in `.env` is
+   better, because a command line is visible to other programs. Startup prints `Tunnel: connected` and the address to open.
+7. Run `bun run tunnel:check`. It reads the `.env` of the main checkout, prints one line for each of 9 checks (`PASS <id>`
    or `FAIL <id>: <reason>`) and `tunnel: <n>/9 checks pass`, and exits 0 only when all 9 pass. Each check sends its
    request along the path of a phone on mobile data: to a Cloudflare address, never to your PC.
 8. The real-tunnel test opens the console name in a phone-sized Chromium, signs in, starts the loop
    "tunnel acceptance" and sees it run. Run it with
-   `LC_REAL_TUNNEL=1 npx playwright test --project chromium tests/e2e/tunnel-real.spec.ts`, with `LOOPS_PUBLIC_URL`,
+   `LC_REAL_TUNNEL=1 bun --bun playwright test --project chromium tests/e2e/tunnel-real.spec.ts`, with `LOOPS_PUBLIC_URL`,
    `LOOPS_USERNAME` and `LOOPS_PASSWORD` in the environment. Without `LC_REAL_TUNNEL=1` the test is skipped. If you
    put Cloudflare Access in front of the name, add `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` (a service token)
    to `.env`; the check tool and the test send them.
@@ -357,14 +356,16 @@ There are two ways to connect, with the same tools. Take one.
 repository of your user (write the real path of this checkout):
 
 ```bash
-claude mcp add --scope user castraferrum -- node <castraferrum checkout>/scripts/mcp.mjs
+claude mcp add --scope user castraferrum -- bun --no-env-file <castraferrum checkout>/scripts/mcp.mjs
 ```
 
 Or add it to one repository, in its `.mcp.json`:
 
 ```json
-{ "mcpServers": { "castraferrum": { "command": "node", "args": ["<castraferrum checkout>/scripts/mcp.mjs"] } } }
+{ "mcpServers": { "castraferrum": { "command": "bun", "args": ["--no-env-file", "<castraferrum checkout>/scripts/mcp.mjs"] } } }
 ```
+
+`--no-env-file` keeps the `.env` of that other repository out of the server.
 
 **HTTP**: the console serves the tools itself, on a second port that only this machine reaches. Start the console with
 `--mcp-port=7075` (or `LOOPS_MCP_PORT=7075` in `.env`); startup prints `MCP: http://127.0.0.1:7075/mcp?repo=...`. The
@@ -377,7 +378,7 @@ a repository:
 
 Claude Code fills `${PWD}` with the folder that it was started in; an absolute path works in any client. The port is
 always on `127.0.0.1`, also with `--remote`, a tunnel or a reverse proxy, and it asks for no sign-in: the console signs
-it in. `node scripts/mcp.mjs --http --port=7075` runs the same listener as a process of its own, for a console that
+it in. `bun scripts/mcp.mjs --http --port=7075` runs the same listener as a process of its own, for a console that
 was started without the flag.
 
 Then ask the agent in that repository, for example: "make a loop that checks the open issues every 30 minutes and
@@ -435,11 +436,12 @@ parallel on one container if each one sets its own `LOOPS_TEST_DATABASE_URL` and
 
 | Script | What it does |
 |---|---|
-| `node scripts/mcp.mjs [--http [--port=7075]]` | The MCP server for the agents of other repositories (see "Let agents manage loops"). With no argument an MCP client starts it and it reads and writes protocol lines on its pipes. With `--http` it listens on `127.0.0.1` and serves every session over HTTP. |
-| `node scripts/logon-task.mjs [--console-dir <abs>] [--port 7070] [--task-name Castraferrum] [--out <file>]` | Prints Windows Task Scheduler XML that starts the console at log-on. With `--out` it writes the XML file and prints the one `schtasks /Create` line for you to run. The script never installs the task. |
-| `node scripts/merge-audit.mjs -R <owner/name> --since <ISO date> [--json]` | Lists each PR merged since the date whose head commit has no `castraferrum/gate` status of `success`. Writes nothing to GitHub. Exit 0: none. Exit 1: incidents. Exit 2: a bad argument or a failed `gh` call. |
-| `npm run local-name:check -- [--pc-ip=<address>] [--nginx=<path>] [--nginx-conf=<path>] [--name=<name>] [--public-dns=<address>]` | Tests the local name chain on this PC: the public DNS record, the DNS servers of the PC, nginx, TLS, the Let's Encrypt certificate and its age, the absence of the old own issuer, redirect, live updates, port 7070. The name is the host of `LOOPS_PUBLIC_URL` (`--name` replaces it); the public DNS server is `1.1.1.1` (`--public-dns` replaces it). Prints `PASS` or `FAIL <id>: <reason>` for 10 checks and `local name: <n>/10 checks pass`. Exit 0 only when all 10 pass. It only reads; it changes no setting. |
-| `npm run tunnel:check -- [--pc-ip=<address>] [--name=<name>] [--public-dns=<address>]` | Tests the Cloudflare tunnel on this PC: the DNS answer of the name, the tunnel state, the parent of `cloudflared`, the token in command lines and logs, the Cloudflare edge path, the sign-in wall, the Secure cookie, live updates, and the closed home ports. Prints `PASS` or `FAIL <id>: <reason>` for 9 checks and `tunnel: <n>/9 checks pass`. Exit 0 only when all 9 pass. It only reads; it prints no secret. |
+| `bun scripts/mcp.mjs [--http [--port=7075]]` | The MCP server for the agents of other repositories (see "Let agents manage loops"). With no argument an MCP client starts it and it reads and writes protocol lines on its pipes. With `--http` it listens on `127.0.0.1` and serves every session over HTTP. |
+| `bun run bench:toolchain [--before <checkout>] [--record] \| --check` | The speed ratchet: measures the install, the start of the console and of the MCP server, and the checks. `--check` fails when a median is above its limit in `scripts/ratchets.json`. |
+| `bun scripts/logon-task.mjs [--console-dir <abs>] [--port 7070] [--task-name Castraferrum] [--out <file>]` | Prints Windows Task Scheduler XML that starts the console at log-on. With `--out` it writes the XML file and prints the one `schtasks /Create` line for you to run. The script never installs the task. |
+| `bun scripts/merge-audit.mjs -R <owner/name> --since <ISO date> [--json]` | Lists each PR merged since the date whose head commit has no `castraferrum/gate` status of `success`. Writes nothing to GitHub. Exit 0: none. Exit 1: incidents. Exit 2: a bad argument or a failed `gh` call. |
+| `bun run local-name:check [--pc-ip=<address>] [--nginx=<path>] [--nginx-conf=<path>] [--name=<name>] [--public-dns=<address>]` | Tests the local name chain on this PC: the public DNS record, the DNS servers of the PC, nginx, TLS, the Let's Encrypt certificate and its age, the absence of the old own issuer, redirect, live updates, port 7070. The name is the host of `LOOPS_PUBLIC_URL` (`--name` replaces it); the public DNS server is `1.1.1.1` (`--public-dns` replaces it). Prints `PASS` or `FAIL <id>: <reason>` for 10 checks and `local name: <n>/10 checks pass`. Exit 0 only when all 10 pass. It only reads; it changes no setting. |
+| `bun run tunnel:check [--pc-ip=<address>] [--name=<name>] [--public-dns=<address>]` | Tests the Cloudflare tunnel on this PC: the DNS answer of the name, the tunnel state, the parent of `cloudflared`, the token in command lines and logs, the Cloudflare edge path, the sign-in wall, the Secure cookie, live updates, and the closed home ports. Prints `PASS` or `FAIL <id>: <reason>` for 9 checks and `tunnel: <n>/9 checks pass`. Exit 0 only when all 9 pass. It only reads; it prints no secret. |
 
 ## Documentation
 

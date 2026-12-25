@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/worktree-sweep.mjs\" --quiet",
+            "command": "bun \"$CLAUDE_PROJECT_DIR/scripts/worktree-sweep.mjs\" --quiet",
             "timeout": 120
           }
         ]

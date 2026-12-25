@@ -150,7 +150,7 @@ describe('plan PR attacks', () => {
 });
 
 describe('package.json attacks', () => {
-  const scripts = { verify: 'npm run a && npm run uc-coverage -- --min 33 && other --min 5', a: 'node scripts/a.mjs' };
+  const scripts = { verify: 'bun run a && bun run uc-coverage --min 33 && other --min 5', a: 'bun scripts/a.mjs' };
   const text = (s: unknown) => JSON.stringify({ scripts: s });
   const base = text(scripts);
   const check = (head: string, change: ChangedFile = { status: 'M', path: 'package.json' }) =>
@@ -180,11 +180,11 @@ describe('package.json attacks', () => {
   });
 
   it('a pre hook of verify is guarded', () => {
-    expect(check(text({ ...scripts, preverify: 'node scripts/evil.mjs' }))).toBe('guarded');
+    expect(check(text({ ...scripts, preverify: 'bun scripts/evil.mjs' }))).toBe('guarded');
   });
 
   it('a higher --min with a change in another script is guarded', () => {
-    expect(check(text({ verify: scripts.verify.replace('33', '40'), a: 'node scripts/evil.mjs' }))).toBe('guarded');
+    expect(check(text({ verify: scripts.verify.replace('33', '40'), a: 'bun scripts/evil.mjs' }))).toBe('guarded');
   });
 
   it('scripts removed is guarded', () => {
@@ -192,7 +192,7 @@ describe('package.json attacks', () => {
   });
 
   it('scripts as a string is guarded', () => {
-    expect(check(JSON.stringify({ scripts: 'node evil.mjs' }))).toBe('guarded');
+    expect(check(JSON.stringify({ scripts: 'bun evil.mjs' }))).toBe('guarded');
   });
 
   it('a BOM before the JSON is guarded', () => {
@@ -246,48 +246,56 @@ describe('globs', () => {
 
 describe('verifyEntryFiles attacks', () => {
   it.each([
-    ['a semicolon', 'node scripts/a.mjs ; node scripts/evil.mjs'],
-    ['an or', 'node scripts/a.mjs || node scripts/evil.mjs'],
-    ['a pipe', 'node scripts/a.mjs | node scripts/evil.mjs'],
-    ['a background and', 'node scripts/a.mjs & node scripts/evil.mjs'],
-    ['a command substitution', 'node $(echo scripts/evil.mjs)'],
-    ['a backtick', 'node `echo scripts/evil.mjs`'],
-    ['a redirect', 'node scripts/a.mjs > out.txt'],
-    ['a quoted file', "node 'scripts/evil.mjs'"],
-    ['an eval flag', 'node -e require("./x")'],
-    ['a node flag we do not know', 'node --require ./evil.cjs scripts/a.mjs'],
-    ['an import other than tsx', 'node --import ./evil.mjs scripts/a.mjs'],
-    ['no file', 'node'],
+    ['a semicolon', 'bun scripts/a.mjs ; bun scripts/evil.mjs'],
+    ['an or', 'bun scripts/a.mjs || bun scripts/evil.mjs'],
+    ['a pipe', 'bun scripts/a.mjs | bun scripts/evil.mjs'],
+    ['a background and', 'bun scripts/a.mjs & bun scripts/evil.mjs'],
+    ['a command substitution', 'bun $(echo scripts/evil.mjs)'],
+    ['a backtick', 'bun `echo scripts/evil.mjs`'],
+    ['a redirect', 'bun scripts/a.mjs > out.txt'],
+    ['a quoted file', "bun 'scripts/evil.mjs'"],
+    ['an eval flag', 'bun -e require("./x")'],
+    ['a preload', 'bun --preload ./evil.mjs scripts/a.mjs'],
+    ['another config file', 'bun --config=evil.toml scripts/a.mjs'],
+    ['no file', 'bun'],
+    ['node', 'node scripts/a.mjs'],
+    ['npm run', 'npm run a'],
+    ['bun x', 'bun x evil'],
+    ['bunx', 'bunx evil'],
+    ['bun test', 'bun test'],
+    ['a tool that we do not know', 'bun --bun evil'],
+    ['a tool that runs on Node', 'vitest run'],
+    ['bun run of a file', 'bun run scripts/evil.mjs'],
     ['npx', 'npx evil'],
     ['npm exec', 'npm exec evil'],
     ['a shell script', 'sh scripts/evil.sh'],
-    ['an empty step', 'node scripts/a.mjs &&  && node scripts/b.mjs'],
-    ['npm run with a flag', 'npm run --silent a'],
-    ['npm run of a missing script', 'npm run missing'],
-    ['npm run with extra words', 'npm run a evil'],
+    ['an empty step', 'bun scripts/a.mjs &&  && bun scripts/b.mjs'],
+    ['bun run with a flag', 'bun run --silent a'],
+    ['bun run of a missing script', 'bun run missing'],
+    ['bun run with extra words', 'bun run a evil'],
   ])('%s throws', (_name, line) => {
-    expect(() => verifyEntryFiles({ verify: line, a: 'node scripts/a.mjs' })).toThrow();
+    expect(() => verifyEntryFiles({ verify: line, a: 'bun scripts/a.mjs' })).toThrow();
   });
 
   it('a script that calls itself throws', () => {
-    expect(() => verifyEntryFiles({ verify: 'npm run a', a: 'npm run verify' })).toThrow(/calls itself/);
+    expect(() => verifyEntryFiles({ verify: 'bun run a', a: 'bun run verify' })).toThrow(/calls itself/);
   });
 
-  it('npm runs the pre and post hooks of a script, so they count', () => {
-    const scripts = { verify: 'npm run build', build: 'vite build', prebuild: 'node scripts/pre.mjs', postbuild: 'node scripts/post.mjs' };
+  it('Bun runs the pre and post hooks of a script, so they count', () => {
+    const scripts = { verify: 'bun run build', build: 'bun --bun vite build', prebuild: 'bun scripts/pre.mjs', postbuild: 'bun scripts/post.mjs' };
     expect(verifyEntryFiles(scripts)).toEqual(['scripts/pre.mjs', 'scripts/post.mjs']);
   });
 
   it('the hooks of verify itself count', () => {
-    expect(verifyEntryFiles({ verify: 'tsc', preverify: 'node scripts/pre.mjs' })).toEqual(['scripts/pre.mjs']);
+    expect(verifyEntryFiles({ verify: 'bun --bun tsc', preverify: 'bun scripts/pre.mjs' })).toEqual(['scripts/pre.mjs']);
   });
 
-  it('node with tsx, and npm run with arguments, give the file', () => {
-    const scripts = { verify: 'npm run p -- --max 0 && vitest run --project unit', p: 'node --import tsx scripts/p.mts' };
+  it('a TypeScript file, and bun run with arguments, give the file', () => {
+    const scripts = { verify: 'bun run p --max 0 && bun --bun vitest run --project unit', p: 'bun scripts/p.mts' };
     expect(verifyEntryFiles(scripts)).toEqual(['scripts/p.mts']);
   });
 
   it('tsc, vitest, playwright and vite give no file', () => {
-    expect(verifyEntryFiles({ verify: 'tsc -p a && vitest run && playwright test && vite build' })).toEqual([]);
+    expect(verifyEntryFiles({ verify: 'bun --bun tsc -p a && bun --bun vitest run && bun --bun playwright test && bun --bun vite build' })).toEqual([]);
   });
 });

@@ -6,9 +6,10 @@ import { connect, createServer, type AddressInfo, type Server, type Socket } fro
  * one; `restore()` lets connections through again. The proxy listens all the time, so no other process can take its port in
  * between (issue 556). `stop()` ends the proxy. `start(0, '0.0.0.0')` listens on every interface: the acceptance journey
  * (tests/e2e/acceptance.journey.spec.ts) reaches the test server through the machine's LAN address that way.
+ * `pointTo()` gives it another target port: a test server gets a new port at each start, and its clients keep the port of the proxy.
  */
 export class TcpProxy {
-  readonly #target: { host: string; port: number };
+  #target: { host: string; port: number };
   readonly #sockets = new Set<Socket>();
   #server: Server | undefined;
   #cut = false;
@@ -44,6 +45,11 @@ export class TcpProxy {
     });
     this.#server = server;
     return (server.address() as AddressInfo).port;
+  }
+
+  /** The port that new connections go to from now on. */
+  pointTo(port: number): void {
+    this.#target = { ...this.#target, port };
   }
 
   cut(): void {

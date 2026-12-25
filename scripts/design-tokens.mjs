@@ -1,4 +1,4 @@
-// npm run design:tokens -- <tokens.css> [--pairs <json>] [--require <json>] [--max-empty n] [--max-missing-dark n]
+// bun run design:tokens <tokens.css> [--pairs <json>] [--require <json>] [--max-empty n] [--max-missing-dark n]
 //   [--max-contrast n] [--max-missing n]
 // Checks one token file of the design system (UI uplift, task U0):
 //   - "empty or swallowed": custom properties whose value is empty, or starts with `--name:` (a declaration with no

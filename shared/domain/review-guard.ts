@@ -17,7 +17,7 @@ export function parseToolProfile(value: string | undefined): ToolProfile | null 
 
 const OUT_DIR = 'reports/process-review/';
 /** The scripts of the review, with the options and words that they take. No quote, no `$`, no `;`, no `&`, no `|`, no `>`, no space inside a word. */
-const SCRIPT_LINE = /^node( --import tsx)? scripts\/(process-review|process-file-issues|process-review-due)\.mjs( [\w./:@=+-]+)*$/;
+const SCRIPT_LINE = /^bun scripts\/(process-review|process-file-issues|process-review-due)\.mjs( [\w./:@=+-]+)*$/;
 
 const ALLOWED: ReviewGuardResult = { deny: false };
 

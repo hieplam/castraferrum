@@ -3,7 +3,7 @@
 // console name, the tunnel connection, the parent of cloudflared, the token in command lines and logs, the path of a
 // request through the Cloudflare edge, the sign-in wall, the Secure cookie, live updates and the closed home ports.
 //
-//   node scripts/tunnel-check.mjs [--pc-ip=<address>] [--name=<name>] [--public-dns=<address>]
+//   bun scripts/tunnel-check.mjs [--pc-ip=<address>] [--name=<name>] [--public-dns=<address>]
 //
 // The settings are read from the .env of the main checkout (also when the script runs in a worktree): LOOPS_PUBLIC_URL,
 // LOOPS_USERNAME, LOOPS_PASSWORD, LOOPS_CLOUDFLARE and the optional CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET.

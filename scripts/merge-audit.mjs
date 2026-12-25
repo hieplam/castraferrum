@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Merge audit (spec 2.15, goal G6): the second layer of the gate guard. The hook stops a merge that is typed as a
 // command. A merge hidden in a script file passes the hook, and only this audit finds it.
-//   node scripts/merge-audit.mjs -R <owner/name> --since <ISO date> [--json]
+//   bun scripts/merge-audit.mjs -R <owner/name> --since <ISO date> [--json]
 // For each PR merged at or after --since, it reads the `castraferrum/gate` status of the PR head commit. A PR with
 // no such status, or with a state other than `success`, is an incident. It writes nothing to GitHub.
 // A success status whose description is `gate: ratified <ISO time>` is a ratified merge (decision 41). The audit lists it

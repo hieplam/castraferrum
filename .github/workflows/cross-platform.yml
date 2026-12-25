@@ -1,4 +1,4 @@
-# Runs "npm run verify", step by step, and "open in terminal" with the real launcher on Windows and macOS (issue 563).
+# Runs "bun run verify", step by step, and "open in terminal" with the real launcher on Windows and macOS (issue 563).
 # Started only by hand, so it costs nothing unless someone starts it:
 #   gh workflow run cross-platform.yml --ref <branch> [-f system=windows-latest] [-f part=terminal]
 #
@@ -49,13 +49,12 @@ jobs:
       - name: Give the branch main a local name
         if: github.ref_name != 'main'
         run: git branch main origin/main
-      - uses: actions/setup-node@v7
+      - uses: oven-sh/setup-bun@v2
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      # The postinstall of npm ci leaves WebKit out when CI is set.
-      - run: npx playwright install webkit
+          bun-version-file: package.json
+      - run: bun ci
+      # The postinstall of bun ci leaves WebKit out when CI is set.
+      - run: bun --bun playwright install webkit
       - name: Find Postgres (Windows, part of the runner image)
         if: runner.os == 'Windows'
         shell: bash
@@ -66,102 +65,102 @@ jobs:
           brew install postgresql@18
           echo "$(brew --prefix postgresql@18)/bin" >> "$GITHUB_PATH"
       - name: Start Postgres on 127.0.0.1
-        run: node scripts/cross-platform/postgres.mjs
+        run: bun scripts/cross-platform/postgres.mjs
       - name: Ready
         id: ready
-        run: node --version
+        run: bun --version
 
       - name: verify / design:states
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run design:states
+        run: bun scripts/cross-platform/steps.mjs run design:states
       - name: verify / typecheck
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run typecheck
+        run: bun scripts/cross-platform/steps.mjs run typecheck
       - name: verify / lang-scan
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run lang-scan
+        run: bun scripts/cross-platform/steps.mjs run lang-scan
       - name: verify / arch
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run arch
+        run: bun scripts/cross-platform/steps.mjs run arch
       - name: verify / ratchets
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run ratchets
+        run: bun scripts/cross-platform/steps.mjs run ratchets
       - name: verify / design:fit
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run design:fit
+        run: bun scripts/cross-platform/steps.mjs run design:fit
       - name: verify / rule-lint
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run rule-lint
+        run: bun scripts/cross-platform/steps.mjs run rule-lint
       - name: verify / test:unit
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 20
-        run: node scripts/cross-platform/steps.mjs run test:unit
+        run: bun scripts/cross-platform/steps.mjs run test:unit
       - name: verify / test:contract
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 20
-        run: node scripts/cross-platform/steps.mjs run test:contract
+        run: bun scripts/cross-platform/steps.mjs run test:contract
       - name: verify / test:api
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 45
-        run: node scripts/cross-platform/steps.mjs run test:api
+        run: bun scripts/cross-platform/steps.mjs run test:api
       - name: verify / api-smoke
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run api-smoke
+        run: bun scripts/cross-platform/steps.mjs run api-smoke
       - name: verify / build
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run build
+        run: bun scripts/cross-platform/steps.mjs run build
       - name: verify / test:e2e
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 75
-        run: node scripts/cross-platform/steps.mjs run test:e2e
+        run: bun scripts/cross-platform/steps.mjs run test:e2e
       - name: verify / phone:check
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run phone:check
+        run: bun scripts/cross-platform/steps.mjs run phone:check
       - name: verify / uc-coverage
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run uc-coverage
+        run: bun scripts/cross-platform/steps.mjs run uc-coverage
       - name: visual-threshold
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
         continue-on-error: true
         timeout-minutes: 10
-        run: node scripts/cross-platform/steps.mjs run visual-threshold
+        run: bun scripts/cross-platform/steps.mjs run visual-threshold
 
       - name: Open in terminal with the real launcher
         id: terminal
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'verify' }}
         continue-on-error: true
         timeout-minutes: 20
-        run: node --import tsx scripts/cross-platform/terminal-check.mjs
+        run: bun scripts/cross-platform/terminal-check.mjs
 
       - name: Result of verify
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && inputs.part != 'terminal' }}
-        run: node scripts/cross-platform/steps.mjs summary
+        run: bun scripts/cross-platform/steps.mjs summary
       - name: Result of the terminal check
         if: ${{ !cancelled() && steps.terminal.outcome == 'failure' }}
         run: exit 1

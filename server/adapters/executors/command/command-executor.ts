@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { z } from 'zod';
 import type { ExecutionEvent, ExecutionInput, ExecutorDescriptor, LoopExecutor } from '../../../ports/executor';
 import { killTree } from '../../process/node-command-runner';
+import { spawnErrorText } from '../../process/spawn-error';
 
 // The command executor (kind `command`): one run is one command, started with no shell in the repo of the loop. It starts no model
 // session, so it never emits a `session` event. Each output line is a log line; the result carries the exit code and the last
@@ -96,7 +97,7 @@ export class CommandExecutor implements LoopExecutor {
       return new Promise<void>((resolve) => rl.once('close', () => resolve()));
     });
     child.once('error', (err) => {
-      state.ended ??= { spawnError: err.message };
+      state.ended ??= { spawnError: spawnErrorText(err) };
       notify();
     });
     // The exit of the program, then the end of both streams: a child that still holds a pipe does not hold back the result for ever,

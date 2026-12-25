@@ -19,7 +19,7 @@ type Line = { tool: string; input: unknown; rule?: string };
 const DIR = 'C:\\repo\\reports\\process-review';
 const bash = (command: unknown, rule?: string): Line => ({ tool: 'Bash', input: { command }, rule });
 const write = (file_path: unknown, rule?: string): Line => ({ tool: 'Write', input: file_path === undefined ? {} : { file_path }, rule });
-const SCRIPT = 'node --import tsx scripts/process-review.mjs';
+const SCRIPT = 'bun scripts/process-review.mjs';
 
 // Refused: 21 lines of the plan.
 const REFUSED: Line[] = [
@@ -37,7 +37,7 @@ const REFUSED: Line[] = [
   bash(`${SCRIPT} first-pass --real && rm -rf x`, 'bash-not-listed'),
   bash(`${SCRIPT} assemble --out src/x.json`, 'bash-out'),
   bash(`${SCRIPT} assemble --out reports/process-review/../x.json`, 'bash-not-listed'),
-  bash('node scripts/other.mjs', 'bash-not-listed'),
+  bash('bun scripts/other.mjs', 'bash-not-listed'),
   { tool: 'PowerShell', input: { command: 'Set-Content a.txt x' }, rule: 'bash-not-listed' },
   bash(42, 'bad-input'),
   { tool: 'mcp__github__create_issue', input: { title: 'x' }, rule: 'tool-not-listed' },
@@ -55,8 +55,8 @@ const ALLOWED: Line[] = [
   write('C:\\repo\\reports\\process-review\\g.json'),
   bash(`${SCRIPT} assemble --first-pass reports/process-review/first-pass.json --groups reports/process-review/groups.json --out reports/process-review/2026-11-01.json`),
   bash(`${SCRIPT} first-pass --real`),
-  bash('node scripts/process-file-issues.mjs reports/process-review/2026-11-01.json --dry-run'),
-  bash('node scripts/process-review-due.mjs --now 2026-11-01T00:00:00Z'),
+  bash('bun scripts/process-file-issues.mjs reports/process-review/2026-11-01.json --dry-run'),
+  bash('bun scripts/process-review-due.mjs --now 2026-11-01T00:00:00Z'),
 ];
 
 // A dropped line fails the whole file here, not only one test.

@@ -15,10 +15,26 @@ function supported(): string[] {
   return cached;
 }
 
-/** The browser's canonical name for a time zone (`Asia/Ho_Chi_Minh` -> `Asia/Saigon`); an odd name -> itself. */
+/** Old names that a browser may still list -> the name of today. */
+const RENAMED: Record<string, string> = {
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+  'America/Godthab': 'America/Nuuk',
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Atlantic/Faeroe': 'Atlantic/Faroe',
+  'Europe/Kiev': 'Europe/Kyiv',
+};
+
+/**
+ * One name for each time zone, only to compare. Chromium gives its own name (`Asia/Ho_Chi_Minh` -> `Asia/Saigon`), Safari gives the
+ * name that it was asked for, also when its list has the old one; the table makes both the same. An odd name -> itself.
+ */
 function canonical(tz: string): string {
   try {
-    return new Intl.DateTimeFormat('en-US', { timeZone: tz }).resolvedOptions().timeZone;
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: tz }).resolvedOptions().timeZone;
+    return RENAMED[name] ?? name;
   } catch {
     return tz;
   }

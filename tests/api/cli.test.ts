@@ -5,13 +5,13 @@ import { describe, expect, it } from 'vitest';
 
 const MAIN = 'server/main.ts';
 
-/** Runs main.ts without LOOPS_* and npm_config_* variables of the parent: the process leaves before the database. */
+/** Runs main.ts without the LOOPS_* variables of the parent: the process leaves before the database. */
 function run(args: string[], extraEnv: Record<string, string> = {}) {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (v !== undefined && !/^(LOOPS_|npm_config_)/.test(k)) env[k] = v;
+    if (v !== undefined && !k.startsWith('LOOPS_')) env[k] = v;
   }
-  const res = spawnSync(process.execPath, ['--import', 'tsx', MAIN, ...args], {
+  const res = spawnSync(process.execPath, [MAIN, ...args], {
     env: { ...env, ...extraEnv },
     encoding: 'utf8',
     timeout: 60_000,

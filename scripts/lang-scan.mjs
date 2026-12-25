@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Language and coupling scanner: the ratchet tool for "English only" and "no ties to the source repo".
-// Usage: node scripts/lang-scan.mjs [mode] [flags]    (see --help)
+// Usage: bun scripts/lang-scan.mjs [mode] [flags]    (see --help)
 //
 // Detection classes (counted per line):
 //   1. Vietnamese letters with diacritics (Latin-1 Supplement, Latin Extended-A/B, Latin Extended Additional).

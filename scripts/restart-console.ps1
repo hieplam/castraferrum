@@ -9,8 +9,8 @@
     3. POST /api/loops/<id>/stop for every active loop (closes the execution cleanly)
     4. kills the process listening on -Port and its whole process tree (children first, each PID logged), so a
        child such as cloudflared (the tunnel) does not outlive the console. -StopOnly ends after this step (tests)
-    5. npm install + npm run build in -ConsoleDir (skip with -NoBuild)
-    6. opens a new, independent PowerShell window running 'npm start' (left open, like the manual way)
+    5. bun ci + bun run build in -ConsoleDir (skip with -NoBuild)
+    6. opens a new, independent PowerShell window running 'bun start' (left open, like the manual way)
     7. waits for GET /api/health -> ok:true (at most 90 s)
     8. POST /api/loops/<id>/start for every loop to restart
     9. prints a summary (old PID -> new PID, loops started)
@@ -424,7 +424,7 @@ $winTitle = "WindowTitle='Castraferrum $Port'"
 foreach ($w in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($winTitle) })) {
     $kids = @()
     for ($i = 0; $i -lt 10; $i++) {
-        # npm / cmd exit a moment after the server they ran was killed; conhost belongs to every console window
+        # bun run exits a moment after the server they ran was killed; conhost belongs to every console window
         $kids = @(Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + $w.ProcessId) | Where-Object { $_.Name -ne 'conhost.exe' })
         if ($kids.Count -eq 0) { break }
         Start-Sleep -Seconds 1
@@ -443,29 +443,29 @@ foreach ($w in @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" |
 
 if ($StopOnly) { Write-Log "step 4: -StopOnly, stopping here"; Exit-Script 0 }
 
-# 5. npm install + build
+# 5. bun ci + build
 Set-Phase 'build'
 if ($NoBuild) {
     Write-Log "step 5: skipped (-NoBuild)"
 } else {
     Push-Location $ConsoleDir
     try {
-        Write-Log "step 5: npm install --no-audit --no-fund"
-        $out = & cmd /c "npm install --no-audit --no-fund 2>&1"
+        Write-Log "step 5: bun ci"
+        $out = & cmd /c "bun ci 2>&1"
         $code = $LASTEXITCODE
-        foreach ($o in @($out | Select-Object -Last 5)) { Write-Log "  npm install | $o" }
-        if ($code -ne 0) { Write-Log "step 5: npm install exit $code -> exit 1"; Exit-Script 1 }
-        Write-Log "step 5: npm run build"
-        $out = & cmd /c "npm run build 2>&1"
+        foreach ($o in @($out | Select-Object -Last 5)) { Write-Log "  bun ci | $o" }
+        if ($code -ne 0) { Write-Log "step 5: bun ci exit $code -> exit 1"; Exit-Script 1 }
+        Write-Log "step 5: bun run build"
+        $out = & cmd /c "bun run build 2>&1"
         $code = $LASTEXITCODE
-        foreach ($o in @($out | Select-Object -Last 5)) { Write-Log "  npm run build | $o" }
-        if ($code -ne 0) { Write-Log "step 5: npm run build exit $code -> exit 1"; Exit-Script 1 }
+        foreach ($o in @($out | Select-Object -Last 5)) { Write-Log "  bun run build | $o" }
+        if ($code -ne 0) { Write-Log "step 5: bun run build exit $code -> exit 1"; Exit-Script 1 }
     } finally {
         Pop-Location
     }
 }
 
-# 6. new independent window running npm start
+# 6. new independent window running bun start
 Set-Phase 'start'
 # the server takes its port from LOOPS_PORT (server/config.ts), so -Port must reach it
 $env:LOOPS_PORT = "$Port"
@@ -483,9 +483,9 @@ foreach ($v in @(Get-ChildItem Env: | Where-Object { $_.Name -like 'CLAUDE*' }))
 }
 if ($dropped.Count -gt 0) { Write-Log ("step 6: not passed to the new console: " + ($dropped -join ', ')) }
 $dirLit = $ConsoleDir.Replace("'", "''")
-$command = "`$host.UI.RawUI.WindowTitle='Castraferrum $Port'; Set-Location '$dirLit'; npm start"
+$command = "`$host.UI.RawUI.WindowTitle='Castraferrum $Port'; Set-Location '$dirLit'; bun start"
 $proc = Start-Process powershell -ArgumentList '-NoExit', '-Command', $command -WorkingDirectory $ConsoleDir -PassThru
-Write-Log ("step 6: opened window PID {0}: npm start in {1}" -f $proc.Id, $ConsoleDir)
+Write-Log ("step 6: opened window PID {0}: bun start in {1}" -f $proc.Id, $ConsoleDir)
 
 # 7. wait for /api/health
 $ok = $false

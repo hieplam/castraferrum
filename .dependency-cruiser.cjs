@@ -1,6 +1,6 @@
 // Layer rules of the console: they encode the two tables "Server-side layers" and "UI-side layers" of the
 // architecture document. When a table changes, change this file in the same PR, and keep at least one deliberately
-// violating file per rule in tests/arch-fixtures/ (a line `// violates: <rule name>`); `npm run arch` counts both sides.
+// violating file per rule in tests/arch-fixtures/ (a line `// violates: <rule name>`); `bun run arch` counts both sides.
 //
 // Most rules are written as an ALLOW list (`pathNot`): anything not on the list is a violation, including npm
 // libraries and Node core modules (node:fs ...); a pure layer must not touch infrastructure by itself.

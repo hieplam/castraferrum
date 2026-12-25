@@ -1,4 +1,4 @@
-// npm run arch: the layer rules (docs/ARCHITECTURE.md, "Layers and the dependency rule"). Two jobs, both must pass:
+// bun run arch: the layer rules (docs/ARCHITECTURE.md, "Layers and the dependency rule"). Two jobs, both must pass:
 //   1. real code: 0 dependency-cruiser violations + 0 network calls outside web/api/
 //   2. tests/arch-fixtures/: all k/k deliberate violations are caught (empty config / wrong rule -> missed ones -> red)
 import { checkFixtures, checkSources } from './arch-lib.mjs';

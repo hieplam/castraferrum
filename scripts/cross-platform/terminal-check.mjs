@@ -2,7 +2,7 @@
 // is the one of "OT8" in docs/plans/2026-10-22-open-in-terminal-evidence.md). IT OPENS REAL WINDOWS: it is for the hosted runners of
 // .github/workflows/cross-platform.yml. On your own machine use `--apps custom`, whose launcher has no window on macOS and Linux.
 //
-//   node --import tsx scripts/cross-platform/terminal-check.mjs [--apps cmd,custom] [--launcher <line>]
+//   bun scripts/cross-platform/terminal-check.mjs [--apps cmd,custom] [--launcher <line>]
 //
 // 1. A console in test mode makes one ended Claude run with the fake Claude, in a folder whose name holds a space. Its loop is stopped.
 // 2. A second console starts on the same database without test mode and without LOOPS_TERMINAL_LAUNCHER: the real launcher.
@@ -89,7 +89,7 @@ async function startConsole(url, extra) {
     ['LOOPS_TERMINAL_LAUNCHER', 'LOOPS_TEST_MODE', 'LOOPS_MOCK_EXECUTOR', 'LOOPS_REMOTE', 'LOOPS_PUBLIC_URL', 'LOOPS_CLOUDFLARE', 'LOOPS_CLOUDFLARED', 'LOOPS_NOTIFY_WEBHOOK'].map((n) => [n, '']),
   );
   const env = { ...process.env, ...off, LOOPS_HOST: '127.0.0.1', LOOPS_PORT: '0', DATABASE_URL: url, ...extra };
-  const child = spawn(process.execPath, ['--import', 'tsx', 'server/main.ts'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  const child = spawn(process.execPath, ['server/main.ts'], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   const logs = [];
   child.stdout.on('data', (b) => logs.push(String(b)));
   child.stderr.on('data', (b) => logs.push(String(b)));

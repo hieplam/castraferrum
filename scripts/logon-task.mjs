@@ -2,7 +2,7 @@
 // Prints Windows Task Scheduler XML that starts the console at log-on. It never installs the task:
 // this file imports nothing that can run a program, and the owner runs the printed schtasks line.
 //
-//   node scripts/logon-task.mjs [--console-dir <abs>] [--port 7070] [--task-name Castraferrum] [--out <file>]
+//   bun scripts/logon-task.mjs [--console-dir <abs>] [--port 7070] [--task-name Castraferrum] [--out <file>]
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,7 +15,7 @@ const psQuote = (s) => `'${s.replace(/'/g, "''")}'`;
 
 export function buildTaskXml({ consoleDir, port }) {
   const command =
-    `$env:LOOPS_PORT=${psQuote(String(port))}; ` + `Set-Location -LiteralPath ${psQuote(consoleDir)}; npm start`;
+    `$env:LOOPS_PORT=${psQuote(String(port))}; ` + `Set-Location -LiteralPath ${psQuote(consoleDir)}; bun start`;
   const args = `-NoProfile -WindowStyle Hidden -Command ${command}`;
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">

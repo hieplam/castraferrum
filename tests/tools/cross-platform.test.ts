@@ -1,4 +1,4 @@
-// The scripts of .github/workflows/cross-platform.yml (issue 563): the workflow runs every step of `npm run verify`, leaves nothing out in
+// The scripts of .github/workflows/cross-platform.yml (issue 563): the workflow runs every step of `bun run verify`, leaves nothing out in
 // silence, and its terminal check does not call a window good that is not. No test here opens a terminal.
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -36,13 +36,13 @@ describe('the steps on the runner', () => {
 
   it('leaves out the use cases of LEFT_OUT and asks for every other one', () => {
     const of = (name: string) => runnerCommand(verifySteps(verify).find((s: Step) => s.name === name)!, scripts, 44);
-    expect(of('test:e2e')).toBe('node scripts/install-webkit.mjs --check && node node_modules/@playwright/test/cli.js test --project=chromium --project=webkit-phone --project=visual --grep-invert "@(UC-22|UC-26|UC-27|UC-30|UC-33)"');
-    expect(of('uc-coverage')).toBe('npm run uc-coverage -- --min 39'); // source: 44 use cases, 5 left out
+    expect(of('test:e2e')).toBe('bun scripts/install-webkit.mjs --check && bun node_modules/@playwright/test/cli.js test --project=chromium --project=webkit-phone --project=visual --grep-invert "@(UC-22|UC-26|UC-27|UC-30|UC-33)"');
+    expect(of('uc-coverage')).toBe('bun run uc-coverage --min 39'); // source: 44 use cases, 5 left out
   });
 
   it('the name filter of test:api leaves out exactly the tests of LEFT_OUT, and each of them exists', () => {
     const command = runnerCommand(verifySteps(verify).find((s: Step) => s.name === 'test:api')!, scripts, 44);
-    expect(command).toMatch(/^node node_modules\/vitest\/vitest\.mjs run --project api -t "/);
+    expect(command).toMatch(/^bun node_modules\/vitest\/vitest\.mjs run --project api -t "/);
     const filter = new RegExp(/-t "(.*)"$/.exec(command)![1]!);
     const files = readdirSync(new URL('../api/', import.meta.url)).filter((f) => f.endsWith('.test.ts'));
     const names = files.flatMap((f) => [...read(`tests/api/${f}`).matchAll(/^\s*it\(\s*(['"`])(.*?)\1, /gm)].map((m) => m[2] ?? ''));

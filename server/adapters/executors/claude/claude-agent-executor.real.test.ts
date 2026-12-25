@@ -2,7 +2,7 @@
 // Claude Code exits on its own and § Over the ceiling: cleanup message. Only runs when LC_REAL_CLAUDE=1 (normally skipped, like `claude (real)`
 // of executor-claude.test.ts):
 // opens a real Claude Code process with the login already on the machine (subscription plan), haiku / effort low, a few cents per case at the estimated price.
-//   LC_REAL_CLAUDE=1 npx vitest run --project unit server/adapters/executors/claude/claude-agent-executor.real.test.ts
+//   LC_REAL_CLAUDE=1 bun --bun vitest run --project unit server/adapters/executors/claude/claude-agent-executor.real.test.ts
 // The child process env drops every CLAUDE* variable of the parent session (the real console does not have them - restart-console.ps1 filters them too), except
 // CLAUDE_CONFIG_DIR. The test does not rely on a file written by the background command (an orphaned background command can still write it): it relies on the summary (the final text of the transcript AFTER
 // the wake-up), the duration, and the last line of the transcript `<session_id>.jsonl` - `cost-state` is only there when the process EXITS cleanly on its own.

@@ -1,4 +1,4 @@
-// npm run bench:transcript: the benchmark for reading the last page of a 75 MB transcript WITHOUT reading the whole
+// bun run bench:transcript: the benchmark for reading the last page of a 75 MB transcript WITHOUT reading the whole
 // file. It generates a file in a temp folder with measured proportions (about 2/3 of the lines are internal types,
 // lines up to 1 MB, sparse conversation entries at the tail), then measures `locate + readBack(last page)` on a
 // byte-counting io.

@@ -23,12 +23,12 @@ describe('logon-task script, prints Task Scheduler XML and never installs', () =
     expect(out).toContain('<MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>');
   });
 
-  it('runs powershell.exe with npm start in the console folder and the port in LOOPS_PORT', () => {
+  it('runs powershell.exe with bun start in the console folder and the port in LOOPS_PORT', () => {
     const { out } = run('--console-dir', DIR, '--port', '7171');
     expect(out).toContain('<Command>powershell.exe</Command>');
     expect(out).toContain('Set-Location -LiteralPath &apos;C:\\Tools\\Castraferrum&apos;');
     expect(out).toContain('$env:LOOPS_PORT=&apos;7171&apos;');
-    expect(out).toContain('npm start');
+    expect(out).toContain('bun start');
     const dflt = run('--console-dir', DIR).out;
     expect(dflt).toContain('$env:LOOPS_PORT=&apos;7070&apos;');
   });

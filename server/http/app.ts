@@ -145,7 +145,7 @@ export async function buildHttpApp(deps: HttpDeps) {
       return sendError(new HttpError(404, 'NOT_FOUND', `No route for ${req.method} ${req.url}`), req, reply);
     }
     if (!webRoot) {
-      return reply.code(503).type('text/plain; charset=utf-8').send('The UI build is missing — run: npm run build');
+      return reply.code(503).type('text/plain; charset=utf-8').send('The UI build is missing — run: bun run build');
     }
     // UI paths (/loops/…) are handled by the router in the browser.
     return reply.sendFile('index.html');

@@ -6,13 +6,13 @@ separate id `phone-<id>` that draws its base state at 390 by 844, and `narrow-<i
 `preview/app.html?state=<id>&theme=light|dark`, or every state of a screen side by side at
 [`preview/index.html`](preview/index.html).
 
-- **Check (no shots yet):** `npm run design:shots -- --design design/ds --dry` draws every state in both themes and
+- **Check (no shots yet):** `bun run design:shots --design design/ds --dry` draws every state in both themes and
   prints `drawn <k> states x 2 themes, 0 problems`. A problem is a JavaScript error, a missing i18n key, a required test
   id that is missing or has the wrong count, a class that `components.css` does not define, or an inline `style` with a
   colour literal or a `px`, `rem` or `em` length.
-- **State list:** `npm run design:states -- --design design/ds --no-shots` checks that this file and
+- **State list:** `bun run design:states --design design/ds --no-shots` checks that this file and
   `preview/states.js` list the same ids. Shots are taken after the owner approves the preview (task U11); from then on
-  `npm run design:states -- --design design/ds` also checks them.
+  `bun run design:states --design design/ds` also checks them.
 - **Add a state:** a row here, an entry in `preview/states.js` (with its `requires`), and a draw function in
   `preview/preview.js`.
 - The sample world is the one of the first preview (`preview/data.js` was copied from it): now is Sunday

@@ -1,4 +1,4 @@
-// npm run design:lint [-- --max-title n] [--max-unknown n] [--max-literal n]
+// bun run design:lint [--max-title n] [--max-unknown n] [--max-literal n]
 // The design-system rule as a check (UI uplift, task U0; CLAUDE.md, "Design system first").
 // Web rules, over web/**/*.tsx except tests (parsed with the TypeScript compiler API):
 //   - native title: a JSX `title` attribute on an intrinsic element or on Button, IconButton, ActionButton;

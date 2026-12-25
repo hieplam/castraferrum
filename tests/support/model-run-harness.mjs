@@ -1,6 +1,6 @@
 // Runs `runModelCommand` of scripts/process-review/model-run.mjs with a scripted model and scripted rows, as a child
 // process, so that a test sees its real stdout and every file that it leaves. Nothing here reads a database or starts a model.
-//   node --import tsx tests/support/model-run-harness.mjs <job.json>
+//   bun tests/support/model-run-harness.mjs <job.json>
 // job: { options, rest, ruleIds, reply, cost }. `rest` and `ruleIds` take the place of the rows of the real database.
 import { readFileSync } from 'node:fs';
 import { runModelCommand } from '../../scripts/process-review/model-run.mjs';

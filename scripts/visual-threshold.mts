@@ -1,8 +1,8 @@
 // Measures what another per-pixel threshold of the visual comparison would find (issue 551). Run the visual project
 // first; this reads the pictures and regions of that run (reports/compare/ds) and compares them again per threshold:
 //
-//   npx playwright test --project=visual
-//   node --import tsx scripts/visual-threshold.mts [threshold ...]
+//   bun --bun playwright test --project=visual
+//   bun scripts/visual-threshold.mts [threshold ...]
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';

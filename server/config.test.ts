@@ -93,17 +93,15 @@ describe('config', () => {
       expect(loadConfig({}, ['--host', '0.0.0.0']).host).toBe('0.0.0.0');
     });
 
-    it('precedence: argument beats npm_config_host, which beats LOOPS_HOST, which beats the default', () => {
+    it('precedence: argument beats LOOPS_HOST, which beats the default', () => {
       expect(loadConfig({ LOOPS_HOST: '10.0.0.1' }, []).host).toBe('10.0.0.1');
-      expect(loadConfig({ npm_config_host: '10.0.0.2', LOOPS_HOST: '10.0.0.1' }, []).host).toBe('10.0.0.2');
-      expect(loadConfig({ npm_config_host: '10.0.0.2', LOOPS_HOST: '10.0.0.1' }, ['--host=10.0.0.3']).host).toBe('10.0.0.3');
+      expect(loadConfig({ LOOPS_HOST: '10.0.0.1' }, ['--host=10.0.0.3']).host).toBe('10.0.0.3');
     });
 
-    it('--port=7170, the space form, npm_config_port, and the precedence over LOOPS_PORT', () => {
+    it('--port=7170, the space form, and the precedence over LOOPS_PORT', () => {
       expect(loadConfig({}, ['--port=7170']).port).toBe(7170);
       expect(loadConfig({}, ['--port', '7171']).port).toBe(7171);
-      expect(loadConfig({ npm_config_port: '7172', LOOPS_PORT: '7173' }, []).port).toBe(7172);
-      expect(loadConfig({ npm_config_port: '7172' }, ['--port=7174']).port).toBe(7174);
+      expect(loadConfig({ LOOPS_PORT: '7173' }, ['--port=7174']).port).toBe(7174);
       expect(loadConfig({ LOOPS_PORT: '7173' }, []).port).toBe(7173);
     });
 
@@ -115,7 +113,7 @@ describe('config', () => {
 
     it('--port out of range throws the readPort message', () => {
       expect(() => loadConfig({}, ['--port=70000'])).toThrow(/--port=70000 is not a valid port \(1–65535\)/);
-      expect(() => loadConfig({ npm_config_port: 'abc' }, [])).toThrow(/npm_config_port=abc is not a valid port/);
+      expect(() => loadConfig({ LOOPS_PORT: 'abc' }, [])).toThrow(/LOOPS_PORT=abc is not a valid port/);
     });
 
     it('an unknown flag throws UsageError with the flag name and the usage text', () => {
@@ -137,15 +135,15 @@ describe('config', () => {
       expect(() => parseArgs(['--port='])).toThrow(/--port needs a value/);
     });
 
-    it('a bare word throws (npm start --host 0.0.0.0 hands the word over as an argument)', () => {
-      expect(() => loadConfig({ npm_config_host: 'true' }, ['0.0.0.0'])).toThrow(/unexpected argument \(7 characters\)/);
+    it('a bare word throws', () => {
+      expect(() => loadConfig({}, ['0.0.0.0'])).toThrow(/unexpected argument \(7 characters\)/);
     });
 
-    it('a bare word never appears in the message: it can be a token (npm start --cloudflare <token>, goal G9)', () => {
+    it('a bare word never appears in the message: it can be a token (goal G9)', () => {
       const token = 'eyJfaketoken-not-a-secret-0123456789';
       let message = '';
       try {
-        loadConfig({ npm_config_cloudflare: 'true' }, [token]);
+        loadConfig({}, [token]);
       } catch (err) {
         message = (err as Error).message;
       }
@@ -155,8 +153,9 @@ describe('config', () => {
       expect(message).not.toContain(token);
     });
 
-    it('npm_config_host=true (a bare --host through npm) is not a host', () => {
-      expect(() => loadConfig({ npm_config_host: 'true' }, [])).toThrow(/--host needs a value/);
+    it('npm_config_ variables are not read: npm does not start this console', () => {
+      const env = { npm_config_host: '0.0.0.0', npm_config_remote: 'true', npm_config_port: '1', npm_config_username: 'u', npm_config_cloudflare: 't' };
+      expect(loadConfig(env, [])).toEqual(loadConfig({}, []));
     });
 
     it('--help sets help: true', () => {
@@ -164,20 +163,18 @@ describe('config', () => {
       expect(() => parseArgs(['--help=1'])).toThrow(/--help takes no value/);
     });
 
-    it('--remote is --host=0.0.0.0, from the argument, npm_config_remote=true or LOOPS_REMOTE=1', () => {
+    it('--remote is --host=0.0.0.0, from the argument or LOOPS_REMOTE=1', () => {
       expect(loadConfig({}, ['--remote']).host).toBe('0.0.0.0');
-      expect(loadConfig({ npm_config_remote: 'true' }, []).host).toBe('0.0.0.0');
       expect(loadConfig({ LOOPS_REMOTE: '1' }, []).host).toBe('0.0.0.0');
     });
 
-    it('--remote is off for npm_config_remote="" (--no-remote, --remote=false) and LOOPS_REMOTE other than 1', () => {
-      expect(loadConfig({ npm_config_remote: '' }, []).host).toBe('127.0.0.1');
+    it('--remote is off for LOOPS_REMOTE other than 1', () => {
       expect(loadConfig({ LOOPS_REMOTE: '0' }, []).host).toBe('127.0.0.1');
     });
 
-    it('--remote beats LOOPS_HOST and npm_config_host', () => {
+    it('--remote beats LOOPS_HOST', () => {
       expect(loadConfig({ LOOPS_HOST: '192.168.1.5' }, ['--remote']).host).toBe('0.0.0.0');
-      expect(loadConfig({ npm_config_host: '192.168.1.5', npm_config_remote: 'true' }, []).host).toBe('0.0.0.0');
+      expect(loadConfig({ LOOPS_HOST: '192.168.1.5', LOOPS_REMOTE: '1' }, []).host).toBe('0.0.0.0');
     });
 
     it('--remote together with --host as arguments throws; --remote=yes throws', () => {
@@ -192,19 +189,14 @@ describe('config', () => {
         expect(loadConfig({}, ['--username', 'u', '--password', 'password1']).auth).toEqual({ username: 'u', password: 'password1' });
       });
 
-      it('npm_config_username plus npm_config_password (npm start --username=u --password=p)', () => {
-        expect(loadConfig({ npm_config_username: 'u', npm_config_password: 'password1' }, []).auth).toEqual({ username: 'u', password: 'password1' });
-      });
-
       it('LOOPS_USERNAME plus LOOPS_PASSWORD (environment or .env)', () => {
         expect(loadConfig({ LOOPS_USERNAME: 'u', LOOPS_PASSWORD: 'password1' }, []).auth).toEqual({ username: 'u', password: 'password1' });
       });
 
-      it('precedence: argument beats npm_config_<name>, which beats LOOPS_<NAME>', () => {
-        const env = { npm_config_username: 'npm', npm_config_password: 'npm-password', LOOPS_USERNAME: 'env', LOOPS_PASSWORD: 'env-password' };
-        expect(loadConfig(env, []).auth).toEqual({ username: 'npm', password: 'npm-password' });
+      it('precedence: argument beats LOOPS_<NAME>', () => {
+        const env = { LOOPS_USERNAME: 'env', LOOPS_PASSWORD: 'env-password' };
         expect(loadConfig(env, ['--username=arg', '--password=arg-password']).auth).toEqual({ username: 'arg', password: 'arg-password' });
-        expect(loadConfig({ LOOPS_USERNAME: 'env', LOOPS_PASSWORD: 'env-password' }, ['--password=arg-password']).auth).toEqual({
+        expect(loadConfig(env, ['--password=arg-password']).auth).toEqual({
           username: 'env',
           password: 'arg-password',
         });
@@ -232,10 +224,6 @@ describe('config', () => {
       it('neither gives auth undefined; empty values count as unset', () => {
         expect(loadConfig({}, []).auth).toBeUndefined();
         expect(loadConfig({ LOOPS_USERNAME: '', LOOPS_PASSWORD: '' }, []).auth).toBeUndefined();
-      });
-
-      it('a bare --username through npm (npm_config_username=true) is not a username', () => {
-        expect(() => loadConfig({ npm_config_username: 'true', npm_config_password: 'password1' }, [])).toThrow(/--username needs a value/);
       });
 
       it('USAGE lists both flags and says a command line is visible to other processes and to shell history', () => {
@@ -338,14 +326,13 @@ describe('networkUrls', () => {
 });
 
 describe('--mcp-port (ADR 0008)', () => {
-  it('is off by default, and reads the flag, npm_config_mcp_port and LOOPS_MCP_PORT, in that order', () => {
+  it('is off by default, and reads the flag, then LOOPS_MCP_PORT', () => {
     expect(loadConfig({}, []).mcpPort).toBeUndefined();
     expect(loadConfig({ LOOPS_MCP_PORT: '' }, []).mcpPort).toBeUndefined();
     expect(loadConfig({}, ['--mcp-port=7075']).mcpPort).toBe(7075);
     expect(loadConfig({}, ['--mcp-port', '7076']).mcpPort).toBe(7076);
     expect(loadConfig({ LOOPS_MCP_PORT: '7077' }, []).mcpPort).toBe(7077);
-    expect(loadConfig({ LOOPS_MCP_PORT: '7077', npm_config_mcp_port: '7078' }, []).mcpPort).toBe(7078);
-    expect(loadConfig({ LOOPS_MCP_PORT: '7077', npm_config_mcp_port: '7078' }, ['--mcp-port=7079']).mcpPort).toBe(7079);
+    expect(loadConfig({ LOOPS_MCP_PORT: '7077' }, ['--mcp-port=7079']).mcpPort).toBe(7079);
   });
 
   it('a value that is not a port is a usage error', () => {
@@ -364,11 +351,10 @@ describe('--mcp-port (ADR 0008)', () => {
 });
 
 describe('--public-url (local-name spec D9)', () => {
-  it('reads the flag, npm_config_public_url and LOOPS_PUBLIC_URL, in that order', () => {
+  it('reads the flag, then LOOPS_PUBLIC_URL', () => {
     expect(loadConfig({}, ['--public-url=https://castra.example.com']).publicUrl).toBe('https://castra.example.com');
-    expect(loadConfig({ npm_config_public_url: 'https://npm.example.com' }).publicUrl).toBe('https://npm.example.com');
     expect(loadConfig({ LOOPS_PUBLIC_URL: 'https://env.example.com' }).publicUrl).toBe('https://env.example.com');
-    expect(loadConfig({ LOOPS_PUBLIC_URL: 'https://env.example.com', npm_config_public_url: 'https://npm.example.com' }, ['--public-url=https://arg.example.com']).publicUrl).toBe('https://arg.example.com');
+    expect(loadConfig({ LOOPS_PUBLIC_URL: 'https://env.example.com' }, ['--public-url=https://arg.example.com']).publicUrl).toBe('https://arg.example.com');
     expect(loadConfig({}).publicUrl).toBeUndefined();
   });
 
@@ -388,11 +374,10 @@ describe('--public-url (local-name spec D9)', () => {
 describe('--cloudflare and --cloudflared (remote-access spec D7, D8)', () => {
   const creds = { LOOPS_USERNAME: 'owner', LOOPS_PASSWORD: 'password1' };
 
-  it('--cloudflare, npm_config_cloudflare and LOOPS_CLOUDFLARE each set the token, in that order', () => {
+  it('--cloudflare, then LOOPS_CLOUDFLARE, set the token', () => {
     expect(loadConfig(creds, ['--cloudflare=t']).tunnel?.token).toBe('t');
-    expect(loadConfig({ ...creds, npm_config_cloudflare: 'npm-t' }).tunnel?.token).toBe('npm-t');
     expect(loadConfig({ ...creds, LOOPS_CLOUDFLARE: 'env-t' }).tunnel?.token).toBe('env-t');
-    expect(loadConfig({ ...creds, LOOPS_CLOUDFLARE: 'env-t', npm_config_cloudflare: 'npm-t' }, ['--cloudflare=arg-t']).tunnel?.token).toBe('arg-t');
+    expect(loadConfig({ ...creds, LOOPS_CLOUDFLARE: 'env-t' }, ['--cloudflare=arg-t']).tunnel?.token).toBe('arg-t');
     expect(loadConfig({ ...creds, LOOPS_CLOUDFLARE: 'env-t' }, ['--cloudflare', 'space-t']).tunnel?.token).toBe('space-t');
     expect(loadConfig(creds).tunnel).toBeUndefined();
     expect(loadConfig({ ...creds, LOOPS_CLOUDFLARE: '' }).tunnel).toBeUndefined();
@@ -402,7 +387,6 @@ describe('--cloudflare and --cloudflared (remote-access spec D7, D8)', () => {
     expect(() => loadConfig({}, ['--cloudflare=t'])).toThrow(UsageError);
     expect(() => loadConfig({}, ['--cloudflare=t'])).toThrow('a tunnel needs --username and --password');
     expect(() => loadConfig({ LOOPS_CLOUDFLARE: 't' })).toThrow('a tunnel needs --username and --password');
-    expect(() => loadConfig({ npm_config_cloudflare: 't' })).toThrow('a tunnel needs --username and --password');
   });
 
   it('the message of a usage error never holds the token', () => {
@@ -414,16 +398,12 @@ describe('--cloudflare and --cloudflared (remote-access spec D7, D8)', () => {
     }
   });
 
-  it('--cloudflared: default cloudflared on PATH; a path that ends in .mjs runs with the current Node binary', () => {
+  it('--cloudflared: default cloudflared on PATH; a path that ends in .mjs runs with the current Bun', () => {
     expect(loadConfig(creds, ['--cloudflare=t']).tunnel?.command).toEqual(['cloudflared']);
     expect(loadConfig(creds, ['--cloudflare=t', '--cloudflared=C:/tools/cloudflared.exe']).tunnel?.command).toEqual(['C:/tools/cloudflared.exe']);
     expect(loadConfig({ ...creds, LOOPS_CLOUDFLARED: 'fake.mjs' }, ['--cloudflare=t']).tunnel?.command).toEqual([process.execPath, 'fake.mjs']);
-    expect(loadConfig({ ...creds, npm_config_cloudflared: 'npm.mjs', LOOPS_CLOUDFLARED: 'env.mjs' }, ['--cloudflare=t']).tunnel?.command).toEqual([process.execPath, 'npm.mjs']);
+    expect(loadConfig({ ...creds, LOOPS_CLOUDFLARED: 'env.mjs' }, ['--cloudflare=t', '--cloudflared=arg.mjs']).tunnel?.command).toEqual([process.execPath, 'arg.mjs']);
     expect(loadConfig(creds, ['--cloudflare=t', '--cloudflared=FAKE.MJS']).tunnel?.command).toEqual([process.execPath, 'FAKE.MJS']);
-  });
-
-  it('a bare npm --cloudflare (npm_config_cloudflare=true) is a usage error, not the token "true"', () => {
-    expect(() => loadConfig({ ...creds, npm_config_cloudflare: 'true' })).toThrow('--cloudflare needs a value');
   });
 
   it('both flags are listed in the usage text with their variables', () => {

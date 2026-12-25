@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Builds the process-review file in two steps (spec 2.12, decision 21, goal G14). The program counts, the model only groups.
-//   node --import tsx scripts/process-review.mjs first-pass --events <f> [--signals <f>] [--rules <f>] --repo <o/r> --from <ISO> --to <ISO> --out <f>
-//   node --import tsx scripts/process-review.mjs first-pass --real [--rules <f>] [--until <ISO>]
-//   node --import tsx scripts/process-review.mjs assemble --first-pass <f> --groups <f> --out <f>
-//   node --import tsx scripts/process-review.mjs model-run --real [--rules <f>] [--until <ISO>] [--model haiku|sonnet] [--max-usd <x>] [--show-causes]
-//   node --import tsx scripts/process-review.mjs model-run --first-pass <f> --record <out> [--rules <f>] [--model haiku|sonnet] [--max-usd <x>]
+//   bun scripts/process-review.mjs first-pass --events <f> [--signals <f>] [--rules <f>] --repo <o/r> --from <ISO> --to <ISO> --out <f>
+//   bun scripts/process-review.mjs first-pass --real [--rules <f>] [--until <ISO>]
+//   bun scripts/process-review.mjs assemble --first-pass <f> --groups <f> --out <f>
+//   bun scripts/process-review.mjs model-run --real [--rules <f>] [--until <ISO>] [--model haiku|sonnet] [--max-usd <x>] [--show-causes]
+//   bun scripts/process-review.mjs model-run --first-pass <f> --record <out> [--rules <f>] [--model haiku|sonnet] [--max-usd <x>]
 // `model-run` starts one real model session (decision 50, scripts/process-review/model-run.mjs). Exit 1: its verdict is FAIL.
 // `--signals` reads the body of GET /api/process/signals ({ gate, comments }); its items join the events (decision 48).
 // `--real` reads the real database read-only, keeps the rows in memory and prints only counts. It writes no file.

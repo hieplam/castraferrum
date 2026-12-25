@@ -17,7 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-// Drizzle schema = the source that generates migrations (`npm run db:generate`), exactly ARCHITECTURE.md § Data.
+// Drizzle schema = the source that generates migrations (`bun run db:generate`), exactly ARCHITECTURE.md § Data.
 // The constraint "at most N runs / loop" (trigger runs_max_concurrent_per_loop —, hand-written SQL in migration 0003 because Drizzle
 // cannot describe triggers), "one open execution / loop", "no duplicate names" (partial unique index) live in the DB: repositories rely
 // on them instead of locking in code — the fake in adapters/memory/ simulates exactly these constraints.

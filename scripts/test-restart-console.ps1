@@ -6,13 +6,13 @@
   Opens a TEST console on -Port (default 7093, never 7070) with DB loops_restart_test and the mock executor, creates one
   mock loop L (30 s per run, yearly cron), then runs three scenarios. Each scenario starts while L has a run in progress:
     1. first call -WaitForIdle; the later call comes 10 s after          -> later call merges (exit 0, no step 5-6)
-    2. later call comes when the first one logs 'step 5: npm run build'  -> later call queues, full restart, new PID
+    2. later call comes when the first one logs 'step 5: bun run build'  -> later call queues, full restart, new PID
     3. later call comes when the first one logs 'step 7: health ok'      -> later call queues, full restart
        (LOOPS_RESTART_TEST_HOLD holds the first call after step 7 until the later call logs that it waits for the lock)
   Each check also needs every line that a call printed on its screen to be in its log (no line lost to a reader).
   5. sign-in on (fake LOOPS_USERNAME and LOOPS_PASSWORD): a -WaitForIdle call signs in, waits for the run in progress,
      stops L and starts it again after the restart; no log holds the password
-  4. step 4 kills the whole process tree (goal G8: no cloudflared is left after a restart). A fake console (a node
+  4. step 4 kills the whole process tree (goal G8: no cloudflared is left after a restart). A fake console (a Bun
      process that listens on a free port) has a child process (stand-in for cloudflared); 'restart-console.ps1 -StopOnly'
      must kill both and log one line for each PID. It needs no database and no console: -StopTreeOnly runs only this one.
   then counts the 'Castraferrum <port>' windows (must be exactly 1).
@@ -223,7 +223,7 @@ function Test-StopTree {
     $tl = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
     $tl.Start(); $fp = $tl.LocalEndpoint.Port; $tl.Stop()
     if ($fp -eq 7070) { $fp = $fp + 1 }
-    $parent = Start-Process node -ArgumentList @($fake, $childFile, "$fp") -WindowStyle Hidden -PassThru
+    $parent = Start-Process bun -ArgumentList @($fake, $childFile, "$fp") -WindowStyle Hidden -PassThru
     $null = $parent.Handle
     $deadline = (Get-Date).AddSeconds(20)
     while (-not (Test-Path $childFile) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 200 }
@@ -270,7 +270,7 @@ if ("$out".Trim() -ne '1') {
     Say "created DB $Db"
 }
 
-Say 'bootstrap: restart-console.ps1 opens the test console (npm install + build)'
+Say 'bootstrap: restart-console.ps1 opens the test console (bun ci + build)'
 $boot = Join-Path $Work 'boot.log'
 $bp = Start-Process powershell -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $Script, '-Port', "$Port", '-ConsoleDir', $ConsoleDir, '-LogFile', $boot) -WindowStyle Hidden -PassThru
 $null = $bp.Handle
@@ -313,22 +313,22 @@ if ($why.Count -gt 0) { Show-Logs $a1 $b1 }
 # ---------------------------------------------------------------------------- scenario 2: queue after build started
 $a2 = Join-Path $Work 's2-first.log'; $b2 = Join-Path $Work 's2-later.log'
 if (-not (Wait-Running $L)) { Say 'scenario 2: L has no run in progress' }
-Say 'scenario 2: later call when the first one logs step 5: npm run build'
+Say 'scenario 2: later call when the first one logs step 5: bun run build'
 $gateName = 'Local\LcRestartTestGate-' + [guid]::NewGuid().ToString('N')
 $gate = New-Gate $gateName
 $pb = Start-GatedRestart $b2 $gateName
 $pa = Start-Restart $a2
-$seen = Wait-LogLine $a2 'step 5: npm run build' 10
+$seen = Wait-LogLine $a2 'step 5: bun run build' 10
 [void]$gate.Set()
 $ca = Wait-Exit $pa 20; $cb = Wait-Exit $pb 20
 $la = Read-Log $a2; $lb = Read-Log $b2
 $why = @()
-if (-not $seen) { $why += 'first call never logged "step 5: npm run build"' }
+if (-not $seen) { $why += 'first call never logged "step 5: bun run build"' }
 if ($ca -ne 0) { $why += "first call exit $ca" }
 if ($cb -ne 0) { $why += "later call exit $cb" }
 if (@($lb | Where-Object { $_ -match 'lock: .*waiting for the lock' }).Count -eq 0) { $why += 'later call has no "lock: ... waiting for the lock" (queued) line' }
 $aDone = Get-LineTime $la 'step 9: done'
-$bInstall = Get-LineTime $lb 'step 5: npm install'
+$bInstall = Get-LineTime $lb 'step 5: bun ci'
 if ($null -eq $bInstall) { $why += 'later call did not run step 5 (no full restart)' }
 elseif ($null -ne $aDone -and $bInstall -lt $aDone) { $why += "later call step 5 ($bInstall) ran before the first call finished ($aDone): parallel build" }
 $pidA = Get-DonePid $la; $pidB = Get-DonePid $lb; $pidNow = Get-ListenerPid
@@ -370,7 +370,7 @@ if ($cb -ne 0) { $why += "later call exit $cb" }
 if (@($lb | Where-Object { $_ -match 'lock: .*waiting for the lock' }).Count -eq 0) { $why += 'later call has no "lock: ... waiting for the lock" (queued) line' }
 if (@($lb | Where-Object { $_ -match 'step 9: done' }).Count -eq 0) { $why += 'later call did not finish a full restart' }
 $aDone = Get-LineTime $la 'step 9: done'
-$bInstall = Get-LineTime $lb 'step 5: npm install'
+$bInstall = Get-LineTime $lb 'step 5: bun ci'
 if ($null -ne $aDone -and $null -ne $bInstall -and $bInstall -lt $aDone) { $why += 'later call step 5 ran before the first call finished' }
 $st = Get-Loop $L
 if ($null -eq $st -or $st.status -ne 'active') { $why += 'L is not active at the end' }
