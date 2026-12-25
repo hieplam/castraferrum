@@ -49,6 +49,11 @@ export type Config = {
    * Node binary). Needs `auth` (D8). Kept in memory only; never printed.
    */
   tunnel?: { token: string; command: string[] };
+  /**
+   * `--mcp-port`, `LOOPS_MCP_PORT`: the console also serves its MCP tools over HTTP on `127.0.0.1:<port>` (ADR 0008). Unset (the
+   * default) = no such listener. 0 = the system picks the port, only with a DB named *_test.
+   */
+  mcpPort?: number;
 };
 
 /** Where the epic-loop skill keeps its script. */
@@ -92,6 +97,7 @@ Flags (a value is written --name=value or --name value):
   --username=<name>  LOOPS_USERNAME=<name>  turns sign-in on (needs --password)
   --password=<text>  LOOPS_PASSWORD=<text>  at least 8 characters (needs --username)
   --public-url=<url> LOOPS_PUBLIC_URL=<url> the https address people open behind a reverse proxy; startup prints it
+  --mcp-port=<port>  LOOPS_MCP_PORT=<port>  also serves the MCP tools over HTTP on 127.0.0.1:<port>, for this machine only (off by default)
   --cloudflare=<token>  LOOPS_CLOUDFLARE=<token>  starts a named Cloudflare tunnel with this token (needs --username and --password)
   --cloudflared=<path>  LOOPS_CLOUDFLARED=<path>  the cloudflared program (default cloudflared on PATH)
   --help             -                      print this text and exit 0
@@ -116,14 +122,15 @@ export type ParsedArgs = {
   username?: string;
   password?: string;
   publicUrl?: string;
+  mcpPort?: string;
   cloudflare?: string;
   cloudflared?: string;
   remote: boolean;
   help: boolean;
 };
 
-type ValueFlag = 'host' | 'port' | 'username' | 'password' | 'public-url' | 'cloudflare' | 'cloudflared';
-const VALUE_FLAGS = new Set<string>(['host', 'port', 'username', 'password', 'public-url', 'cloudflare', 'cloudflared']);
+type ValueFlag = 'host' | 'port' | 'username' | 'password' | 'public-url' | 'mcp-port' | 'cloudflare' | 'cloudflared';
+const VALUE_FLAGS = new Set<string>(['host', 'port', 'username', 'password', 'public-url', 'mcp-port', 'cloudflare', 'cloudflared']);
 const SWITCH_FLAGS = new Set(['remote', 'help']);
 
 /** Parses --name=value, --name value and the switches --remote and --help. Throws UsageError for anything else. */
@@ -153,7 +160,8 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
       }
       if (value === '') throw new UsageError(`--${name} needs a value`);
       if (name === 'public-url') out.publicUrl = value;
-      else out[name as Exclude<ValueFlag, 'public-url'>] = value;
+      else if (name === 'mcp-port') out.mcpPort = value;
+      else out[name as Exclude<ValueFlag, 'public-url' | 'mcp-port'>] = value;
     } else {
       throw new UsageError(`unknown flag --${name}`);
     }
@@ -209,6 +217,10 @@ export function loadConfig(env: Env = process.env, argv: readonly string[] = [])
   if (ghBin && !dbName.endsWith('_test')) {
     throw new Error(`LOOPS_GH_BIN may only run against a DB named *_test, but it points at "${dbName}"`);
   }
+  const mcpPort = readMcpPort(env, args);
+  if (mcpPort === 0 && !dbName.endsWith('_test')) {
+    throw new Error(`An MCP port of 0 may only run against a DB named *_test, but it points at "${dbName}"`);
+  }
   const terminalLauncher = env.LOOPS_TERMINAL_LAUNCHER;
   if (terminalLauncher && !dbName.endsWith('_test')) {
     throw new Error(`LOOPS_TERMINAL_LAUNCHER may only run against a DB named *_test, but it points at "${dbName}"`);
@@ -219,6 +231,7 @@ export function loadConfig(env: Env = process.env, argv: readonly string[] = [])
     ...(auth ? { auth } : {}),
     ...(publicUrl ? { publicUrl } : {}),
     ...(tunnel ? { tunnel } : {}),
+    ...(mcpPort !== undefined ? { mcpPort } : {}),
     help: args.help,
     databaseUrl: url,
     testMode,
@@ -255,6 +268,15 @@ function readPublicUrl(env: Env, args: ParsedArgs): string | undefined {
   }
   if (!ok) throw new UsageError('--public-url must start with https://');
   return raw;
+}
+
+/** ADR 0008: the port of the MCP listener, or undefined when it is off. 0 is a port here (the system picks one). */
+function readMcpPort(env: Env, args: ParsedArgs): number | undefined {
+  const raw = args.mcpPort ?? npmValue(env, 'mcp_port') ?? (env.LOOPS_MCP_PORT || undefined);
+  if (raw === undefined) return undefined;
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new UsageError('--mcp-port must be a port (1-65535)');
+  return port;
 }
 
 /** Spec D7: the token and the command of the tunnel connector, or undefined without `--cloudflare`. */
