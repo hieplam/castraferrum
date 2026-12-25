@@ -12,6 +12,7 @@
     "prepare": "git config core.hooksPath .githooks || true",
     "dev": "node scripts/dev.mjs",
     "start": "node --import tsx server/main.ts",
+    "mcp": "node scripts/mcp.mjs",
     "build": "vite build",
     "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
     "arch": "node scripts/arch-check.mjs",

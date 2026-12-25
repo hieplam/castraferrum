@@ -345,6 +345,47 @@ The design is in [ADR 0006](docs/adr/0006-internet-access-through-a-named-tunnel
    put Cloudflare Access in front of the name, add `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` (a service token)
    to `.env`; the check tool and the test send them.
 
+## Let agents manage loops (MCP)
+
+An agent session in another repository can make, start, watch and stop the loops of that repository by itself. The
+console has an [MCP](https://modelcontextprotocol.io) server for it: `scripts/mcp.mjs`. The console must be running;
+the server calls its API.
+
+Add it to Claude Code once for every repository of your user (write the real path of this checkout):
+
+```bash
+claude mcp add --scope user castraferrum -- node <castraferrum checkout>/scripts/mcp.mjs
+```
+
+Or add it to one repository, in its `.mcp.json`:
+
+```json
+{ "mcpServers": { "castraferrum": { "command": "node", "args": ["<castraferrum checkout>/scripts/mcp.mjs"] } } }
+```
+
+Then ask the agent in that repository, for example: "make a loop that checks the open issues every 30 minutes and
+start it". The server works for the repository of the folder that the session runs in (a lane in `.worktrees/` counts
+as its repository) and registers it in the console when it is new. It reaches no loop of another repository.
+
+| Tool | What it does |
+|---|---|
+| `repo_status` | the repository of the session, whether the console knows it, its loop count |
+| `loop_list`, `loop_get` | the loops of the repository; one loop with its prompt, figures and probe |
+| `loop_create`, `loop_update` | make a loop (`start: true` starts it at once); change the fields that are given |
+| `loop_start`, `loop_stop`, `loop_archive`, `loop_restore` | the buttons of the loop page |
+| `run_list`, `run_get`, `run_logs` | the runs of a loop, one run in full, its stored log |
+| `probe_set`, `probe_remove` | the probe of a goal-driven loop |
+| `schedule_preview`, `executor_list` | read a cron expression back; the executors and their config |
+
+The steps that the console keeps for a person have no tool: ratify a gate job, accept a goal card, turn the gate on or
+off, delete a repo, the settings. A loop that an agent makes shows in the console like any other, and each of its runs
+is an agent session with full permissions that costs usage, so look at the list now and then.
+
+The server reads `CASTRAFERRUM_URL` (the address of the console; default `http://127.0.0.1:<LOOPS_PORT or 7070>`) and
+`CASTRAFERRUM_REPO` (a repository other than the working folder). For a console with a sign-in it uses `LOOPS_USERNAME`
+and `LOOPS_PASSWORD`, from its environment or from the `.env` file of this checkout.
+[ADR 0008](docs/adr/0008-mcp-server-for-other-repositories.md) has the reasons.
+
 ## Configuration
 
 Defaults work with no configuration. To change ports copy `.env.example` to `.env`; compose, the server, Vitest
@@ -359,6 +400,8 @@ and Playwright all read it.
 | `LOOPS_PASSWORD` | `--password` | unset | At least 8 characters; needs `LOOPS_USERNAME`. Prefer `.env` to the flag (shell history). |
 | `LOOPS_CLOUDFLARE` | `--cloudflare` | unset | The token of a named Cloudflare tunnel: the console starts `cloudflared` and stops it on shutdown. Needs `LOOPS_USERNAME` and `LOOPS_PASSWORD`. Write `--cloudflare=<token>`, or better put it in `.env`. |
 | `LOOPS_CLOUDFLARED` | `--cloudflared` | `cloudflared` on `PATH` | The `cloudflared` program (`winget install --id Cloudflare.cloudflared`). |
+| `CASTRAFERRUM_URL` | - | `http://127.0.0.1:<LOOPS_PORT>` | Read by the MCP server only: the address of the console. |
+| `CASTRAFERRUM_REPO` | - | the working folder | Read by the MCP server only: the repository whose loops it manages. |
 | `LOOPS_PG_PORT` | - | 55432 | Postgres port on the host |
 | `LOOPS_E2E_PORT` | - | 7071 | Port of the e2e server |
 | `DATABASE_URL` | - | derived from `LOOPS_PG_PORT` | Use when Postgres is elsewhere |
@@ -374,6 +417,7 @@ parallel on one container if each one sets its own `LOOPS_TEST_DATABASE_URL` and
 
 | Script | What it does |
 |---|---|
+| `node scripts/mcp.mjs` | The MCP server for the agents of other repositories (see "Let agents manage loops"). An MCP client starts it; it reads and writes protocol lines on its pipes. |
 | `node scripts/logon-task.mjs [--console-dir <abs>] [--port 7070] [--task-name Castraferrum] [--out <file>]` | Prints Windows Task Scheduler XML that starts the console at log-on. With `--out` it writes the XML file and prints the one `schtasks /Create` line for you to run. The script never installs the task. |
 | `node scripts/merge-audit.mjs -R <owner/name> --since <ISO date> [--json]` | Lists each PR merged since the date whose head commit has no `castraferrum/gate` status of `success`. Writes nothing to GitHub. Exit 0: none. Exit 1: incidents. Exit 2: a bad argument or a failed `gh` call. |
 | `npm run local-name:check -- [--pc-ip=<address>] [--nginx=<path>] [--nginx-conf=<path>] [--name=<name>] [--public-dns=<address>]` | Tests the local name chain on this PC: the public DNS record, the DNS servers of the PC, nginx, TLS, the Let's Encrypt certificate and its age, the absence of the old own issuer, redirect, live updates, port 7070. The name is the host of `LOOPS_PUBLIC_URL` (`--name` replaces it); the public DNS server is `1.1.1.1` (`--public-dns` replaces it). Prints `PASS` or `FAIL <id>: <reason>` for 10 checks and `local name: <n>/10 checks pass`. Exit 0 only when all 10 pass. It only reads; it changes no setting. |

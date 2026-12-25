@@ -120,6 +120,7 @@ TypeScript 7 does not ship.
 | `server/adapters/` | implementations of the ports: `postgres/`, `memory/` (test double), `executors/` (`claude/` is the only place that imports the Agent SDK; `command/` runs one command with no session), `fs/`, `process/` (runs a command with no shell), `transcripts/claude-jsonl/`, `crypto/` (tokens and constant-time compares on Node `crypto`), clock, event bus, ids, active runs | ports, shared, libraries | services, http |
 | `server/http/`, `server/scheduler/` | entry layer: take a request or a tick, call a service through its interface, map domain to DTO and errors to HTTP codes | `shared/*`, interfaces in `server/services/contracts.ts` | adapters, ports, `Default...` classes |
 | `server/main.ts`, `compose.ts`, `config.ts` | composition root and process (port, signals); environment | everything except `web/` | nobody imports `main.ts` |
+| `mcp/` | the MCP server that an agent client starts in another repository (`scripts/mcp.mjs`, [ADR 0008](adr/0008-mcp-server-for-other-repositories.md)): a client of the HTTP API | `shared/*`, zod, Node modules | `server/`, `web/`, server libraries |
 
 Inside the service layer the direction is also one way: `LoopService` and `SchedulingService` call
 `RunService`; `RunService` calls no service. Classes only know each other through the interfaces in
@@ -564,6 +565,31 @@ Facts measured on Claude Code 2.1.x with Agent SDK 0.3.x that this design depend
 - `abort()` with a live background task makes the iterator throw "Operation aborted" about 7 seconds later and
   can leave the task's child processes alive on Windows; `stopTask` cleans the whole process tree.
 - The SDK hooks `SessionStart` and `SessionEnd` do not fire in a one-shot `query()`.
+
+## The MCP server
+
+An agent session in another repository manages the loops of that repository through `node scripts/mcp.mjs`
+([ADR 0008](adr/0008-mcp-server-for-other-repositories.md)). It is a process of its own, started by the MCP client
+(Claude Code) in the folder of that repository, and it reaches the console only over the HTTP API:
+
+```mermaid
+flowchart LR
+  agent["Agent session<br/>cwd: another repository"] -- "MCP, JSON-RPC lines on stdio" --> mcp["scripts/mcp.mjs<br/>mcp/"]
+  mcp -- "HTTP JSON, /api" --> http["Console<br/>server/http/"]
+```
+
+- `mcp/protocol.ts` is the wire protocol, written by hand: `initialize`, `ping`, `tools/list` and `tools/call`, one
+  JSON-RPC message for each line. A failure of a tool is a result with `isError` and the text `<CODE>: <message>`, where
+  the code is the one of the API; only an unknown tool or method is a protocol error. Nothing but protocol lines goes to
+  stdout.
+- `mcp/repo-root.ts` finds the repository: the main worktree of the working folder (`git worktree list`), or
+  `CASTRAFERRUM_REPO`. `mcp/tools.ts` checks each loop id and run id against that repository before it calls the API,
+  and answers `LOOP_NOT_IN_THIS_REPO` for any other one. `loop_create` registers the repository when it is new.
+- `mcp/console-client.ts` calls `CASTRAFERRUM_URL` (default `http://127.0.0.1:<LOOPS_PORT or 7070>`). On a 401
+  `UNAUTHENTICATED` it signs in once with `LOOPS_USERNAME` and `LOOPS_PASSWORD` and keeps the cookie in memory.
+- `scripts/mcp.mjs` imports `tsx` from its own place, so the process starts in any folder with the packages of this checkout.
+- `tests/api/mcp-server.test.ts` plays the MCP client against a real process and the real server, and holds the exact
+  tool list: a step that the console keeps for a person (ratify, the gate, a goal card, the settings) has no tool.
 
 ## Open a session in a terminal
 
