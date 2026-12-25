@@ -146,7 +146,7 @@ describe('a console with no sign-in', () => {
     expect((await lane.initialize()).result.instructions).toContain(`${REPO}.`);
     expect((await lane.call('loop_list')).value.loops.map((l: { id: string }) => l.id)).toEqual([made.id]);
     await lane.call('loop_create', { name: 'from lane', prompt: 'p', cron: YEARLY, executor: MOCK });
-    expect(await rows('SELECT path FROM repos WHERE path LIKE $1', [`${REPO}%`])).toEqual([{ path: REPO }]);
+    expect(await rows('SELECT path FROM repos WHERE starts_with(path, $1)', [REPO])).toEqual([{ path: REPO }]);
   });
 
   it('a loop of another repository is out of reach: not listed, and every loop and run tool refuses it and changes nothing', async () => {
@@ -274,7 +274,7 @@ describe('a console with no sign-in', () => {
 
     expect(proc.stdout).toEqual([]);
     open.splice(open.indexOf(proc), 1);
-    expect(await proc.terminate()).toBe(0);
+    expect(await proc.terminate()).toBe(process.platform === 'win32' ? null : 0); // Windows has no SIGTERM: the process just ends
     await expect(fetch(endpoint)).rejects.toThrow();
   });
 
