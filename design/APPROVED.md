@@ -578,3 +578,13 @@ The owner approved the addition of pull request 624 (castraferrum#616).
 - **What the approval covers:** one rule of [`ds/components.css`](ds/components.css), written in [`ds/SYSTEM.md`](ds/SYSTEM.md): `.group-note` breaks a long word anywhere, so a repo path never scrolls a phone sideways; 2 new states, light and dark (4 shots in [`ds/preview/shots/`](ds/preview/shots/)): `phone-form-long-path` (390 px) and `narrow-form-long-path` (320 px), with the sample path `longRepoPath` of [`ds/preview/data.js`](ds/preview/data.js).
 - **What did not change:** every older picture of the preview, pixel for pixel (`identical 354/354` against main 8c4eadd); every token and text; the limit of 0.1 %, the per-pixel threshold, the regions and the masks of the visual tests.
 - **Preview sources:** `sha256:55635d1421ad772730c648cb47c1fdf2fb0168f9ad53ad9d7c11800053fdf67d`
+
+## the menu of the last loop row (pull request 630), 2026-12-25
+
+The owner approved the change of pull request 630.
+
+- **Owner's words:** "Approved as shown". This is an answer that the owner picked, not free text.
+- **Where:** the driving session, on 2026-12-25, as the answer to the question whether they approve pull request 630. The question named the defect (the Loops table cut the menu of the last row, so Archive could not be seen), the two rules below, the new state, the changed shadow of `loops-row-menu`, that the other 356 older pictures are identical, and the four before-and-after pictures; it also said that the driving session writes this entry with the answer.
+- **What the approval covers:** the rules of [`ds/components.css`](ds/components.css) for a `.ltable` that holds an open menu, written in [`ds/SYSTEM.md`](ds/SYSTEM.md): the table stops clipping, and its head and its last row round their own corners; the rule of [`ds/SYSTEM.md`](ds/SYSTEM.md) that a menu near the bottom of the window scrolls the page until the whole menu shows; 1 new state, light and dark (2 shots in [`ds/preview/shots/`](ds/preview/shots/)): `loops-row-menu-last`; and `loops-row-menu` shot again, light and dark: the shadow of its menu is no longer cut at the right edge of the table.
+- **What did not change:** every other older picture of the preview, pixel for pixel (`identical 356/358` against main 26e24b9, the two others are `loops-row-menu`); every token, class and text; the limit of 0.1 %, the per-pixel threshold, the regions and the masks of the visual tests.
+- **Preview sources:** `sha256:1b0a6777b0bc81e0d639e75e7b16364e7a73acd95b590a0357fe1791359e0319`
