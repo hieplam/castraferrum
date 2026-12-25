@@ -345,6 +345,8 @@ Screens put kit components together in `web/features/`. Never add a class that i
 - **Do not** use it for any other list.
 - **Cells.** Times in `.ltable-cell.data`, the last run in `.ltable-cell.result` (`.s-fail`, `.s-ok`). The second line of
   `.ltable-name` is the repo and the agent ("acme-api · Claude opus").
+- **A row's menu.** The `⋯` of a row opens a popover `.menu` that hangs below the row. A `.ltable` that holds an open menu
+  stops clipping, so the menu of the last row is not cut by the table (as with a cell's menu, see Inset list).
 - **Phone:** not used (cells of the inset list instead). `.toolbar` is a two-column grid: the search field and one
   trailing `.iconbtn.bordered` (the repo filter) share the first row; the `.seg` takes the second row at full width. **Desktop:** from 1024px, columns sized by the `--size-col-*` tokens.
 - **States:** hover, focus.
@@ -467,6 +469,7 @@ Screens put kit components together in `web/features/`. Never add a class that i
 - **Do not** ask for confirmation of a safe action. Stop asks only while a run is working.
 - **Phone:** menus, confirmations and toggletips open as sheets from the bottom; `.fullsheet` for the folder picker.
   **Desktop:** popover menus, popovers and centred dialogs.
+- **A menu near the bottom of the window** scrolls the page until the whole menu shows.
 - **States:** open; Escape closes; focus is trapped inside and given back to the opener.
 - **Wrapper:** `web/ui/kit/Overlay.tsx`: `Sheet`, `Dialog`, `Menu`, `Popover`, `Tooltip`, `Toggletip` (U14); `FullSheet` (U19).
 

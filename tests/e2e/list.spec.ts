@@ -314,6 +314,29 @@ test.describe('list screen', () => {
     await stillNoReload(page);
   });
 
+  // The table clips its rows to its rounded corners. The menu hangs below its row, so the menu of the last row (or of the only
+  // one) was cut by the table and Archive could not be seen or pressed.
+  for (const height of [900, 420]) {
+    test(`the ⋯ menu of the last row is not cut by the table, in a window ${height} px high`, async ({ page, request }) => {
+      await page.setViewportSize({ width: 1280, height });
+      const id = await createLoop(request, 'Only loop');
+      await gotoApp(page, '/');
+      const r = row(page, 'Only loop');
+      await r.getByTestId('row-menu').click();
+      // Seen with no scroll by the reader: each item is the top element at its own centre.
+      for (const item of ['menu-open', 'menu-edit', 'menu-duplicate', 'menu-archive']) {
+        const reached = await page.getByTestId(item).evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        });
+        expect.soft(reached, `${item} is covered`).toBe(true);
+      }
+      await page.getByTestId('menu-archive').click({ timeout: 5_000 });
+      await expect(r).toHaveCount(0);
+      expect(await one(`SELECT archived_at IS NOT NULL AS archived FROM loops WHERE id = $1`, [id])).toEqual({ archived: true });
+    });
+  }
+
   test('UC-05: Stop from a row -> asks when a run is going (D-UI1) -> run cancelled <= 5 seconds, execution closed stopped when pressed, no more scheduled runs', { tag: '@UC-05' }, async ({ page, request }) => {
     test.setTimeout(60_000);
     const id = await createLoop(request, 'Loop Stop');

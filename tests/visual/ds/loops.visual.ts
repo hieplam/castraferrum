@@ -1,6 +1,6 @@
 // The new Loops page (UI uplift, task U15) next to the approved new preview (design/ds/preview/shots/): the 16 states of spec 5.2
-// (11 desktop, 5 phone) and the page region of 4 frame states (`frame-loading`, `frame-disconnected`, `phone-frame-loading`,
-// `phone-frame-disconnected`), light and dark = 40 pairs. Every state is rebuilt on the real app: a real server (really killed for
+// and `loops-row-menu-last` (12 desktop, 5 phone) and the page region of 4 frame states (`frame-loading`, `frame-disconnected`, `phone-frame-loading`,
+// `phone-frame-disconnected`), light and dark = 42 pairs. Every state is rebuilt on the real app: a real server (really killed for
 // the lost connection), the world of the new preview seeded into the test database (tests/support/preview-world.ts with
 // DS_DATA_JS), the server and browser clocks at PREVIEW_NOW. The regions are the page, plus the open overlay (menu, dialog, sheet
 // or toast) when the state has one. No mask: a difference is fixed, never hidden.
@@ -128,6 +128,16 @@ test.describe('desktop Loops page against the preview', () => {
     await snap(page, 'loops-row-menu', 'The ⋯ menu of a running row: Archive locked', [regions.page(), regions.menu()]);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('menu-open')).toHaveCount(0);
+
+    // High enough for the whole menu below the last row, so the page does not scroll.
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await row(page, L().recap!.name).getByTestId('row-menu').click();
+    await expect(page.getByTestId('menu-archive')).toHaveText(tEn('act.archive'));
+    await away(page);
+    await snap(page, 'loops-row-menu-last', 'The ⋯ menu of the last row: not cut by the table', [regions.page(), regions.menu()]);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('menu-open')).toHaveCount(0);
+    await page.setViewportSize(PREVIEW_VIEW.viewport);
 
     await pilot.getByTestId('row-stop').click();
     await expect(page.getByTestId('stop-dialog')).toContainText(tEn('stop.body', { n: 69, d: '0:42', k: 3 }));
