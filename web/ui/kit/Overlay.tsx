@@ -397,7 +397,10 @@ export function Menu({
   const box = useRef<HTMLDivElement>(null);
   useDismiss(open && layout === 'desktop', close, box, opener);
   useEffect(() => {
-    if (open && layout === 'desktop') box.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')?.focus();
+    if (!open || layout !== 'desktop') return;
+    box.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')?.focus();
+    // The focus shows only the first item: near the bottom of the window the rest of the menu would stay out of sight.
+    box.current?.scrollIntoView({ block: 'nearest' });
   }, [open, layout]);
   const choose = (item: MenuItem) => {
     if (item.disabled) return;

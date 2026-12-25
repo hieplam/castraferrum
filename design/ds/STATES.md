@@ -47,6 +47,7 @@ separate id `phone-<id>` that draws its base state at 390 by 844, and `narrow-<i
 | `loops-repo-filter` | The repo filter open (a menu on the desktop) | - |
 | `phone-loops-repo-filter` | `loops-repo-filter` on the phone (a sheet) | - |
 | `loops-row-menu` | The `⋯` menu of a running row: Open, Edit, Duplicate, Archive locked with "Stop it first" | - |
+| `loops-row-menu-last` | The `⋯` menu of the last row, a stopped loop: it hangs below the table and is not cut, Archive can be chosen (a window 1000 px high) | - |
 | `loops-stop-confirm` | Stop confirmation of a running loop (a dialog on the desktop) | - |
 | `phone-loops-stop-confirm` | `loops-stop-confirm` on the phone (a sheet) | `m-stop-light`, `m-stop-dark` |
 | `loops-action-error` | An action refused (`LOOP_ALREADY_ACTIVE`): error toast | - |

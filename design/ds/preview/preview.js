@@ -1184,6 +1184,7 @@
     'loops-search-empty': () => loops({ page: loopsPage({ toolbar: { q: 'nightly' }, list: `<div class="empty" data-testid="list-no-match"><b>${t('list.noMatch.title', { q: 'nightly' })}</b><span>${t('list.noMatch.hint')}</span><button class="btn" type="button">${t('loops.clearSearch')}</button></div>` }) }),
     'loops-repo-filter': () => loops({ page: loopsPage({ toolbar: { repoOpen: true } }), overlay: PHONE ? repoSheet() : '' }),
     'loops-row-menu': () => loops({ page: loopsPage({ menu: D.loops.pilot.id }) }),
+    'loops-row-menu-last': () => loops({ page: loopsPage({ menu: D.loops.recap.id }) }),
     'loops-stop-confirm': () => loops({ page: loopsPage(), overlay: stopConfirm('pilot') }),
     'loops-action-error': () => loops({ page: loopsPage(), overlay: toast('is-err', t('toast.failed', { msg: t('error.LOOP_ALREADY_ACTIVE') })) }),
     'loops-many': () => loops({ loopCount: 12, page: loopsPage({ stats: { activeLoops: 10, runningRuns: 10, runsToday: 214, errors24h: 3 }, toolbar: { counts: { all: 12, active: 10, stopped: 2, archived: 1 } }, list: loopList(manyLoops()) }) }),

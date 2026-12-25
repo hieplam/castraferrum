@@ -386,6 +386,11 @@ body {
 .ltable-cell { min-width: 0; color: var(--text-muted); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .ltable-cell b { color: var(--text); font-weight: var(--fw-medium); }
 .ltable-act { display: flex; justify-content: flex-end; gap: var(--space-1); }
+/* An open row menu hangs below its row: the table stops clipping, so the menu of the last row is not cut. The head and the last
+   row then round their own corners, so their backgrounds stay inside the table's border. */
+.ltable:has(.menu) { overflow: visible; }
+.ltable:has(.menu) > .ltable-head { border-radius: calc(var(--radius-card) - var(--border-w)) calc(var(--radius-card) - var(--border-w)) 0 0; }
+.ltable:has(.menu) > .ltable-row:last-child { border-radius: 0 0 calc(var(--radius-card) - var(--border-w)) calc(var(--radius-card) - var(--border-w)); }
 @media (hover: hover) and (pointer: fine) {
   .ltable-row:hover, .ltable-row.is-hover { background: var(--hover); }
 }
