@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.1](https://github.com/hieplam/castraferrum/compare/v0.19.0...v0.19.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **design:** the menu of the last loop row is no longer cut by the table ([#630](https://github.com/hieplam/castraferrum/issues/630)) ([ada79ad](https://github.com/hieplam/castraferrum/commit/ada79addb4c416963c1a613b66dc57e2154dee38))
+* the tunnel check expects the console to run on Bun ([#632](https://github.com/hieplam/castraferrum/issues/632)) ([b466a65](https://github.com/hieplam/castraferrum/commit/b466a65455ccf6629e543fcba3e5addce3f96860))
+
 ## [0.19.0](https://github.com/hieplam/castraferrum/compare/v0.18.2...v0.19.0) (2026-12-25)
 
 
