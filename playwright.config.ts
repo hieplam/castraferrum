@@ -19,9 +19,10 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: 'reports/e2e.json' }]],
   use: { baseURL: `http://127.0.0.1:${port}`, trace: 'retain-on-failure' },
   projects: [
+    // chromium and visual run in the Google Chrome of the machine (channel: 'chrome'), with a new empty profile for each run, as people use it.
     // e2e tests carry @UC-xx tags (counted by uc-coverage) plus @smoke / @shell. phone.spec.ts (UC-34) also runs in webkit-phone.
     // acceptance.iphone.spec.ts is the iPhone part of the U27 acceptance journey: it runs only in iphone-lan.
-    { name: 'chromium', testDir: 'tests/e2e', testIgnore: ['**/acceptance.iphone.spec.ts', '**/webkit-a11y.spec.ts'], use: { ...devices['Desktop Chrome'] } },
+    { name: 'chromium', testDir: 'tests/e2e', testIgnore: ['**/acceptance.iphone.spec.ts', '**/webkit-a11y.spec.ts'], use: { ...devices['Desktop Chrome'], channel: 'chrome' } },
     // The phone in WebKit (task U24, UC-34): an emulated iPhone 15. Installed by scripts/install-webkit.mjs.
     { name: 'webkit-phone', testDir: 'tests/e2e', testMatch: ['**/phone.spec.ts', '**/webkit-a11y.spec.ts'], use: { ...devices['iPhone 15'], launchOptions: webkitLaunch } },
     // The acceptance journey (task U27, G9) in WebKit as an iPhone 13, through the machine's LAN address (a relay on 0.0.0.0).
@@ -30,7 +31,7 @@ export default defineConfig({
     // design/compare/ds/ (bun run design:compare)
     // The flag acts on Linux only. The default there (full) rounds the width of each glyph, so text wraps at other words than on Windows, where
     // the owner approved the preview; with slight, each glyph has the same place on both (issue 540). scripts/design-shots.mjs uses it too.
-    { name: 'visual', testDir: 'tests/visual', testMatch: '*.visual.ts', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--font-render-hinting=slight'] } } },
+    { name: 'visual', testDir: 'tests/visual', testMatch: '*.visual.ts', use: { ...devices['Desktop Chrome'], channel: 'chrome', launchOptions: { args: ['--font-render-hinting=slight'] } } },
   ],
   webServer: {
     // The real build (dist/web) + Fastify + Postgres DB loops_test, in test mode.

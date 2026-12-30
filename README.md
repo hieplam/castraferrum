@@ -63,7 +63,7 @@ bun run build
 bun start
 ```
 
-Then open <http://127.0.0.1:7070>. `bun ci` also downloads Chromium for the Playwright tests (about 150 MB the
+Then open <http://127.0.0.1:7070>. The Playwright tests run in the Google Chrome of the machine, so install it. `bun ci` also downloads Chromium for the design scripts (about 150 MB the
 first time). `docker compose up -d` starts Postgres on `127.0.0.1:55432` with the databases `loops` (real use)
 and `loops_test` (tests). To serve on another port, set `LOOPS_PORT` before `bun start`:
 
