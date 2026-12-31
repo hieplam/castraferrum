@@ -51,6 +51,9 @@ may only move in the good direction. The pull request template asks which compon
 5. Open a pull request with a `## Verify` section that states the red command and output, the green command and
    output, and why an empty implementation would fail it. Squash-merge when green.
 
+When `ci` fails on `main`, `.github/workflows/ci-red-issue.yml` opens an issue with the label `ci-red` and the end of the failed log, or adds
+a comment to the open one. A red pull request opens none.
+
 Text files use LF line endings. `tests/tools/line-endings.test.ts` fails when a tracked text file holds a CR byte.
 
 ## Releases
