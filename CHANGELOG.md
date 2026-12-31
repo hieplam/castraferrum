@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/hieplam/castraferrum/compare/v0.19.1...v0.20.0) (2026-12-31)
+
+
+### Features
+
+* the castra command runs the newest release, and bun start builds the UI ([#635](https://github.com/hieplam/castraferrum/issues/635)) ([73bcf1e](https://github.com/hieplam/castraferrum/commit/73bcf1e5eedc4cbf0302fa5bc27ac88c59fb4dc6))
+
 ## [0.19.1](https://github.com/hieplam/castraferrum/compare/v0.19.0...v0.19.1) (2026-12-25)
 
 
