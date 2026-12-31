@@ -58,7 +58,7 @@ describe('bunfig.toml', () => {
 
 describe('package.json', () => {
   it('start does not put a node that is Bun on the PATH of the console', () => {
-    expect(pkg.scripts.start).toBe('bun server/main.ts'); // `bun --bun` would
+    expect(pkg.scripts.start).toBe('bun scripts/start.mjs'); // `bun --bun` would
   });
 
   it('npm refuses to work here, and the version of Bun is one number', () => {

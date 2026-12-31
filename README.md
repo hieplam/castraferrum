@@ -54,12 +54,27 @@ design-system page `design/ds/index.html` and the approved preview `design/ds/pr
 - Claude Code installed and logged in on the same machine. The console uses that login; it never uses an
   `ANTHROPIC_API_KEY`.
 
-## Quickstart
+## Install
+
+On Linux or macOS, with no checkout:
+
+```bash
+curl -fsSL https://github.com/hieplam/castraferrum/releases/latest/download/install.sh | sh
+castra
+```
+
+`castra` installs the newest release when it is not here yet, starts Postgres when it is down, and runs the console on
+<http://127.0.0.1:7070>. With no network it runs the version that is here. It takes the flags of `bun start`.
+`castra update` only installs, `castra version` prints the version. The versions and the settings are in
+`~/.local/share/castraferrum` (`CASTRA_HOME`); put a `.env` there, with the names of [.env.example](.env.example). To give agents the
+MCP tools, start `castra --mcp-port=7075` and use the HTTP form below.
+[ADR 0010](docs/adr/0010-the-castra-command.md) has the reasons.
+
+## Quickstart from a checkout
 
 ```bash
 bun ci
 docker compose up -d
-bun run build
 bun start
 ```
 
@@ -73,8 +88,8 @@ bun start --port=7170          # the same, as a flag
 bun start --remote             # listen on every interface (phones on the same Wi-Fi); same as --host=0.0.0.0
 ```
 
-The server does not start by itself: leave the `bun start` window open while you use the UI. The UI is served
-from `dist/web`, so rerun `bun run build` after pulling new code. The first thing to do in the UI is register a
+The server does not start by itself: leave the `bun start` window open while you use the UI. Each
+`bun start` builds the UI first, so after a pull a restart is enough (and `bun ci` when `bun.lock` changed). The first thing to do in the UI is register a
 repository on the Repos page (**Add a repo** opens a folder picker), then create a loop that uses it.
 
 ## Open a session in a terminal

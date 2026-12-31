@@ -19,7 +19,7 @@ is in starts and installs, and it had to be measured.
 2. **Tools run on Bun by name.** A script says `bun --bun vitest`, because `bunx vitest` and `bun run vitest` follow the first line
    of the tool and run on Node when Node is installed. `tests/support/require-bun.ts` stops Vitest and Playwright on Node.
 3. **No `[run] bun = true` in `bunfig.toml`.** It puts a `node` that is Bun on `PATH`, and the console gives its `PATH` to the agents
-   and the commands of every other repository. For the same reason `start` is `bun server/main.ts` with no `--bun`.
+   and the commands of every other repository. For the same reason `start` has no `--bun`.
 4. **`env = false`.** Bun reads `.env` by itself and expands each `$`, which would change a password. The console reads the file as
    text. `bunfig.toml` counts only in the working folder, so an MCP client starts the server with `bun --no-env-file`: without the
    flag the `.env` of the other repository would reach it.
