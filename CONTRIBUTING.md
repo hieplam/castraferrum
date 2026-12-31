@@ -60,7 +60,9 @@ It reads the squash-merged commit messages on `main`, so a pull request title mu
 [Conventional Commits](https://www.conventionalcommits.org/): `feat: ...`, `fix: ...`, `docs: ...`, `chore: ...`, and
 `feat!: ...` or a `BREAKING CHANGE:` footer for a breaking change. Only `feat`, `fix` and breaking changes trigger a release.
 release-please keeps an open release pull request that bumps `package.json`, `.release-please-manifest.json` and
-`CHANGELOG.md`; merging it tags the release and publishes the GitHub release.
+`CHANGELOG.md`; merging it tags the release and publishes the GitHub release. The job `package` then attaches the files that the
+command `castra` installs ([ADR 0010](docs/adr/0010-the-castra-command.md)). When that job fails, run it again: until it passes, `castra`
+stays on the version before.
 
 The project stays below 1.0.0: while the version is `0.x.y`, a breaking change bumps the minor (`0.1.0` to `0.2.0`),
 a `feat` bumps the minor and a `fix` bumps the patch (`0.1.0` to `0.1.1`). Leaving 0.x is a deliberate decision,

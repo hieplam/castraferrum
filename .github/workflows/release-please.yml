@@ -12,8 +12,44 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v5
+        id: release
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # The files that `castra` and its installer download (ADR 0010).
+  package:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun ci
+      - run: bun run build
+      - run: bun scripts/package-release.mjs
+      - name: The package runs by itself
+        run: |
+          mkdir "$RUNNER_TEMP/package" && cd "$RUNNER_TEMP/package"
+          tar -xzf "$GITHUB_WORKSPACE/dist/release/castraferrum.tgz"
+          bun install --production --frozen-lockfile --ignore-scripts
+          bun server/main.ts --help
+      - name: Attach the files to the release
+        run: gh release upload "$TAG" dist/release/* --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
