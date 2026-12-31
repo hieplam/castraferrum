@@ -9,6 +9,7 @@
 //     w.issues.push({ number: 1, title: 'T', body: 'B', state: 'OPEN', labels: [{ name: 'x' }], comments: [], ... });
 //     w.labels.push('x');                  // or gh.seedLabels('x'): a label that an issue uses must exist
 //     w.checkRuns[sha] = [{ name: 'ci', status: 'completed', conclusion: 'success' }];  // keyed by commit sha
+//     w.runs = [{ databaseId: 1, workflowName: 'ci', status: 'completed', conclusion: 'failure', event: 'push', ... }];  // FakeRun
 //     writeFileSync(gh.world, JSON.stringify(w));
 //   Issues and pull requests share one number sequence (as on GitHub): the next number is max(all)+1.
 //
@@ -47,6 +48,8 @@ export interface FakeIssue {
   createdAt: string;
   updatedAt: string;
   closedAt: string | null;
+  /** `NOT_PLANNED` for an issue that was closed as not planned. No call of the fake sets it: a test seeds it. */
+  stateReason?: string | null;
 }
 export interface FakePr {
   number: number;
@@ -65,6 +68,21 @@ export interface FakePr {
   createdAt: string;
   mergedAt: string | null;
 }
+/** A run of a workflow, as `gh run list` and `gh run view --json jobs` give it. */
+export interface FakeRun {
+  databaseId: number;
+  workflowName: string;
+  status: string;
+  conclusion: string | null;
+  event: string;
+  headBranch: string;
+  headSha: string;
+  createdAt: string;
+  url: string;
+  jobs: { name: string; conclusion: string | null; steps: { name: string; conclusion: string | null }[] }[];
+  /** What `gh run view --log-failed` prints. With none, that call exits 1. */
+  failedLog?: string;
+}
 export interface FakeStatus {
   state: string;
   context: string;
@@ -79,6 +97,10 @@ export interface FakeWorld {
   prs: FakePr[];
   statuses: Record<string, FakeStatus[]>;
   checkRuns: Record<string, Record<string, unknown>[]>;
+  /** The workflow runs. A world with none has no key, so an older seed stays valid. */
+  runs?: FakeRun[];
+  /** The default branch; `main` when it is not set. */
+  defaultBranch?: string;
   /** The numbers of the sub-issues of each parent. */
   subIssues: Record<string, number[]>;
   calls: { args: string[]; exit: number }[];
