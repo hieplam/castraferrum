@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.21.0](https://github.com/hieplam/castraferrum/compare/v0.20.0...v0.21.0) (2026-12-31)
+
+
+### Features
+
+* a command loop watches the CI of the default branch and opens a ci-red issue ([#641](https://github.com/hieplam/castraferrum/issues/641)) ([06e8dd5](https://github.com/hieplam/castraferrum/commit/06e8dd541c1bd6ba3eac39fb481a8b20aeb893e8))
+
+
+### Bug Fixes
+
+* **deps:** glob and minimatch without the known vulnerabilities ([#636](https://github.com/hieplam/castraferrum/issues/636)) ([0a65787](https://github.com/hieplam/castraferrum/commit/0a657879795fb3abc7f702503342d4bdfd102054))
+
 ## [0.20.0](https://github.com/hieplam/castraferrum/compare/v0.19.1...v0.20.0) (2026-12-31)
 
 
