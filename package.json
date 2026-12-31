@@ -84,6 +84,9 @@
     "vitest": "5.0.5"
   },
   "overrides": {
+    "@fastify/static": {
+      "glob": "15.0.20"
+    },
     "@esbuild-kit/core-utils": {
       "esbuild": "0.25.12"
     }
