@@ -466,6 +466,29 @@ take an empty one).
 The other rules of a loop do not change: the schedule, `max_concurrent` and the skipped run when one is still
 busy are those of the run service and the database trigger.
 
+### A command loop that watches the CI
+
+`scripts/ci-red-watch.mjs -R <owner/name>` is made for a loop of this kind: it uses no model, so a pass over a green
+branch costs two `gh` calls and no token. The argv of the loop is `["bun", "<checkout>/scripts/ci-red-watch.mjs", "-R",
+"<owner/name>"]`, with a cron such as `*/10 * * * *`.
+
+- For each workflow it reads the newest finished run of the default branch. Only a run that a push or a schedule
+  started counts, so no text of a pull request reaches an issue. A run that failed, timed out or could not start is red.
+- A red run opens one issue with the label `ci-red`: the run, the commit, the failed jobs with their failed steps, and
+  the last 150 lines of the failed log. The body holds `<!-- fingerprint:<hash> -->`, the hash of
+  `shared/domain/fingerprint.ts` over the repository, the workflow and the failed jobs.
+- An open issue with the same title or fingerprint gets one comment for each new red run, and nothing for a run that it
+  names already. So a pass every 10 minutes writes once for each run.
+- A closed issue with the same fingerprint is opened again when the red run began after the close. An issue that was
+  closed as not planned stays closed, and so the owner can silence a failure.
+- The title and the label are those of `.github/workflows/ci-red-issue.yml`, which opens the same issue from inside
+  GitHub for the workflow `ci` of this repository. A repository with both gets one issue. The loop also serves a
+  repository that has no such workflow, and each workflow of it.
+- Only issues by the owner of the repository or by `app/github-actions` count; `tests/tools/ci-red-watch.test.ts`
+  proves each rule against the fake `gh`.
+
+The summary of the run is the last line: `{"v":1,"branch","red","created","updated","reopened","known","muted","waiting"}`.
+
 ## The Claude executor
 
 `ClaudeAgentExecutor` (kind `claude`) wraps `query()` from the Agent SDK. Per run it uses the loop's repo as

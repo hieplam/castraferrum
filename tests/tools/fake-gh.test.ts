@@ -87,9 +87,9 @@ describe('fake gh', { timeout: 60_000 }, () => {
 
   it('unsupported exits 64', () => {
     const { run } = setup();
-    const r = run('repo', 'view');
+    const r = run('repo', 'clone');
     expect(r.status).toBe(64);
-    expect(String(r.stderr)).toContain('fake-gh: unsupported: repo view');
+    expect(String(r.stderr)).toContain('fake-gh: unsupported: repo clone');
   });
 
   it('pr create then list', () => {
@@ -270,3 +270,62 @@ describe('fake gh', { timeout: 60_000 }, () => {
   });
 });
 
+describe('fake gh: workflow runs', () => {
+  const run = (id: number, createdAt: string, patch: Record<string, unknown> = {}) => ({
+    databaseId: id,
+    workflowName: 'ci',
+    status: 'completed',
+    conclusion: 'failure',
+    event: 'push',
+    headBranch: 'main',
+    headSha: 'a'.repeat(40),
+    createdAt,
+    url: `https://github.com/hieplam/tribe/actions/runs/${id}`,
+    jobs: [{ name: 'test', conclusion: 'failure', steps: [{ name: 'Unit tests', conclusion: 'failure' }] }],
+    ...patch,
+  });
+  function seeded() {
+    const world = setup();
+    const w = world.gh.read();
+    w.runs = [run(1, '2026-11-10T10:00:00Z', { failedLog: 'the log\n' }), run(2, '2026-11-10T11:00:00Z'), run(3, '2026-11-10T12:00:00Z', { headBranch: 'feat/x' })];
+    writeFileSync(world.gh.world, JSON.stringify(w));
+    return world;
+  }
+
+  it('repo view gives the default branch: main, or the one of the world', () => {
+    const { gh, run: call } = setup();
+    expect(JSON.parse(call('repo', 'view', 'hieplam/tribe', '--json', 'defaultBranchRef').out)).toEqual({ defaultBranchRef: { name: 'main' } });
+    const w = gh.read();
+    w.defaultBranch = 'trunk';
+    writeFileSync(gh.world, JSON.stringify(w));
+    expect(JSON.parse(call('repo', 'view', 'hieplam/tribe', '--json', 'defaultBranchRef').out)).toEqual({ defaultBranchRef: { name: 'trunk' } });
+  });
+
+  it('run list gives the runs of a branch, the newest first, cut at the limit', () => {
+    const { run: call } = seeded();
+    const all = call('run', 'list', '--branch', 'main', '--json', 'databaseId,conclusion');
+    expect(JSON.parse(all.out)).toEqual([
+      { databaseId: 2, conclusion: 'failure' },
+      { databaseId: 1, conclusion: 'failure' },
+    ]);
+    expect(JSON.parse(call('run', 'list', '--limit', '1', '--json', 'databaseId').out)).toEqual([{ databaseId: 3 }]);
+  });
+
+  it('run view gives the jobs, and the failed log of a run that has one', () => {
+    const { run: call } = seeded();
+    expect(JSON.parse(call('run', 'view', '1', '-R', 'hieplam/tribe', '--json', 'jobs').out).jobs[0].steps).toEqual([{ name: 'Unit tests', conclusion: 'failure' }]);
+    expect(call('run', 'view', '1', '-R', 'hieplam/tribe', '--log-failed').out).toBe('the log\n');
+    expect(call('run', 'view', '2', '--log-failed').status).toBe(1);
+    expect(call('run', 'view', '9', '--json', 'jobs').status).toBe(1);
+  });
+
+  it('issue comment reads the body from a file', () => {
+    const { gh, run: call } = setup();
+    call('issue', 'create', '--title', 'T', '--body', 'B');
+    const dir = mkdtempSync(join(tmpdir(), 'lc-fake-gh-body-'));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    writeFileSync(join(dir, 'body.md'), 'from a file\n');
+    expect(call('issue', 'comment', '1', '--body-file', join(dir, 'body.md')).status).toBe(0);
+    expect(gh.read().issues[0]!.comments[0]!.body).toBe('from a file\n');
+  });
+});

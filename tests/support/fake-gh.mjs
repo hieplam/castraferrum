@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A fake `gh` for tests (F2). All state lives in the JSON file named by FAKE_GH_WORLD:
-// { bare, issues, prs, statuses, checkRuns, calls }. See fake-gh-kit.ts for how to seed and read the world.
+// { bare, issues, prs, statuses, checkRuns, runs, calls }. See fake-gh-kit.ts for how to seed and read the world.
 //
 // Supported commands (anything else prints `fake-gh: unsupported: <args>` and exits 64):
 //   issue create --title --body|--body-file [--label]...      prints https://github.com/hieplam/tribe/issues/<n>
@@ -11,10 +11,13 @@
 //       `updated:>=YYYY-MM-DD` keeps the issues whose updatedAt is on or after that day
 //       (a comment has `id`, `createdAt` and `body`; `issue comment` sets the first two)
 //   issue view <n> --json <fields>
-//   issue comment <n> --body
+//   issue comment <n> --body|--body-file
 //   issue edit <n> [--body] [--add-label]... [--remove-label]...
 //   issue close <n>
 //   issue reopen <n>
+//   repo view <owner/name> --json defaultBranchRef        prints { defaultBranchRef: { name } }: `world.defaultBranch`, or `main`
+//   run list [--branch] [--limit <n>] --json <fields>        the runs of `world.runs`, the newest first
+//   run view <id> --json <fields>        run view <id> --log-failed        prints `failedLog` of the run; a run with none exits 1
 // `-R <owner/name>` and `--repo` are accepted and ignored: the fake holds one repository.
 //   pr create --head --base --title --body        prints https://github.com/hieplam/tribe/pull/<n>
 //   pr list --json <fields>        pr view <n> --json <fields>
@@ -78,7 +81,7 @@ function lockWorld() {
 function loadWorld() {
   if (!worldPath) throw new Exit(2, 'fake-gh: FAKE_GH_WORLD is not set');
   const w = JSON.parse(readFileSync(worldPath, 'utf8'));
-  for (const k of ['issues', 'prs', 'calls', 'labels', 'failNext']) w[k] ??= [];
+  for (const k of ['issues', 'prs', 'calls', 'labels', 'failNext', 'runs']) w[k] ??= [];
   for (const k of ['statuses', 'checkRuns', 'subIssues']) w[k] ??= {};
   w.bare ??= null;
   return w;
@@ -108,7 +111,7 @@ function parse(list) {
   }
   return { flags, positional, fields };
 }
-const BOOLEAN = new Set(['squash']);
+const BOOLEAN = new Set(['squash', 'log-failed']);
 const one = (flags, name) => (flags[name] ? flags[name][flags[name].length - 1] : undefined);
 
 function nextNumber(w) {
@@ -187,7 +190,7 @@ function issueCmd(w, sub, rest) {
     print(pick(find(w.issues, positional[0], 'issue'), json));
   } else if (sub === 'comment') {
     const i = find(w.issues, positional[0], 'issue');
-    i.comments.push({ id: `IC_${i.number}_${i.comments.length + 1}`, createdAt: now(), body: String(one(flags, 'body') ?? ''), authorAssociation: 'OWNER' });
+    i.comments.push({ id: `IC_${i.number}_${i.comments.length + 1}`, createdAt: now(), body: String(one(flags, 'body-file') ? readFileSync(one(flags, 'body-file'), 'utf8') : (one(flags, 'body') ?? '')), authorAssociation: 'OWNER' });
     i.updatedAt = now();
     console.log(`${i.url}#issuecomment-${i.comments.length}`);
   } else if (sub === 'edit') {
@@ -222,6 +225,30 @@ function labelCmd(w, sub, rest) {
     if (!flags.force) throw new Exit(1, `fake-gh: label "${name}" already exists; use --force to update it`);
   } else w.labels.push(name);
   console.log(`Label "${name}" created`);
+  return true;
+}
+
+function repoCmd(w, sub, rest) {
+  if (sub !== 'view') return false;
+  print(pick({ defaultBranchRef: { name: w.defaultBranch ?? 'main' } }, one(parse(rest).flags, 'json')));
+  return true;
+}
+
+function runCmd(w, sub, rest) {
+  const { flags, positional } = parse(rest);
+  const json = one(flags, 'json');
+  if (sub === 'list') {
+    const branch = one(flags, 'branch');
+    const hits = w.runs.filter((r) => branch === undefined || r.headBranch === branch).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    const limit = one(flags, 'limit');
+    print((limit === undefined ? hits : hits.slice(0, Number(limit))).map((r) => pick(r, json)));
+  } else if (sub === 'view') {
+    const run = w.runs.find((r) => r.databaseId === Number(positional[0]));
+    if (!run) throw new Exit(1, `fake-gh: run ${positional[0]} not found`);
+    if (!flags['log-failed']) print(pick(run, json));
+    else if (typeof run.failedLog !== 'string') throw new Exit(1, `fake-gh: run ${run.databaseId} has no log`);
+    else process.stdout.write(run.failedLog);
+  } else return false;
   return true;
 }
 
@@ -345,7 +372,7 @@ try {
     throw new Exit(1, `fake-gh: ${group} ${sub} failed, as the test asked`);
   }
   const handled =
-    group === 'issue' ? issueCmd(world, sub, rest) : group === 'pr' ? prCmd(world, sub, rest) : group === 'label' ? labelCmd(world, sub, rest) : group === 'api' ? apiCmd(world, args.slice(1)) : false;
+    group === 'issue' ? issueCmd(world, sub, rest) : group === 'pr' ? prCmd(world, sub, rest) : group === 'label' ? labelCmd(world, sub, rest) : group === 'repo' ? repoCmd(world, sub, rest) : group === 'run' ? runCmd(world, sub, rest) : group === 'api' ? apiCmd(world, args.slice(1)) : false;
   if (!handled) throw new Exit(64, `fake-gh: unsupported: ${args.join(' ')}`);
 } catch (e) {
   exit = e instanceof Exit ? e.code : 1;
